@@ -8,8 +8,8 @@
 - Parry and red parry, chain combos, throws, projectiles, EX moves, damage states and clothing tears
 - An animated, skippable intro (name cards and logo slam with its own track) that also replays as an attract loop on the title screen
 - Classic or Modern (one-button specials) controls
-- Arcade, Versus (CPU or 2 players on one keyboard), Training, and Create-a-Fighter, which covers body, face, hair, outfit, colorways, moves and combo routes
-- 13 procedural stages
+- Arcade, Versus (CPU or 2 players on one keyboard), Training, and Create-a-Fighter, which covers body, skin tone, face shape, eyes, brows, mouth, hair, outfit, colorways, moves and combo routes
+- 16 procedural stages, from a rail yard and a rooftop to a moonlit shrine festival, an underground car meet and a scrapyard, each with its own music
 
 ## Build
 

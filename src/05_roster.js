@@ -35,7 +35,7 @@ const ROSTER = [
       { primary: '#e8e0a0', secondary: '#6a4a2a', accent: '#2a8a4a', hair: '#7a3a1a' }, { primary: '#9a9aa6', secondary: '#4a4a56', accent: '#ff7a1a', hair: '#e8e8f0' }, { primary: '#1e5a3a', secondary: '#1e5a3a', accent: '#f0c040' }, { primary: '#f06ab0', secondary: '#ffffff', accent: '#30e0ff', hair: '#3a1a6a' },
       { primary: '#a80c1e', secondary: '#a80c1e', accent: '#ffc400', hair: '#0a0e24' }, { primary: '#0047ab', secondary: '#0a1640', accent: '#ff5a00', glow: '#00c8ff' }],
     normals: {}, cmd: [{ input: '6MP', id: 'overhead' }],
-    specials: [{ id: 'kiBlast', input: '236P', modern: 'N' }, { id: 'dragonRise', input: '623P', modern: 'D' }, { id: 'cyclone', input: '214K', modern: 'B' }],
+    specials: [{ id: 'kiBlast', input: '236P', modern: 'N' }, { id: 'dragonRise', input: '623P', modern: 'D' }, { id: 'cyclone', input: '214K', modern: 'B' }, { id: 'galeLance', input: '236K', modern: 'F' }],
     super: 'megaBlast', ultimate: 'dragonStorm', theme: 'hayato', stage: 'alley',
   },
   {
@@ -50,7 +50,7 @@ const ROSTER = [
       { outer: '#f0c030', hair: '#1a4aff', secondary: '#2a2a5a', accent: '#1a1a1a' }, { outer: '#7a3aff', hair: '#5affe0', accent: '#ffffff' }, { outer: '#ff8a2a', hair: '#7a1a1a', secondary: '#3a2a1a' }, { outer: '#e8e8f0', primary: '#ff3fa4', hair: '#ffe04a', accent: '#1a1a1a' },
       { outer: '#ff5a00', hair: '#0a46ff', accent: '#16141a', primary: '#16141a' }, { outer: '#6a0ad0', hair: '#ffc400', accent: '#e0008a', glow: '#c040ff' }],
     normals: {}, cmd: [{ input: '6MK', id: 'kneeH' }],
-    specials: [{ id: 'blitzFist', input: '236P', modern: 'F' }, { id: 'slide', input: '236K', modern: 'N' }, { id: 'smashUpper', input: '623P', modern: 'D' }, { id: 'diveKick', input: '214K', modern: 'B', air: true }],
+    specials: [{ id: 'blitzFist', input: '236P', modern: 'F' }, { id: 'slide', input: '236K', modern: 'N' }, { id: 'smashUpper', input: '623P', modern: 'D' }, { id: 'diveKick', input: '214K', modern: 'B', air: true }, { id: 'staticClap', input: '41236P' }],
     super: 'tornado', ultimate: 'riotBurst', theme: 'volt', stage: 'subway',
   },
   {
@@ -65,7 +65,7 @@ const ROSTER = [
       { primary: '#e8e8e8', secondary: '#e8e8e8', accent: '#d02020', hair: '#8a8a8a' }, { primary: '#7a2aa0', secondary: '#7a2aa0', accent: '#ffd23a' }, { primary: '#c0a070', secondary: '#5a4020', accent: '#2a2a2a', hair: '#4a2a1a' }, { primary: '#ff6aa0', secondary: '#ff6aa0', accent: '#5affff', hair: '#ffffff' },
       { primary: '#0a1640', secondary: '#0a1640', accent: '#ff5a00', hair: '#16141a' }, { primary: '#008a4a', secondary: '#008a4a', accent: '#ffc400', outer: '#0e1a14' }],
     normals: {}, cmd: [{ input: '6HP', id: 'hammerOH' }],
-    specials: [{ id: 'ironHug', input: '63214P', modern: 'F' }, { id: 'spinLariat', input: '214P', modern: 'N' }, { id: 'shoulderBash', input: '236K', modern: 'B' }, { id: 'hammerDrop', input: '214K', modern: 'D' }],
+    specials: [{ id: 'ironHug', input: '63214P', modern: 'F' }, { id: 'spinLariat', input: '214P', modern: 'N' }, { id: 'shoulderBash', input: '236K', modern: 'B' }, { id: 'hammerDrop', input: '214K', modern: 'D' }, { id: 'avalancheSplash', input: '623K' }],
     super: 'crusher', ultimate: 'titanBreaker', theme: 'grimm', stage: 'docks',
   },
   {
@@ -80,7 +80,7 @@ const ROSTER = [
       { primary: '#f0a020', secondary: '#f0a020', accent: '#1a1a1a' }, { primary: '#a03aff', secondary: '#a03aff', accent: '#5affb0', hair: '#f0f0f0' }, { primary: '#ffffff', secondary: '#ffffff', accent: '#d02a2a' }, { primary: '#ff6a8a', secondary: '#2a2a3a', accent: '#5adfff', hair: '#3a2a8a' },
       { primary: '#6a0ad0', secondary: '#6a0ad0', accent: '#ffc400' }, { primary: '#e01a1a', secondary: '#16141a', accent: '#ffe600', wrap: '#16141a' }],
     normals: {}, cmd: [{ input: '6HK', id: 'axeKick' }, { input: '4HK', id: 'spinBack' }],
-    specials: [{ id: 'rapidKicks', input: '236K', modern: 'N' }, { id: 'risingKnee', input: '623K', modern: 'D' }, { id: 'cyclone', input: '214K', modern: 'B' }],
+    specials: [{ id: 'rapidKicks', input: '236K', modern: 'N' }, { id: 'risingKnee', input: '623K', modern: 'D' }, { id: 'cyclone', input: '214K', modern: 'B' }, { id: 'lightningElbow', input: '236P', modern: 'F' }],
     super: 'lightningLegs', ultimate: 'heavenWheel', theme: 'pim', stage: 'market',
   },
   {
@@ -95,7 +95,7 @@ const ROSTER = [
       { outer: '#2a2a12', secondary: '#1a1a0a', accent: '#a0ff3a', glow: '#a0ff3a' }, { outer: '#6a3a8a', secondary: '#3a2a4a', accent: '#ffb0ff', glow: '#ffb0ff', hair: '#ffd0f0' }, { outer: '#1a1a1a', secondary: '#0a0a0a', accent: '#ffffff', glow: '#ffffff', hair: '#2a2a2a' }, { outer: '#8a6a2a', secondary: '#3a2a10', accent: '#2a2a8a', glow: '#ffd23a' },
       { outer: '#4a0a4a', secondary: '#16141a', accent: '#e0008a', glow: '#ff1a6a', eye: '#ff1a6a', hair: '#16141a' }, { outer: '#004a52', secondary: '#0a1640', accent: '#00e8d0', glow: '#00e8d0', eye: '#00e8d0' }],
     normals: {}, cmd: [{ input: '6HP', id: 'hammerOH' }],
-    specials: [{ id: 'hexOrb', input: '214P', modern: 'N' }, { id: 'shadowStep', input: '623K', modern: 'F' }, { id: 'mirage', input: '214K', modern: 'B' }, { id: 'diveKick', input: '214K', modern: 'D', air: true }],
+    specials: [{ id: 'hexOrb', input: '214P', modern: 'N' }, { id: 'shadowStep', input: '623K', modern: 'F' }, { id: 'mirage', input: '214K', modern: 'B' }, { id: 'diveKick', input: '214K', modern: 'D', air: true }, { id: 'onibiLantern', input: '236P' }],
     super: 'shadowRain', ultimate: 'voidEclipse', theme: 'shiki', stage: 'underpass',
   },
   {
@@ -110,7 +110,7 @@ const ROSTER = [
       { primary: '#7a3aff', secondary: '#ff3fa4', accent: '#5affff' }, { primary: '#f0a020', secondary: '#5a2a0a', accent: '#1a1a1a' }, { primary: '#a0d0ff', secondary: '#f0f0f0', accent: '#2a5aff' }, { primary: '#3a3a3a', secondary: '#d02a2a', accent: '#f0f0f0', hair: '#c08a3a' },
       { primary: '#16141a', secondary: '#a80c1e', accent: '#ffc400' }, { primary: '#ffc400', secondary: '#4a0a4a', accent: '#16141a', metal: '#c8c8d0' }],
     normals: {}, cmd: [{ input: '6MP', id: 'swayBlow' }],
-    specials: [{ id: 'swayCounter', input: '236P', modern: 'F' }, { id: 'smashUpper', input: '623P', modern: 'D' }, { id: 'blitzFist', input: '214P', modern: 'N' }],
+    specials: [{ id: 'swayCounter', input: '236P', modern: 'F' }, { id: 'smashUpper', input: '623P', modern: 'D' }, { id: 'blitzFist', input: '214P', modern: 'N' }, { id: 'shadowHook', input: '236K', modern: 'B' }],
     super: 'rushBarrage', ultimate: 'knockoutKing', theme: 'deuce', stage: 'rooftop',
   },
   {
@@ -125,7 +125,7 @@ const ROSTER = [
       { outer: '#ffd23a', primary: '#1a1a1a', accent: '#2a5aff', secondary: '#2a5aff', glow: '#2a5aff' }, { outer: '#f0f0f0', primary: '#ff8a2a', accent: '#1a1a1a', secondary: '#c4c4cc', hair: '#ffd23a' }, { outer: '#7a3aff', primary: '#5affff', accent: '#ffffff', secondary: '#2a1a4a', hair: '#b0a0ff' }, { outer: '#3a4a2a', primary: '#c8b890', accent: '#ff8a2a', secondary: '#5a5a3a', glow: '#ff8a2a' },
       { outer: '#ff5a00', accent: '#0047ab', secondary: '#0a1640', glow: '#ff5a00' }, { outer: '#008a4a', accent: '#ffc400', primary: '#16141a', glow: '#3aff7a' }],
     normals: {}, cmd: [{ input: '6HK', id: 'handKick' }],
-    specials: [{ id: 'windmill', input: '236K', modern: 'N' }, { id: 'airFlare', input: '623K', modern: 'D' }, { id: 'babyFreeze', input: '214P', modern: 'B' }, { id: 'slide', input: '214K', modern: 'F' }],
+    specials: [{ id: 'windmill', input: '236K', modern: 'N' }, { id: 'airFlare', input: '623K', modern: 'D' }, { id: 'babyFreeze', input: '214P', modern: 'B' }, { id: 'slide', input: '214K', modern: 'F' }, { id: 'headspinDrill', input: '41236K' }],
     super: 'cypherStorm', ultimate: 'finalFreeze', theme: 'nova', stage: 'court',
   },
   {

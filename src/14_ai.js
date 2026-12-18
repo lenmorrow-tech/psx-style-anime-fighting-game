@@ -36,9 +36,12 @@ class AIController {
     this.p = { react: L[0], block: L[1], parry: L[2], aa: L[3], confirm: L[4], aggro: this.boss ? 0.85 : L[5], poke: L[6], mistake: L[7] };
   }
   analyzeKit() {
-    const k = this.f.kit, info = { proj: null, aa: null, rush: null, grab: null, air: null, tele: null, other: [] };
+    const k = this.f.kit, info = { proj: null, aa: null, rush: null, grab: null, air: null, tele: null, other: [], rushes: [], projs: [] };
     for (const s of k.specials) {
       const d = SPECIALS[s.id]; if (!d) continue;
+      // every fireball and every ground rush/spin/multi/leap goes in a pool, so extra specials get used too
+      if (d.beh === 'projectile') info.projs.push(s.id);
+      else if ((d.beh === 'rush' || d.beh === 'spin' || d.beh === 'multi' || d.beh === 'leap') && !d.airOnly && !d.antiAir) info.rushes.push(s.id);
       if (d.beh === 'projectile' && !info.proj) info.proj = s.id;
       else if (d.antiAir && !info.aa) info.aa = s.id;
       else if (d.beh === 'cmdgrab' && !info.grab) info.grab = s.id;
@@ -50,6 +53,7 @@ class AIController {
     info.ender = info.rush || info.aa || info.other[0] || info.proj;
     return info;
   }
+  pickFrom(list, fallback) { return list && list.length ? list[(this.rng() * list.length) | 0] : fallback; }
   snapshot(o) {
     return { x: o.x, y: o.y, vx: o.vx, vy: o.vy, state: o.state, move: o.move, mf: o.mf, airborne: o.airborne, facing: o.facing, hitConfirm: o.hitConfirm };
   }
@@ -102,7 +106,7 @@ class AIController {
           this.hx = 0; this.hy = 0; return inp;
         }
       }
-      if (projNear && !threat && this.kitInfo.proj && dist > 2.5 && r() < 0.04 + this.p.aggro * 0.04) { cmd({ type: 'special', id: this.kitInfo.proj, str: 'M' }); return inp; }
+      if (projNear && !threat && this.kitInfo.proj && dist > 2.5 && r() < 0.04 + this.p.aggro * 0.04) { cmd({ type: 'special', id: this.pickFrom(this.kitInfo.projs, this.kitInfo.proj), str: 'M' }); return inp; }
       if (projNear && !threat && r() < 0.025 * this.level) { this.hx = fwd; this.hy = 1; this.planT = 30; this.plan = 'jumpIn'; inp.x = fwd; inp.y = 1; return inp; }
       if (!this.wasThreat) { this.blockRoll = r(); this.wasThreat = true; }
       if (this.blockRoll < this.p.block) {
@@ -155,14 +159,14 @@ class AIController {
         else this.hx = dist > 1.6 ? fwd : -fwd;
         break;
       case 'fireball':
-        if (this.kitInfo.proj && this.cool <= 0) { cmd({ type: 'special', id: this.kitInfo.proj, str: r() < 0.3 ? 'L' : r() < 0.7 ? 'M' : 'H' }); this.cool = 45; }
+        if (this.kitInfo.proj && this.cool <= 0) { cmd({ type: 'special', id: this.pickFrom(this.kitInfo.projs, this.kitInfo.proj), str: r() < 0.3 ? 'L' : r() < 0.7 ? 'M' : 'H' }); this.cool = 45; }
         this.planT = 0; break;
       case 'throw':
         if (dist < 0.85 && this.cool <= 0) { if (this.kitInfo.grab && r() < 0.6) cmd({ type: 'special', id: this.kitInfo.grab, str: f.meter >= 50 && r() < 0.3 ? 'EX' : 'M' }); else cmd({ type: 'throw', back: r() < 0.3 }); this.cool = 40; this.planT = 0; }
         else this.hx = fwd;
         break;
       case 'special':
-        if (this.cool <= 0) { const id = this.kitInfo.rush || this.kitInfo.tele || this.kitInfo.ender; if (id && SPECIALS[id] && !SPECIALS[id].airOnly) cmd({ type: 'special', id, str: f.meter >= 100 && r() < 0.3 ? 'EX' : ['L', 'M', 'H'][(r() * 3) | 0] }); this.cool = 60; }
+        if (this.cool <= 0) { const id = this.pickFrom(this.kitInfo.rushes, null) || this.kitInfo.tele || this.kitInfo.ender; if (id && SPECIALS[id] && !SPECIALS[id].airOnly) cmd({ type: 'special', id, str: f.meter >= 100 && r() < 0.3 ? 'EX' : ['L', 'M', 'H'][(r() * 3) | 0] }); this.cool = 60; }
         this.planT = 0; break;
       case 'taunt': this.hx = 0; break;
     }
@@ -201,7 +205,10 @@ class AIController {
   /** Begin a combo route; subsequent steps are fed on hit-confirm. */
   startCombo(inp, fwd, why) {
     const r = this.rng, f = this.f, info = this.kitInfo;
-    const ender = info.ender ? { sp: info.ender } : null;
+    // enders: the main one, or any fast rush/spin/multi special in the kit, so newer moves show up in combos too
+    const quick = info.rushes.filter(id => SPECIALS[id].beh !== 'leap' && SPECIALS[id].startup <= 14);
+    const endId = quick.length && r() < 0.5 ? quick[(r() * quick.length) | 0] : info.ender;
+    const ender = endId ? { sp: endId } : null;
     const superEnd = f.meter >= 100 && f.kit.super && r() < (this.boss ? 0.6 : 0.25) ? { sup: true } : null;
     const routes = [
       [{ b: 'LK', c: true }, { b: 'LK', c: true }, { b: 'MK', c: true }, ender],

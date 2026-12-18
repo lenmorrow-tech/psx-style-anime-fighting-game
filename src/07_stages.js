@@ -636,6 +636,234 @@ const STAGES = {
       S.crowd(6, -12, 12, -6.3, -6.6, ['#14141c', '#3a0a8a', '#9ae000', '#e0008a'], { y: 3.15, tint: 0x8088b0, scale: 1.6 });
     }
   },
+  shrine: {
+    id: 'shrine', name: 'MOONLIT SHRINE', sub: 'Kyoto Outskirts • Festival Night', music: 'matsuri',
+    light: { dir: [-0.4, 0.8, 0.5], col: '#b8c8ff', amb: '#2e2444', rim: '#ff8a3a', fog: '#0e0c22', near: 11, far: 46 },
+    build(S) {
+      S.sky({ sky: ['#04051a', '#10164a', '#2a2a64', '#4a3a74'], bld: '#05070f', stars: true, win: '#ffb060' });
+      // a big full moon with a soft halo
+      const moon = cachedTex('fullmoon', 128, 128, (x, w, h, r) => {
+        const g = x.createRadialGradient(64, 64, 18, 64, 64, 64); g.addColorStop(0, 'rgba(255,248,220,1)'); g.addColorStop(0.36, 'rgba(255,244,210,1)'); g.addColorStop(0.4, 'rgba(200,210,255,0.5)'); g.addColorStop(1, 'rgba(120,140,255,0)');
+        x.fillStyle = g; x.fillRect(0, 0, w, h);
+        for (let i = 0; i < 7; i++) { x.fillStyle = 'rgba(170,160,140,0.35)'; x.beginPath(); x.arc(46 + r() * 34, 46 + r() * 34, 3 + r() * 6, 0, TAU); x.fill(); }
+      }, { repeat: false });
+      S.plane(13, 13, moon, -9, 13, -32, { unlit: true, fog: 0, transparent: true, alphaTest: 0.02 });
+      // worn flagstones
+      S.floor(cachedTex('flagstone', 128, 128, (x, w, h, r) => {
+        x.fillStyle = '#1e1c22'; x.fillRect(0, 0, w, h);
+        for (let yy = 0; yy < h; yy += 32) for (let xx = ((yy / 32) % 2) * 20 - 20; xx < w; xx += 40) {
+          x.fillStyle = shade('#6a6670', r.range(-0.25, 0.08)); x.fillRect(xx + 1, yy + 1, 38, 30);
+          x.fillStyle = 'rgba(255,255,255,0.07)'; x.fillRect(xx + 1, yy + 1, 38, 2);
+          if (r() < 0.4) { x.fillStyle = 'rgba(60,90,40,0.35)'; x.fillRect(xx + 1, yy + 28, 10 + r() * 20, 3); }
+          if (r() < 0.3) { x.strokeStyle = 'rgba(10,10,14,0.6)'; x.beginPath(); x.moveTo(xx + r() * 38, yy + 1); x.lineTo(xx + r() * 38, yy + 31); x.stroke(); }
+        }
+        grit(x, 0, 0, w, h, r, 0.2);
+      }), [10, 4]);
+      const RED = '#c8221a', INK = '#1a1012';
+      const wood = cachedTex('shrinewood', 64, 64, (x, w, h, r) => Paint.wood(x, w, h, r, { base: '#4a2a18' }));
+      const torii = (x, z, sc, y0 = 0) => {
+        for (const px of [-2.4, 2.4]) { S.cyl(0.24 * sc, 0.28 * sc, 5.6 * sc, null, x + px * sc, y0 + 2.8 * sc, z, { tint: RED, segs: 8 }); S.cyl(0.34 * sc, 0.34 * sc, 0.5 * sc, null, x + px * sc, y0 + 0.25 * sc, z, { tint: INK, segs: 8 }); }
+        S.box(6.4 * sc, 0.34 * sc, 0.4 * sc, null, x, y0 + 4.7 * sc, z, { tint: RED });                         // nuki
+        S.box(7.6 * sc, 0.36 * sc, 0.62 * sc, null, x, y0 + 5.75 * sc, z, { tint: RED });                       // shimaki
+        S.box(8.4 * sc, 0.3 * sc, 0.72 * sc, null, x, y0 + 6.08 * sc, z, { tint: INK });                         // kasagi
+        for (const sd of [-1, 1]) S.box(0.9 * sc, 0.26 * sc, 0.72 * sc, null, x + sd * 4.35 * sc, y0 + 6.2 * sc, z, { tint: INK }).rotation.z = sd * 0.22;
+        S.box(0.5 * sc, 0.9 * sc, 0.12 * sc, null, x, y0 + 5.2 * sc, z + 0.22 * sc, { tint: INK });            // gakuzuka plaque
+        S.box(0.36 * sc, 0.7 * sc, 0.04, null, x, y0 + 5.2 * sc, z + 0.3 * sc, { tint: '#d8b060', unlit: true });
+      };
+      torii(0, -7.4, 1);
+      // a corridor of smaller gates climbing the hill steps to the hall
+      for (let i = 0; i < 4; i++) { const tz = -11.4 - i * 2.2; torii(0, tz, 0.68 - i * 0.04, 0.22 * Math.max(0, (-tz - 9.6) / 1.4 + 1)); }
+      for (let i = 0; i < 8; i++) S.box(5.2, 0.22, 1.4, null, 0, 0.11 + i * 0.22, -9.6 - i * 1.4, { tint: shade('#5a5660', -i * 0.03) });
+      // the hall
+      const hy = 1.8, hz = -22;
+      S.box(9, 0.8, 5, null, 0, hy - 0.4, hz, { tint: '#4a4650' });
+      S.box(7.6, 2.8, 4, wood, 0, hy + 1.4, hz, { uvScale: [3, 1] });
+      for (let i = -3; i <= 3; i++) S.box(0.22, 2.8, 0.22, null, i * 1.25, hy + 1.4, hz + 2.05, { tint: RED });
+      for (let i = -2; i <= 2; i++) S.box(0.9, 1.6, 0.05, null, i * 1.25 + 0.62, hy + 1.2, hz + 2.04, { tint: '#ffd890', unlit: true });   // lit shoji
+      for (const sd of [-1, 1]) { const roof = S.box(10.6, 0.3, 3.6, null, 0, hy + 3.5, hz + sd * 1.3, { tint: '#24302c' }); roof.rotation.x = sd * 0.5; }
+      S.box(11, 0.22, 0.3, null, 0, hy + 4.35, hz, { tint: INK });
+      S.glowSprite('#ffc070', 0, hy + 1.2, hz + 2.4, 6, { opacity: 0.35, flicker: true });
+      // cedars framing everything
+      const cedar = (x, z, h) => { S.cyl(0.14, 0.2, h * 0.3, null, x, h * 0.15, z, { tint: '#2a1a12', segs: 5 }); for (let k = 0; k < 3; k++) S.cyl(0, h * (0.2 - k * 0.04), h * 0.42, null, x, h * (0.38 + k * 0.2), z, { tint: shade('#14261c', k * 0.08), segs: 7 }); };
+      for (const [cx, cz, ch] of [[-12, -10, 11], [-9, -14, 13], [-15, -16, 12], [-6.5, -18, 12], [11, -10, 11], [8.8, -14, 13], [14.5, -15, 12], [6.6, -18, 12], [-19, -9, 10], [18, -9, 10]]) cedar(cx, cz, ch);
+      // stone lanterns (toro) flanking the path
+      const toro = (x, z) => {
+        S.box(0.7, 0.2, 0.7, null, x, 0.1, z, { tint: '#5a5862' }); S.cyl(0.12, 0.16, 0.9, null, x, 0.65, z, { tint: '#6a6870', segs: 6 });
+        S.box(0.66, 0.14, 0.66, null, x, 1.15, z, { tint: '#5a5862' }); S.box(0.48, 0.46, 0.48, null, x, 1.45, z, { tint: '#6a6870' });
+        S.box(0.3, 0.26, 0.5, null, x, 1.45, z + 0.01, { tint: '#ffb050', unlit: true });
+        S.cyl(0, 0.6, 0.36, null, x, 1.86, z, { tint: '#4a4852', segs: 4 }); S.cyl(0.06, 0.08, 0.16, null, x, 2.1, z, { tint: '#4a4852', segs: 5 });
+        S.glowSprite('#ffa040', x, 1.45, z + 0.3, 1.5, { opacity: 0.6, flicker: true });
+      };
+      for (const tx of [-4.2, 4.2, -9.4, 9.4]) toro(tx, -5.6);
+      // festival stalls (yatai) with striped awnings
+      const awn = (key, a, b) => cachedTex('awn' + key, 64, 32, (x, w, h) => { for (let i = 0; i < w; i += 8) { x.fillStyle = (i / 8) % 2 ? a : b; x.fillRect(i, 0, 8, h); } x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(0, h - 4, w, 4); }, { repeat: false });
+      const signs = [['YAKISOBA', '#ffd23a'], ['TAKOYAKI', '#ff5a3a'], ['KINGYO', '#5ad8ff'], ['RAMUNE', '#9aff6a']];
+      [[-12.5, 0], [-17, 1], [12.5, 2], [17, 3]].forEach(([sx, k]) => {
+        S.box(3.6, 1.0, 1.4, wood, sx, 0.5, -6.4); S.box(3.8, 0.08, 1.6, null, sx, 1.04, -6.4, { tint: '#2a1a12' });
+        for (const px of [-1.7, 1.7]) S.box(0.1, 2.6, 0.1, null, sx + px, 1.3, -6.9, { tint: '#2a1a12' });
+        const a = S.box(4, 0.08, 1.9, awn(k, k % 2 ? '#e8e0d0' : '#c8221a', k % 2 ? '#1a3a8a' : '#f0e8d8'), sx, 2.55, -6.2); a.rotation.x = 0.28;
+        S.plane(2.4, 0.5, cachedTex('yatai' + k, 128, 32, (x, w, h, r) => Paint.neon(x, w, h, r, { text: signs[k][0], col: signs[k][1], size: 16 }), { repeat: false }), sx, 2.1, -5.62, { unlit: true });
+        S.glowSprite('#ffc070', sx, 1.4, -5.8, 2.2, { opacity: 0.4 });
+      });
+      // red and white chochin lanterns strung between poles
+      for (const px of [-8, 8]) S.cyl(0.06, 0.08, 4.1, null, px, 2.05, -5.0, { tint: '#2a1a12', segs: 5 });
+      const lan = [];
+      for (let i = 0; i < 15; i++) {
+        const lx = -7.4 + i * 1.06, ly = 3.75 - Math.sin(i / 14 * Math.PI) * 0.5, col = i % 3 === 1 ? '#f0e8d8' : '#e03a20';
+        const l = S.cyl(0.17, 0.17, 0.36, null, lx, ly, -5.0, { tint: col, unlit: true, segs: 8 });
+        S.cyl(0.12, 0.12, 0.05, null, lx, ly + 0.2, -5.0, { tint: INK, segs: 6 }); S.cyl(0.12, 0.12, 0.05, null, lx, ly - 0.2, -5.0, { tint: INK, segs: 6 });
+        S.glowSprite(i % 3 === 1 ? '#fff0c0' : '#ff6a3a', lx, ly, -4.85, 0.9, { opacity: 0.6, flicker: i % 4 === 0 });
+        lan.push([l, i]);
+      }
+      S.box(15, 0.015, 0.015, null, 0, 3.95, -5.0, { tint: INK });
+      S.updaters.push(t => { for (const [l, i] of lan) l.rotation.z = Math.sin(t * 1.3 + i) * 0.06; });
+      // drifting petals in the lantern light
+      const pet = [];
+      for (let i = 0; i < 26; i++) { const sp = makeStripSprite(FXTex.ball, 4, { color: '#ffb0c8', additive: true, depthTest: true }); sp.scale.set(0.07, 0.05, 1); sp.position.set(-9 + Math.random() * 18, Math.random() * 6, -1.5 - Math.random() * 5); S.group.add(sp); pet.push([sp, Math.random() * 6]); }
+      S.updaters.push(t => { for (const [s, p] of pet) { s.position.y -= 0.008; s.position.x += Math.sin(t * 1.5 + p) * 0.01 + 0.004; if (s.position.y < 0) { s.position.y = 6; s.position.x = -9 + Math.random() * 18; } } });
+      // festival crowd in yukata
+      S.crowd(14, -9, 9, -4.0, -4.6, ['#1a2a6a', '#f0e8d8', '#c8221a', '#e0408a', '#2a6a5a', '#ffb000', '#4a2a8a'], { tint: 0xc0b8d8 });
+    }
+  },
+  garage: {
+    id: 'garage', name: 'LEVEL B3', sub: 'Underground Car Meet • 2 AM', music: 'b3',
+    light: { dir: [0.1, 1.0, 0.3], col: '#d8f4e8', amb: '#1c2430', rim: '#ff2ad0', fog: '#080c10', near: 10, far: 32 },
+    build(S) {
+      const con = cachedTex('b3con', 128, 128, (x, w, h, r) => Paint.concrete(x, w, h, r, { base: '#5a5e62' }));
+      // floor: stained concrete with painted bay lines
+      S.floor(cachedTex('b3floor', 128, 128, (x, w, h, r) => {
+        Paint.concrete(x, w, h, r, { base: '#4a4c50' });
+        x.fillStyle = 'rgba(240,240,230,0.75)'; x.fillRect(0, 10, w, 3); for (let i = 0; i < w; i += 43) x.fillRect(i, 10, 3, 44);
+        x.fillStyle = 'rgba(255,200,40,0.7)'; for (let i = 0; i < w; i += 24) x.fillRect(i, 92, 14, 3);
+        for (let i = 0; i < 5; i++) { x.fillStyle = 'rgba(8,8,12,0.4)'; x.beginPath(); x.ellipse(r() * w, 20 + r() * 40, 8 + r() * 10, 4 + r() * 6, 0, 0, TAU); x.fill(); }
+        grit(x, 0, 0, w, h, r, 0.15);
+      }), [8, 3]);
+      // back wall: level marker and hazard band
+      const wall = cachedTex('b3wall', 256, 128, (x, w, h, r) => {
+        Paint.concrete(x, w, h, r, { base: '#6a6e72' });
+        x.fillStyle = '#e8c020'; x.fillRect(0, 34, w, 30);
+        x.font = 'bold 30px "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#141418';
+        x.fillText('B3', 34, 50);
+        x.font = 'bold 10px "Arial Black", Impact, sans-serif'; x.fillText('KEEP RIGHT  •  NO STREET EXIT', 160, 50);
+        x.fillStyle = '#141418'; x.beginPath(); x.moveTo(236, 42); x.lineTo(248, 50); x.lineTo(236, 58); x.fill();
+        for (let i = -h; i < w; i += 16) { x.fillStyle = '#141418'; x.beginPath(); x.moveTo(i, h); x.lineTo(i + 8, h); x.lineTo(i + 8 + 20, h - 20); x.lineTo(i + 20, h - 20); x.fill(); }
+        x.fillStyle = '#e8c020'; for (let i = -h; i < w; i += 16) { x.beginPath(); x.moveTo(i + 8, h); x.lineTo(i + 16, h); x.lineTo(i + 36, h - 20); x.lineTo(i + 28, h - 20); x.fill(); }
+        paintGraffiti(x, 70, 70, w - 140, 36, r, ['#ff2ad0', '#00e0ff', '#9aff2a', '#ffffff']);
+        grit(x, 0, 0, w, h, r, 0.2);
+      }, { repeat: true });
+      S.box(48, 5.2, 0.6, wall, 0, 2.6, -10, { uvScale: [4, 1] });
+      // low ceiling slab with beams, pipes and fluorescent tubes
+      S.box(48, 0.4, 14, con, 0, 5.2, -3.2, { uvScale: [6, 2] });
+      for (let bz = -9; bz <= 2; bz += 3.6) S.box(48, 0.5, 0.5, con, 0, 4.75, bz, { uvScale: [8, 1] });
+      for (const [py, pz, pc] of [[4.6, -8.6, '#c03a2a'], [4.55, -8.0, '#4a5a6a'], [4.45, -7.4, '#4a5a6a']]) { const p = S.cyl(0.09, 0.09, 48, null, 0, py, pz, { tint: pc, segs: 6 }); p.rotation.z = Math.PI / 2; }
+      const tubes = [];
+      for (let i = 0; i < 6; i++) for (const tz of [-6.4, -2.8]) {
+        const tx = -15 + i * 6;
+        const tb = S.box(2.4, 0.08, 0.16, null, tx, 4.42, tz, { tint: '#f0fff8', unlit: true });
+        const gl = S.glowSprite('#e0fff0', tx, 4.3, tz + 0.2, 3.2, { opacity: 0.35 });
+        tubes.push([tb, gl, tubes.length]);
+      }
+      S.updaters.push(t => { for (const [tb, gl, k] of tubes) { const on = (k !== 3 && k !== 8) || (Math.sin(t * 23 + k) > -0.2 && Math.random() > 0.08); tb.visible = on; gl.material.opacity = on ? 0.35 : 0.04; } });
+      // pillars with hazard-striped bases and bay numbers
+      const pil = (n) => cachedTex('b3pil' + n, 32, 128, (x, w, h, r) => {
+        Paint.concrete(x, w, h, r, { base: '#76797c' });
+        for (let i = -w; i < 34; i += 8) { x.fillStyle = (i / 8) % 2 ? '#141418' : '#e8c020'; x.beginPath(); x.moveTo(i, h); x.lineTo(i + 8, h); x.lineTo(i + 8 + 12, h - 34); x.lineTo(i + 12, h - 34); x.fill(); }
+        x.fillStyle = '#e8c020'; x.fillRect(0, 34, w, 18); x.fillStyle = '#141418'; x.font = 'bold 13px "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('C' + n, w / 2, 44);
+      }, { repeat: false });
+      [-15, -8.5, 8.5, 15].forEach((px, i) => S.box(0.9, 5, 0.9, pil(i + 1), px, 2.5, -4.6));
+      // parked cars with neon underglow
+      const ugTex = cachedTex('underglow', 64, 32, (x, w, h) => { const g = x.createRadialGradient(32, 16, 2, 32, 16, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }, { repeat: false });
+      const car = (x, z, body, glow, k) => {
+        const panel = cachedTex('carp' + k, 64, 32, (c, w, h, r) => { c.fillStyle = body; c.fillRect(0, 0, w, h); c.fillStyle = shade(body, 0.3); c.fillRect(0, 4, w, 2); c.fillStyle = shade(body, -0.3); c.fillRect(0, h - 6, w, 6); c.fillStyle = '#141418'; c.fillRect(w * 0.48, 7, 1, h - 13); if (k % 2) { c.fillStyle = '#f0f0f0'; c.fillRect(0, 12, w, 3); } grit(c, 0, 0, w, h, r, 0.1); }, { repeat: false });
+        S.box(4.3, 0.62, 1.9, panel, x, 0.58, z);
+        S.box(2.2, 0.5, 1.7, null, x - 0.3, 1.13, z, { tint: shade(body, -0.15) });
+        S.box(2.0, 0.36, 1.72, null, x - 0.3, 1.14, z, { tint: '#0c1018' });                                     // glass
+        S.box(0.3, 0.06, 1.8, null, x - 1.9, 1.08, z, { tint: shade(body, -0.4) });                               // spoiler
+        for (const sd of [-1, 1]) S.box(0.06, 0.4, 0.06, null, x - 1.9, 0.98, z + sd * 0.7, { tint: '#141418' });
+        for (const wx of [-1.4, 1.4]) for (const wz of [-0.92, 0.92]) { const wh = S.cyl(0.32, 0.32, 0.24, null, x + wx, 0.32, z + wz, { tint: '#141416', segs: 8 }); wh.rotation.x = Math.PI / 2; }
+        S.box(0.08, 0.12, 0.4, null, x + 2.16, 0.68, z + 0.6, { tint: '#f0f8ff', unlit: true }); S.box(0.08, 0.12, 0.4, null, x + 2.16, 0.68, z - 0.6, { tint: '#f0f8ff', unlit: true });
+        S.box(0.08, 0.1, 1.6, null, x - 2.16, 0.7, z, { tint: '#ff2a2a', unlit: true });
+        const ug = S.plane(5.2, 2.8, ugTex, x, 0.03, z, { tint: glow, unlit: true, transparent: true, additive: true, opacity: 0.85, fog: 0.5, rotX: -Math.PI / 2 });
+        const gs = S.glowSprite(glow, x, 0.25, z + 1.0, 3.6, { opacity: 0.4 });
+        S.updaters.push(t => { const p = 0.85 + Math.sin(t * 2 + k) * 0.15; gs.material.opacity = 0.4 * p; });
+        return ug;
+      };
+      car(-11.5, -7.2, '#e0e4ea', '#ff2ad0', 0);
+      car(-4.2, -7.4, '#1a50d0', '#00e0ff', 1);
+      car(4.6, -7.3, '#e8c020', '#9aff2a', 2);
+      car(12, -7.2, '#c0182a', '#ff8a20', 3);
+      // trunk speaker stack and a green exit sign
+      const spk = cachedTex('spk', 32, 32, (x, w, h) => { x.fillStyle = '#141418'; x.fillRect(0, 0, w, h); x.fillStyle = '#2a2a30'; x.beginPath(); x.arc(16, 16, 13, 0, TAU); x.fill(); x.fillStyle = '#0a0a0c'; x.beginPath(); x.arc(16, 16, 6, 0, TAU); x.fill(); x.strokeStyle = '#5a5a60'; x.strokeRect(1, 1, w - 2, h - 2); }, { repeat: false });
+      for (const [sx, sy] of [[-0.3, 0.45], [0.55, 0.45], [0.12, 1.3]]) S.box(0.85, 0.85, 0.6, spk, sx, sy, -6.4);
+      S.plane(1.6, 0.5, cachedTex('exitsign', 64, 20, (x, w, h, r) => Paint.neon(x, w, h, r, { text: 'EXIT', col: '#3aff6a', size: 14 }), { repeat: false }), 8.5, 3.9, -9.6, { unlit: true });
+      S.glowSprite('#3aff6a', 8.5, 3.9, -9.4, 2.4, { opacity: 0.35 });
+      S.box(1.6, 2.6, 0.1, null, 8.5, 1.3, -9.65, { tint: '#2a3a34' });
+      // crowd leaning on the cars
+      S.crowd(7, -14, -1.5, -4.4, -5.0, ['#141418', '#ff2ad0', '#e0e4ea', '#2a2a3a', '#00e0ff'], { tint: 0xb0c0c8 });
+      S.crowd(7, 1.5, 14, -4.4, -5.0, ['#141418', '#9aff2a', '#e8c020', '#2a2a3a', '#c0182a'], { tint: 0xb0c0c8 });
+    }
+  },
+  junkyard: {
+    id: 'junkyard', name: 'SCRAP KINGDOM', sub: 'Salvage Yard • Overcast Dusk', music: 'scrap',
+    light: { dir: [0.5, 0.7, 0.45], col: '#ffc890', amb: '#3a2c2a', rim: '#ff6a20', fog: '#2a1e1a', near: 12, far: 46 },
+    build(S) {
+      S.sky({ sky: ['#24242e', '#4a3e44', '#8a5a44', '#d07a3a'], bld: '#16100e', sun: '#ff8a3a', win: '#ffb060' });
+      // mud, gravel and tyre tracks
+      S.floor(cachedTex('junkmud', 128, 128, (x, w, h, r) => {
+        x.fillStyle = '#4a3a2c'; x.fillRect(0, 0, w, h);
+        for (let i = 0; i < 700; i++) { x.fillStyle = shade('#6a5a48', r.range(-0.4, 0.2)); x.fillRect(r() * w, r() * h, 2, 2); }
+        for (const ty of [30, 44, 86, 100]) for (let i = 0; i < w; i += 4) { x.fillStyle = 'rgba(20,14,10,0.45)'; x.fillRect(i, ty + Math.sin(i * 0.05) * 2, 3, 6); }
+        for (let i = 0; i < 4; i++) { x.fillStyle = 'rgba(10,10,20,0.5)'; x.beginPath(); x.ellipse(r() * w, r() * h, 8 + r() * 14, 3 + r() * 5, 0, 0, TAU); x.fill(); x.fillStyle = 'rgba(160,80,200,0.12)'; x.fillRect(r() * w, r() * h, 6, 1); }
+        grit(x, 0, 0, w, h, r, 0.25);
+      }), [10, 4]);
+      // crushed car blocks stacked into walls
+      const CAR = ['#8a2a1a', '#2a4a7a', '#c0a020', '#3a5a3a', '#7a7a80', '#a04a1a', '#4a2a5a', '#d0d0c8'];
+      const cube = (k) => cachedTex('crush' + k, 64, 32, (x, w, h, r) => {
+        const b = CAR[k % CAR.length]; x.fillStyle = b; x.fillRect(0, 0, w, h);
+        for (let i = 0; i < 9; i++) { x.fillStyle = shade(b, r.range(-0.45, 0.15)); x.fillRect(r() * w, r() * h, 6 + r() * 20, 1 + r() * 4); }
+        x.fillStyle = '#10141a'; x.fillRect(4 + r() * 20, 6 + r() * 8, 14 + r() * 16, 3 + r() * 3);
+        for (let i = 0; i < 5; i++) { x.fillStyle = 'rgba(120,50,20,0.55)'; x.beginPath(); x.ellipse(r() * w, r() * h, 3 + r() * 8, 2 + r() * 5, 0, 0, TAU); x.fill(); }
+        x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = 1; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(0, r() * h); x.lineTo(w, r() * h); x.stroke(); }
+        grit(x, 0, 0, w, h, r, 0.2);
+      }, { repeat: false });
+      let k = 0;
+      for (const [sx, sz, n] of [[-15, -8, 6], [-12.4, -7.6, 4], [-9.8, -8.4, 7], [-6.8, -9.8, 5], [7, -9.6, 6], [10, -8.2, 5], [12.6, -7.6, 7], [15.4, -8, 4], [-5, -12, 6], [5.2, -12.4, 5]]) {
+        for (let i = 0; i < n; i++) { const b = S.box(2.5, 0.62, 1.5, cube(k++), sx + Math.sin(k * 3.1) * 0.15, 0.31 + i * 0.62, sz); b.rotation.y = Math.sin(k * 7.3) * 0.12; }
+      }
+      // the crane with a car hanging off the magnet
+      const steel = '#c08a20';
+      S.box(1.4, 0.8, 2.4, null, -5.2, 0.4, -14.5, { tint: '#2a2a2e' });
+      S.box(1.6, 1.4, 1.8, null, -5.2, 1.5, -14.5, { tint: steel });
+      S.box(0.6, 0.6, 0.62, null, -4.8, 1.75, -13.62, { tint: '#0c1018' });
+      const boom = S.box(0.38, 11, 0.38, null, -3.0, 6.6, -14.5, { tint: steel }); boom.rotation.z = -0.5;
+      const lat = cachedTex('lattice', 16, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = '#c08a20'; x.lineWidth = 2; x.strokeRect(1, 0, w - 2, h); for (let i = 0; i < h; i += 12) { x.beginPath(); x.moveTo(1, i); x.lineTo(w - 1, i + 12); x.stroke(); } }, { repeat: false });
+      const bl = S.plane(0.9, 11, lat, -3.0, 6.6, -14.3, { alphaTest: 0.5, double: true }); bl.rotation.z = -0.5;
+      const tipX = -3.0 + Math.sin(0.5) * 5.5, tipY = 6.6 + Math.cos(0.5) * 5.5;
+      const cab = new THREE.Group(); cab.position.set(tipX, tipY, -14.5); S.group.add(cab);
+      const cable = S.box(0.04, 6.2, 0.04, null, 0, -3.1, 0, { tint: '#1a1a1e' }); cab.add(cable);
+      const mag = S.cyl(0.9, 0.9, 0.3, null, 0, -6.3, 0, { tint: '#2a2a30', segs: 10 }); cab.add(mag);
+      const hung = S.box(2.6, 0.7, 1.5, cube(3), 0, -6.85, 0); cab.add(hung);
+      S.updaters.push(t => { cab.rotation.z = Math.sin(t * 0.7) * 0.05; cab.rotation.x = Math.sin(t * 0.5) * 0.03; });
+      // tyre stacks, burning barrels and a scrap shack
+      const tyres = (x, z, n) => { for (let i = 0; i < n; i++) { S.cyl(0.46, 0.46, 0.26, null, x + Math.sin(i * 2.3) * 0.05, 0.13 + i * 0.26, z, { tint: '#141416', segs: 10 }); S.cyl(0.2, 0.2, 0.27, null, x, 0.13 + i * 0.26, z, { tint: '#050506', segs: 8 }); } };
+      tyres(-7.6, -5.4, 5); tyres(-6.8, -5.9, 3); tyres(8.4, -5.6, 4); tyres(16, -5, 6);
+      for (const bx of [-10.6, -3.6, 4.4, 11.2]) { S.cyl(0.32, 0.3, 0.95, null, bx, 0.48, -4.9, { tint: '#6a3418', segs: 8 }); S.cyl(0.33, 0.33, 0.05, null, bx, 0.7, -4.9, { tint: '#3a1a0c', segs: 8 }); S.fire(bx, 0.95, -4.9, 0.55); }
+      S.box(4.4, 3, 3, cachedTex('shack', 64, 64, (x, w, h, r) => Paint.corrugated(x, w, h, r, { base: '#6a6a5a', text: 'SALVAGE' })), 15.5, 1.5, -11.5);
+      S.box(1.0, 1.9, 0.05, null, 14.6, 0.95, -9.98, { tint: '#2a1a10' });
+      S.lamp(13.2, -10, 3.8, '#ffb050');
+      S.plane(5.2, 2.2, cachedTex('scrapbb', 128, 64, (x, w, h, r) => Paint.billboard(x, w, h, r, { bg: '#7a1a10', text: 'SCRAP KINGDOM', sub: 'WE BUY ANYTHING THAT ROLLS', size: 22, fill: ['#ffd23a', '#ff8a20'] }), { repeat: false }), -13.5, 6.4, -12.6);
+      for (const px of [-15.5, -11.5]) S.cyl(0.08, 0.1, 5.4, null, px, 2.7, -12.7, { tint: '#3a3a40', segs: 5 });
+      S.fence(-20, 20, -16.5, 3);
+      // ash drifting off the barrels
+      const ash = [];
+      for (let i = 0; i < 20; i++) { const sp = makeStripSprite(FXTex.ball, 4, { color: '#ff8a3a', additive: true, depthTest: true }); sp.scale.set(0.06, 0.06, 1); sp.position.set(-11 + Math.random() * 22, Math.random() * 5, -4 - Math.random() * 2); S.group.add(sp); ash.push(sp); }
+      S.updaters.push(t => { for (const s of ash) { s.position.y += 0.01; s.position.x += Math.sin(t + s.position.z * 3) * 0.006; if (s.position.y > 5.5) s.position.y = 0.8; } });
+      // a crew on the car stacks and in the yard
+      S.crowd(10, -9, 9, -4.1, -4.6, ['#3a2a1a', '#7a3a1a', '#c0a020', '#2a3a4a', '#5a5a5a', '#d0d0c8'], { tint: 0xd0b8a8 });
+      S.crowd(3, -16, -12, -7.6, -7.9, ['#3a2a1a', '#7a3a1a', '#c0a020'], { y: 2.48, tint: 0xb8a090, scale: 1.6 });
+      S.crowd(3, 11, 15, -7.6, -7.9, ['#2a3a4a', '#5a5a5a', '#d0d0c8'], { y: 2.48, tint: 0xb8a090, scale: 1.6 });
+    }
+  },
   eclipse: {
     id: 'eclipse', name: 'THE BLACK SUN', sub: 'Throne of the Underground', music: 'boss',
     light: { dir: [0.2, 0.7, 0.6], col: '#d07080', amb: '#2a0a1a', rim: '#ff2a4a', fog: '#1a040c', near: 9, far: 50 },
@@ -665,7 +893,7 @@ const STAGES = {
     }
   },
 };
-const STAGE_LIST = ['alley', 'subway', 'docks', 'market', 'underpass', 'rooftop', 'court', 'kowloon', 'arena', 'riverbank', 'ladeira', 'railyard', 'eclipse'];
+const STAGE_LIST = ['alley', 'subway', 'docks', 'market', 'underpass', 'rooftop', 'court', 'kowloon', 'arena', 'riverbank', 'ladeira', 'railyard', 'shrine', 'garage', 'junkyard', 'eclipse'];
 
 function buildStage(id) {
   const def = STAGES[id] || STAGES.alley;

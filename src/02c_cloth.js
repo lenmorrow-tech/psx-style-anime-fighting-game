@@ -102,8 +102,10 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
 
   /* ================================================== TOPS */
   if (top === 'gi' || top === 'torngi' || top === 'kimono') {
-    chain(J.hips, [0, 0.0, D.waistD + 0.005], [0, -1, 0.35], 1, 0.17, 0.11, 0.12, REG.skirt, { shape: 'panel', out: [0, 1], stiff: 0.25 });
-    chain(J.hips, [0, 0.0, -D.waistD - 0.005], [0, -1, -0.35], 1, 0.17, 0.12, 0.13, REG.skirt, { shape: 'panel', out: [0, -1], stiff: 0.25 });
+    if (bottom !== 'hakama') { // gi skirt hangs out (tucked into a hakama)
+      chain(J.hips, [0, 0.0, D.waistD + 0.005], [0, -1, 0.35], 1, 0.17, 0.11, 0.12, REG.skirt, { shape: 'panel', out: [0, 1], stiff: 0.25 });
+      chain(J.hips, [0, 0.0, -D.waistD - 0.005], [0, -1, -0.35], 1, 0.17, 0.12, 0.13, REG.skirt, { shape: 'panel', out: [0, -1], stiff: 0.25 });
+    }
     if (top !== 'torngi') for (const p of ['l', 'r']) ring(J[p + 'Arm'], [{ y: -0.04, rx: D.rUp * 1.25, rz: D.rUp * 1.25 }, { y: -0.2, rx: D.rUp * 1.6, rz: D.rUp * 1.65, jag: 0.012 }], REG.sleeve, 8, { seed: seed + 1 });
     // crossed lapel bands (left over right) + collar round the back of the neck
     for (const s of [1, -1]) {
@@ -223,6 +225,21 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
     }
     ring(J.hips, [{ y: 0.0, rx: rx + 0.004, rz: rz + 0.004 }, { y: 0.05, rx: D.waistW * 1.08 + 0.012, rz: D.waistD * 1.05 + D.belly * 0.6 + 0.012 }], REG.pleat, 10);
   }
+  if (bottom === 'hakama') {
+    // himo: the long ties wrapped twice round the waist over the obi, crossed + knotted below the navel
+    const hu = v => 0.1 + v * 0.3;   // left half of the spare strip = tie fabric
+    const hr = [D.waistW * 1.13 + 0.016, D.waistD * 1.16 + D.belly * 0.6 + 0.012, D.waistD * 1.12 + 0.012];
+    ring(J.hips, [{ y: -0.012, rx: hr[0] + 0.004, rz: hr[1] + 0.004, rzb: hr[2] + 0.004 }, { y: 0.016, rx: hr[0], rz: hr[1], rzb: hr[2] }], REG.spare, 14, { u0: 0, u1: 0.5, vmap: hu });
+    ring(J.hips, [{ y: 0.012, rx: hr[0] - 0.002, rz: hr[1] - 0.002, rzb: hr[2] }, { y: 0.036, rx: hr[0] - 0.006, rz: hr[1] - 0.006, rzb: hr[2] - 0.004 }], REG.spare, 14, { u0: 0, u1: 0.5, vmap: hu });
+    // front cross knot (jumonji) and its two short hanging ends
+    const kz = hr[1] + 0.006;
+    { const g = boxLoft([{ z: 0, x0: -0.032, x1: 0.032, y0: -0.018, y1: 0.03 }, { z: 0.016, x0: -0.026, x1: 0.026, y0: -0.012, y1: 0.024 }], REG.spare); add(J.hips, g.build(), { pos: [0, 0, kz] }); }
+    { const g = boxLoft([{ z: 0, x0: -0.012, x1: 0.012, y0: -0.034, y1: 0.044 }, { z: 0.022, x0: -0.01, x1: 0.01, y0: -0.03, y1: 0.04 }], REG.spare); add(J.hips, g.build(), { pos: [0, 0, kz + 0.006] }); }
+    for (const s of [-1, 1]) chain(J.hips, [s * 0.026, -0.006, kz + 0.012], [s * 0.45, -1, 0.15], 2, 0.05, 0.02, 0.016, REG.spare, { shape: 'flat', stiff: 0.12 });
+    // koshiita: the stiff trapezoid board riding on the lower back, above the ties
+    const bz = -(D.waistD * 1.12 + 0.03);
+    { const g = new GB(); clothSlab(g, (u, v) => { const w = lerp(0.1, 0.07, v), y = lerp(-0.02, 0.085, v); return V3((u - 0.5) * 2 * w, y, bz - 0.012 - v * 0.012 - Math.sin(u * Math.PI) * 0.008); }, 3, 2, 0.012, REG.spare, p => V3(0, 0, -1), { uvU: u => 0.52 + u * 0.46 }); add(J.hips, g.build()); }
+  }
   if (bottom === 'shorts' || bottom === 'trunks') for (const p of ['l', 'r']) {
     const y = bottom === 'shorts' ? -0.2 : -0.1, pk = D.pantsK || 1;
     ring(J[p + 'Thigh'], [{ y: y + 0.03, rx: D.rTh * 1.08 * pk, rz: D.rTh * 1.12 * pk }, { y, rx: D.rTh * 1.16 * pk, rz: D.rTh * 1.2 * pk }, { y: y - 0.01, rx: D.rTh * 1.06 * pk, rz: D.rTh * 1.1 * pk }], REG.pelvis, 8, { vmap: v => 0.05 + v * 0.3 });
@@ -243,8 +260,8 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
   if (spec.belt === 'blackbelt' || spec.belt === 'sash') {
     ring(J.hips, [{ y: 0.018, rx: D.waistW * 1.12 + 0.012, rz: D.waistD * 1.14 + D.belly * 0.6 }, { y: 0.058, rx: D.waistW * 1.08 + 0.012, rz: D.waistD * 1.1 + D.belly * 0.6 }], REG.misc, 9);
     const z = D.waistD * 1.15 + D.belly * 0.6;
-    { const g = new GB(); sphereGeo(g, V3(0, 0.038, z + 0.006), 0.02, spec.belt === 'sash' ? REG.accent : REG.misc, 5, 3, 0.9, 0.6); add(J.hips, g.build()); }
-    for (const s of [-1, 1]) chain(J.hips, [s * 0.012, 0.03, z + 0.008], [s * 0.35, -1, 0.25], spec.belt === 'sash' ? 3 : 2, 0.08, 0.018, 0.016, spec.belt === 'sash' ? REG.accent : REG.misc, { shape: 'flat', stiff: 0.08 });
+    if (bottom !== 'hakama') { const g = new GB(); sphereGeo(g, V3(0, 0.038, z + 0.006), 0.02, spec.belt === 'sash' ? REG.accent : REG.misc, 5, 3, 0.9, 0.6); add(J.hips, g.build()); }
+    if (bottom !== 'hakama') for (const s of [-1, 1]) chain(J.hips, [s * 0.012, 0.03, z + 0.008], [s * 0.35, -1, 0.25], spec.belt === 'sash' ? 3 : 2, 0.08, 0.018, 0.016, spec.belt === 'sash' ? REG.accent : REG.misc, { shape: 'flat', stiff: 0.08 });
   }
   if (['leather', 'champ', 'utility', 'chainbelt'].includes(spec.belt)) {
     ring(J.hips, [{ y: 0.02, rx: beltR[0], rz: beltR[1] }, { y: 0.055, rx: beltR[0], rz: beltR[1] }], REG.misc, 10);

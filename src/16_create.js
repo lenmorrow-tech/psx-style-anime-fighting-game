@@ -60,8 +60,9 @@ const PART_NAMES = { gi: 'Karate gi', torngi: 'Torn gi', rolledgi: 'Rolled gi', 
   chainbelt: 'Chain belt', utility: 'Utility belt', mma: 'MMA gloves', hightops: 'High-tops', combat: 'Combat boots', wrestling: 'Wrestling boots', geta: 'Geta sandals', tabi: 'Tabi',
   headphones: 'Headphones', dogtags: 'Dog tags', spikecollar: 'Spike collar', shoulderpad: 'Shoulder pad', eyeblack: 'Eye black', calavera: 'Calavera', kabuki: 'Kabuki lines', warpaint: 'War paint',
   flannel: 'Flannel shirt', sweater: 'Cable sweater', denim: 'Denim jacket', gakuran: 'Gakuran', parka: 'Fur parka', windbreaker: 'Windbreaker',
-  trackpants: 'Track pants', leatherpants: 'Leather pants', plaidskirt: 'Plaid skirt', slides: 'Slides + socks', skate: 'Skate shoes', bucket: 'Bucket hat', boxing: 'Boxing gloves', messy: 'Messy spikes',
-  facialHair: 'Facial hair', spacebuns: 'Space buns', topknot: 'Topknot', fauxhawk: 'Faux-hawk', pompadour: 'Pompadour', cornrows: 'Cornrows', undercut: 'Undercut', hime: 'Hime cut', wolf: 'Wolf cut', curtains: 'Curtain bangs', bob: 'Bob' };
+  trackpants: 'Track pants', leatherpants: 'Leather pants', plaidskirt: 'Plaid skirt', slides: 'Slides + socks', skate: 'Skate shoes', bucket: 'Bucket hat', boxing: 'Boxing gloves', messy: 'Messy spikes', crop: 'Spiky crop',
+  facialHair: 'Facial hair', spacebuns: 'Space buns', topknot: 'Topknot', fauxhawk: 'Faux-hawk', pompadour: 'Pompadour', cornrows: 'Cornrows', undercut: 'Undercut', hime: 'Hime cut', wolf: 'Wolf cut', curtains: 'Curtain bangs', bob: 'Bob',
+  vline: 'V-line', droopy: 'Droopy (tareme)', hooded: 'Hooded', gritted: 'Gritted teeth', grin: 'Big grin', open: 'Battle yell', slit: 'Slit brow', bushy: 'Bushy' };
 /** picking a garment in the editor dresses it in its natural colour (still editable on the COLORS tab) */
 const GARMENT_COLORS = {
   bottom: { jeans: { secondary: '#3a5a9a' }, ripped: { secondary: '#5a7ab0' }, baggy: { secondary: '#2a3a62' }, cargo: { secondary: '#7a6a44' }, camo: { secondary: '#5a5e3a' },

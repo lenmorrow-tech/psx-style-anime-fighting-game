@@ -754,11 +754,14 @@ class ArcadeRun {
     for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
     this.ladder = pool.slice(0, 5);
     if (!p1.def.boss) this.ladder.push(ROSTER_BY_ID.vanta); else this.ladder.push(ROSTER_BY_ID.hayato);
+    // every other fight travels somewhere new, so the whole city shows up on a run
+    const away = STAGE_LIST.filter(s => s !== 'eclipse');
+    this.stages = this.ladder.map((d, i) => d.boss ? 'eclipse' : (i % 2 ? away[(Math.random() * away.length) | 0] : d.stage || 'alley'));
     this.score = 0;
   }
   cfgFor(i) {
     const opp = this.ladder[i], boss = !!opp.boss;
-    const stage = boss ? 'eclipse' : opp.stage || 'alley';
+    const stage = boss ? 'eclipse' : (this.stages && this.stages[i]) || opp.stage || 'alley';
     const pal = opp.id === this.p1.def.id && this.p1.palette === 0 ? 1 : 0;
     return {
       mode: 'arcade', stage,

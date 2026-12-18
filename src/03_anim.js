@@ -333,6 +333,12 @@ const ATK = {
   highKick: { w: { hips: [0, -40, 0], rThigh: [-90, 30, -40], rShin: [120, 0, 0], fk: 'r' },
     s: { root: [0, 0, 0.03], hips: [-12, 66, -22], spine: [-8, 0, 14], chest: [-14, -48, 14], head: [-6, -18, 0], rThigh: [-118, -38, -30], rShin: [6, 0, 0], rFoot: [30, 0, 0], fk: 'r', ikL: [0.04, 0.04, 0.06],
       lArm: [-60, 30, 40], lFore: [-110, 0, 0], rArm: [40, 0, -50], rFore: [-40, 0, 0] } },
+  flyingKick: { w: { root: [0, -0.16, -0.02], hips: [0, -60, 0], chest: [10, 0, 0], lThigh: [-60, 0, 30], lShin: [110, 0, 0], fk: 'l', lArm: [-60, 20, 30], lFore: [-100, 0, 0] },   // tobi yoko geri
+    s: { root: [0, 0.34, 0.1], hips: [0, -84, 0], spine: [0, 0, -12], chest: [0, 10, -14], head: [0, 70, 12], lThigh: [4, 0, 90], lShin: [2, 0, 0], lFoot: [0, 0, 0],
+      rThigh: [-80, 0, -20], rShin: [130, 0, 0], fk: 'lr', lArm: [-30, 30, 40], lFore: [-100, 0, 0], rArm: [-10, -10, -50], rFore: [-70, 0, 0] } },
+  leapElbow: { w: { root: [0, -0.18, 0], hips: [10, -30, 0], chest: [14, 0, 0], rArm: [-170, -10, -20], rFore: [-150, 0, 0], lArm: [-40, 20, 30], lFore: [-100, 0, 0] },   // sok glap: elbow chopping down
+    s: { root: [0, 0.2, 0.12], hips: [14, 20, 0], spine: [10, 0, 0], chest: [24, 10, 0], head: [-14, -6, 0], rArm: [-120, -30, -50], rFore: [-150, 0, 0], lArm: [-30, 20, 40], lFore: [-110, 0, 0],
+      rThigh: [-90, 0, -6], rShin: [110, 0, 0], lThigh: [-20, 0, 8], lShin: [40, 0, 0], fk: 'lr' } },
   sideKick: { w: { hips: [0, -70, 0], chest: [0, 0, -10], lThigh: [-20, 0, 60], lShin: [120, 0, 0], fk: 'l' },
     s: { root: [0, -0.02, 0.0], hips: [0, -84, 0], spine: [0, 0, -14], chest: [0, 10, -16], head: [0, 70, 14], lThigh: [6, 0, 88], lShin: [4, 0, 0], lFoot: [0, 0, 0], fk: 'l', ikR: [-0.18, 0, -0.06],
       lArm: [-40, 30, 30], lFore: [-110, 0, 0], rArm: [-20, -10, -40], rFore: [-80, 0, 0] } },

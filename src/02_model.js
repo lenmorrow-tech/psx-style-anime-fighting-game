@@ -14,15 +14,15 @@ const POSE_LEN = JOINTS.length * 3 + 3;
 /* ---------- customization vocab (shared by roster + Create-a-Fighter) */
 const PARTS = {
   build: ['slim', 'athletic', 'muscular', 'heavy', 'giant'],
-  face: ['oval', 'sharp', 'round', 'square', 'long'],
-  eyes: ['fierce', 'round', 'narrow', 'sleepy', 'glowing', 'cold'],
-  brows: ['thick', 'thin', 'angry', 'none'],
-  mouth: ['neutral', 'smirk', 'frown', 'fangs'],
+  face: ['oval', 'sharp', 'round', 'square', 'long', 'heart', 'diamond', 'vline', 'wide', 'chiseled'],
+  eyes: ['fierce', 'round', 'narrow', 'sleepy', 'glowing', 'cold', 'sharp', 'droopy', 'wide', 'hooded'],
+  brows: ['thick', 'thin', 'angry', 'none', 'arched', 'bushy', 'slit'],
+  mouth: ['neutral', 'smirk', 'frown', 'fangs', 'grin', 'gritted', 'pout', 'open'],
   scar: ['none', 'eye', 'cheek', 'nose', 'cross', 'stitches'],
   facialHair: ['none', 'stubble', 'goatee', 'beard', 'mustache'],
   facePaint: ['none', 'warpaint', 'tiger', 'tears', 'kabuki', 'eyeblack', 'calavera'],
   hair: ['spiky', 'swept', 'ponytail', 'braid', 'twintails', 'mohawk', 'dreads', 'afro', 'bun', 'buzz', 'bald', 'long', 'slick', 'mane',
-    'undercut', 'fauxhawk', 'pompadour', 'cornrows', 'topknot', 'spacebuns', 'bob', 'hime', 'wolf', 'curtains', 'messy'],
+    'undercut', 'fauxhawk', 'pompadour', 'cornrows', 'topknot', 'spacebuns', 'bob', 'hime', 'wolf', 'curtains', 'messy', 'crop'],
   headwear: ['none', 'headband', 'bandana', 'capback', 'snapback', 'beanie', 'durag', 'hood', 'shades', 'goggles', 'mask', 'luchamask', 'bucket'],
   top: ['none', 'gi', 'torngi', 'rolledgi', 'tank', 'tshirt', 'crop', 'bandage', 'hoodie', 'sportsbra', 'jersey', 'turtleneck', 'buttonup', 'qipao', 'mesh', 'harness', 'kimono', 'flannel', 'sweater'],
   outer: ['none', 'jacket', 'vest', 'coat', 'track', 'bomber', 'leather', 'varsity', 'haori', 'puffer', 'cape', 'denim', 'gakuran', 'parka', 'windbreaker'],
@@ -32,9 +32,14 @@ const PARTS = {
   feet: ['barefoot', 'tape', 'sneakers', 'boots', 'sandals', 'tabi', 'hightops', 'combat', 'wrestling', 'geta', 'slides', 'skate'],
   acc: ['none', 'scarf', 'necklace', 'beads', 'shoulderpad', 'armband', 'chain', 'headphones', 'dogtags', 'earrings', 'tattoo', 'spikecollar'],
 };
-const SKIN_TONES = ['#ffe8d6', '#ffe0c4', '#f6cfa8', '#f0c49a', '#eab98e', '#e0ad80', '#d9a173', '#cf9566', '#c68a5c', '#b07247', '#a06640', '#93593a', '#7a4730', '#6a3c28', '#5f3724', '#4a2a1c', '#3a2016',
+const SKIN_TONES = [
+  // natural, light -> dark
+  '#ffe8d6', '#ffe0c4', '#f6cfa8', '#f0c49a', '#eab98e', '#e8a878', '#e0ad80', '#d9a173', '#d4935c', '#cf9566', '#c89a68', '#c68a5c', '#c97f4a', '#b5844f',
+  '#b07247', '#b5653a', '#a06640', '#93593a', '#8f4f2a', '#7a4730', '#6e3a1f', '#6a3c28', '#5f3724', '#542a16', '#4a2a1c', '#3b1d10', '#3a2016', '#2a140c',
+  // bold fantasy
+  '#1e4fd0', '#0f7a8a', '#1f9a4a', '#c0182a', '#6a1fb0', '#3a3a46', '#d4a017',
   '#d8c0e8', '#9fb7c9', '#a8d8a8', '#e89a9a', '#8a8a96', '#c8e8f0'];
-const NATURAL_SKIN = 17;
+const NATURAL_SKIN = 28;
 
 const DEFAULT_SPEC = {
   body: { height: 1, build: 'athletic', shoulders: 1, waist: 1, legs: 1, head: 1, arms: 1, bust: 0 },
@@ -136,7 +141,8 @@ function ringStack(rings, segs, reg, opt = {}) {
       const rz = c > 0 ? r.rz : (r.rzb != null ? r.rzb : r.rz);
       const jag = r.jag ? (j % segs === 0 ? 0 : (rng() - 0.3) * r.jag) : 0;
       const vy = (r.y - ymin) / ((ymax - ymin) || 1);
-      row.push(g.v((r.x || 0) + s * r.rx, r.y - Math.abs(jag), (r.z || 0) + c * rz, uvOf(reg, lerp(u0, u1, j / segs), opt.vmap ? opt.vmap(vy) : vy)));
+      const pl = r.pl ? (j % 2 ? 1 - r.pl : 1 + r.pl * 0.25) : 1;   // knife pleats: alternate ridge / valley verts
+      row.push(g.v((r.x || 0) + s * r.rx * pl, r.y - Math.abs(jag), (r.z || 0) + c * rz * pl, uvOf(reg, lerp(u0, u1, j / segs), opt.vmap ? opt.vmap(vy) : vy)));
     }
     idx.push(row);
   }
@@ -724,10 +730,29 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
       case 'leatherpants': leatherSkin(R, S, { us: [0.4, 0.58], creases: part === 'calf' ? 3 : 2, cv0: part === 'calf' ? 0.65 : 0.1, cv1: 0.95 }); break;
       case 'tights': fill(R, S); celOver(R, 0.34); sheen(R, S, { k: 0.4, us: [0.45, 0.56] }); break;
       case 'gipants': cloth(R, S, 5); twill(R, shade(S, 0.3), 0.14, 2); break;
-      case 'hakama': cloth(R, S, 2); break;
+      case 'hakama': cloth(R, S, 1); hakamaPleats(R, part === 'pelvis' ? 8 : 10, 0, part === 'pelvis' ? 0.6 : 1); break;
       default: cloth(R, S, part === 'pelvis' ? 3 : 5);
     }
   };
+  /** knife pleats matching the pleated ring geometry: lit face, folded-under face, ink at each valley */
+  function hakamaPleats(R, n, v0, v1) {
+    const fold = celShadow(S, 0.3), crease = celShadow(S, 0.62), ridge = shade(S, 0.22);
+    for (let i = 0; i < n; i++) {
+      const ua = i / n, um = (i + 0.5) / n, ub = (i + 1) / n;
+      rect(R, um, v0, ub, v1, fold);
+      rect(R, um, v0, um + (ub - um) * 0.3, v1, celShadow(S, 0.42));
+      seamL(R, [[um, v0], [um, v1]], crease);
+      seamL(R, [[ua + 0.006, v0], [ua + 0.006, v1]], ridge);
+    }
+  }
+  /** side opening (hiraki) of the hakama: shows the kimono/gi underneath */
+  const hakUnder = ['gi', 'torngi', 'kimono', 'rolledgi'].includes(top) ? P : celShadow(S, 0.6);
+  function hakamaSlit(R, u, vTop, vBot, w0, w1) {
+    const [xa, ya] = regPx(R, u - w0, vTop), [xb] = regPx(R, u + w0, vTop), [xc, yc] = regPx(R, u - w1, vBot), [xd] = regPx(R, u + w1, vBot);
+    ctx.fillStyle = hakUnder; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, ya); ctx.lineTo(xd, yc); ctx.lineTo(xc, yc); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = rgba('#000000', 0.25); ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xa + (xb - xa) * 0.3, ya); ctx.lineTo(xc + (xd - xc) * 0.3, yc); ctx.lineTo(xc, yc); ctx.closePath(); ctx.fill();
+    line(R, [[u - w0, vTop], [u - w1, vBot]], ink, 1); line(R, [[u + w0, vTop], [u + w1, vBot]], ink, 1);
+  }
   const legSeams = (R, col) => { for (const u of [0.25, 0.75]) seamL(R, [[u, 0], [u, 1]], col); };
   {
     const R = REG.pelvis;
@@ -763,10 +788,10 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     }
     if (bottom === 'leatherpants') { rect(R, 0, 0.8, 1, 1, shade(S, 0.08)); seamL(R, [[0, 0.8], [1, 0.8]], ink); zipper(R, 0.5, 0.36, 0.8); for (const s of [-1, 1]) seamL(R, [[0.5 + s * 0.14, 0.8], [0.5 + s * 0.24, 0.52]], ink); button(R, 0.5, 0.9, C.metal); }
     if (bottom === 'tights') { rect(R, 0, 0.84, 1, 1, shade(S, -0.1)); for (const u of [0.25, 0.75]) rect(R, u - 0.03, 0, u + 0.03, 0.84, A); }
-    if (bottom === 'hakama') { // front pleats + crossed waist ties
-      for (let u = 0.36; u <= 0.66; u += 0.075) { seamL(R, [[u, 0], [u, 0.75]], celShadow(S, 0.6)); seamL(R, [[u + 0.02, 0], [u + 0.02, 0.75]], shade(S, 0.22)); }
-      rect(R, 0, 0.74, 1, 0.96, celShadow(S, 0.22)); seamL(R, [[0, 0.74], [1, 0.74]], ink);
-      seamL(R, [[0.4, 0.96], [0.6, 0.74]], ink); seamL(R, [[0.6, 0.96], [0.4, 0.74]], ink);
+    if (bottom === 'hakama') { // smooth high front panel, waist ties (himo), side slits
+      seamL(R, [[0, 0.6], [1, 0.6]], celShadow(S, 0.5));
+      rect(R, 0, 0.66, 1, 0.8, shade(S, 0.06)); seamL(R, [[0, 0.66], [1, 0.66]], ink); seamL(R, [[0, 0.8], [1, 0.8]], ink);
+      for (const u of [0.25, 0.75]) hakamaSlit(R, u, 0.64, 0, 0.075, 0.05);
     }
     if (bottom === 'gipants') { seamL(R, [[0.47, 0.95], [0.44, 0.7]], celShadow(S, 0.45)); seamL(R, [[0.53, 0.95], [0.56, 0.7]], celShadow(S, 0.45)); rect(R, 0, 0.86, 1, 1, celShadow(S, 0.18)); }
     if (top === 'rolledgi') { rect(R, 0, 0.55, 1, 1, P); line(R, [[0, 0.55], [1, 0.55]], ink, 1); }
@@ -883,7 +908,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
       if (bottom === 'trackpants') for (const d of [-0.028, 0.028]) rect(R, 0.75 + d - 0.014, 0, 0.75 + d + 0.014, 1, C.wrap);
       if (bottom === 'sweats') legSeams(R, rgba(celShadow(S, 0.55), 0.8));
       if (bottom === 'leatherpants') { legSeams(R, ink); for (let v = 0.2; v < 0.9; v += 0.14) { seamL(R, [[0.745, v], [0.755, v + 0.05]], C.metal); } }
-      if (bottom === 'hakama') for (let u = 0.32; u <= 0.7; u += 0.09) { seamL(R, [[u, 0], [u, 1]], celShadow(S, 0.6)); seamL(R, [[u + 0.02, 0], [u + 0.02, 1]], shade(S, 0.25)); }
+      if (bottom === 'hakama') hakamaSlit(R, 0.75, 1, 0.55, 0.05, 0.002);
       if (bottom === 'gipants') { pocket(R, 0.36, 0.0, 0.64, 0.24, S, { stitch: celShadow(S, 0.3), fill: rgba(shade(S, 0.08), 0.6) }); }
     } else {
       skin(R); line(R, [[0.45, 0.9], [0.4, 0.3]], skinSh, 1); line(R, [[0.6, 0.85], [0.62, 0.35]], skinSh, 1);
@@ -907,6 +932,8 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
       } else if (bottom === 'sweats' || bottom === 'trackpants') {
         rect(R, 0, 0, 1, 0.14, shade(S, -0.12)); ribs(R, shade(S, -0.12), 0, 0.14, 2, 0.6); line(R, [[0, 0.14], [1, 0.14]], ink, 1);
         if (bottom === 'trackpants') { for (const d of [-0.028, 0.028]) rect(R, 0.75 + d - 0.014, 0.14, 0.75 + d + 0.014, 1, C.wrap); zipper(R, 0.82, 0.14, 0.4); }
+      } else if (bottom === 'hakama') {
+        rect(R, 0, 0, 1, 0.06, celShadow(S, 0.5)); seamL(R, [[0, 0.06], [1, 0.06]], ink); stitch(R, [[0, 0.1], [1, 0.1]], rgba(shade(S, 0.35), 0.8), 2);
       } else if (bottom !== 'tights' && bottom !== 'leatherpants') {
         rect(R, 0, 0, 1, 0.07, celShadow(S, 0.5)); for (let u = 0; u < 1; u += 0.08) rect(R, u, 0.09, u + 0.04, 0.11, rgba(shade(S, 0.3), 0.7));
       }
@@ -922,6 +949,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
         rect(R, 0, sv - 0.09, 1, sv - 0.065, A); rect(R, 0, sv - 0.05, 1, sv - 0.025, A); line(R, [[0, sv], [1, sv]], ink, 1);
       }
     }
+    if (bottom !== 'hakama') {
     if (f === 'tape') wraps(R, 0, 0.24, C.wrap);
     if (f === 'boots' || f === 'combat') {
       const bc = '#2a2024', top2 = f === 'combat' ? 0.5 : 0.42;
@@ -933,7 +961,8 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     if (f === 'hightops') { rect(R, 0, 0, 1, 0.26, A); rect(R, 0, 0.2, 1, 0.26, '#f2f2f2'); line(R, [[0, 0.26], [1, 0.26]], ink, 1); for (let v = 0.04; v < 0.2; v += 0.06) line(R, [[0.42, v], [0.58, v + 0.03]], '#fff', 1); }
     if (f === 'wrestling') { rect(R, 0, 0, 1, 0.82, A); rect(R, 0, 0.74, 1, 0.82, '#f2f2f2'); line(R, [[0, 0.82], [1, 0.82]], ink, 1); rect(R, 0.2, 0, 0.26, 0.74, C.wrap); for (let v = 0.06; v < 0.7; v += 0.08) line(R, [[0.44, v], [0.56, v + 0.04]], '#fff', 1); }
     if (f === 'tabi') rect(R, 0, 0, 1, 0.12, C.wrap);
-    if (bottom === 'hakama' || bottom === 'gipants') rect(R, 0, 0, 1, 0.05, celShadow(S, 0.55));
+    }
+    if (bottom === 'gipants') rect(R, 0, 0, 1, 0.05, celShadow(S, 0.55));
   }
   {
     const R = REG.foot;
@@ -1006,6 +1035,12 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     const R = REG.metal; fill(R, C.metal); rect(R, 0, 0, 1, 0.3, celShadow(C.metal, 0.4)); rect(R, 0.2, 0.6, 0.4, 0.9, '#ffffff');
     const G = REG.glow; fill(G, C.glow); rect(G, 0.3, 0.3, 0.7, 0.7, shade(C.glow, 0.6));
     fill(REG.spare, '#141018');
+    if (bottom === 'hakama') { // himo ties (left half) + koshiita back board (right half)
+      const Sp = REG.spare; fill(Sp, S); cel(Sp, S, 0.22);
+      line(Sp, [[0, 0.08], [0.5, 0.08]], ink, 1); line(Sp, [[0, 0.92], [0.5, 0.92]], ink, 1); stitch(Sp, [[0, 0.2], [0.5, 0.2]], rgba(shade(S, 0.3), 0.8), 2);
+      rect(Sp, 0.5, 0, 1, 1, shade(S, 0.04)); line(Sp, [[0.5, 0], [0.5, 1]], ink, 1);
+      for (const d of [0.08, 0.16]) { line(Sp, [[0.5 + d, d], [1 - d, d], [1 - d, 1 - d], [0.5 + d, 1 - d], [0.5 + d, d]], rgba(shade(S, 0.32), 0.9), 1); }
+    }
   }
   /* ---------------- extension regions: knit trim, soles, lenses, straps, prints, leather, fur, lining, studs */
   {
@@ -1053,6 +1088,10 @@ const EYE_SHAPES = {
   sleepy: { w: 9, h: 4, iw: 5, tilt: -1, lash: 3, wing: 1, lower: 1 },
   glowing: { w: 9, h: 5, iw: 5, tilt: 1, lash: 2, wing: 2, lower: 1 },
   cold: { w: 10, h: 5, iw: 4, tilt: 0, lash: 1, wing: 2, lower: 1 },
+  sharp: { w: 10, h: 4, iw: 3, tilt: 2, lash: 2, wing: 3, lower: 1 },
+  droopy: { w: 9, h: 5, iw: 5, tilt: 0, lash: 2, wing: 2, lower: 1, droop: 2 },
+  wide: { w: 9, h: 8, iw: 6, tilt: 0, lash: 2, wing: 1, lower: 2, shine: 1 },
+  hooded: { w: 10, h: 4, iw: 5, tilt: 0, lash: 3, wing: 1, lower: 1, lid: 1 },
 };
 /** one anime eye drawn texel by texel. s = -1 / +1 side, ex = eye center x, ey = eye bottom row */
 function paintEye(ctx, ex, ey, s, style, C, T, o = {}) {
@@ -1086,10 +1125,13 @@ function paintEye(ctx, ex, ey, s, style, C, T, o = {}) {
   for (let dx = -half - 1; dx <= half + 1; dx++) {
     const t = (dx + half + 1) / (w + 1);
     const lift = E.tilt > 0 ? Math.round((1 - t) * E.tilt) : E.tilt < 0 ? 0 : 0;
-    const arch = h >= 4 && dx > -half && dx < half ? -1 : 0;
-    px(dx, top - E.lash + lift + (arch < 0 && Math.abs(dx) < half - 1 ? -0 : 0), ink, 1, E.lash);
+    const droop = E.droop ? Math.round(Math.max(0, t - 0.55) / 0.45 * E.droop) : 0;   // tareme: outer corner falls
+    px(dx, top - E.lash + lift + droop, ink, 1, E.lash);
   }
-  for (let k = 1; k <= E.wing; k++) px(half + k, top - E.lash + 1 - k, ink, 1, 2);          // outer wing
+  if (E.droop) for (let k = 1; k <= E.wing; k++) px(half + k, top - E.lash + E.droop + k, ink, 1, 2);   // wing flicks down
+  else for (let k = 1; k <= E.wing; k++) px(half + k, top - E.lash + 1 - k, ink, 1, 2);          // outer wing
+  if (E.shine) { px(ix + 1, top + h - 3, '#ffffff'); px(ix + iw - 2, top + 2, rgba('#ffffff', 0.8)); }   // extra sparkle on big eyes
+  if (E.lid) { px(-half, top, mixHex(C.skin, ink, 0.45), w); px(-half + 1, top + 1, rgba(mixHex(C.skin, ink, 0.3), 0.7), w - 2); }   // heavy hooded lid
   px(-half - 1, top - E.lash + (E.tilt > 0 ? E.tilt + 1 : 1), ink, 1, 2);                  // inner corner
   if (style === 'sleepy') px(-half, top, mixHex(C.skin, ink, 0.4), w);                       // heavy lid
   // lid crease above the lash
@@ -1147,16 +1189,18 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
     const ex = cx + s * 11;
     paintEye(ctx, ex, ey, s, eyeStyle, C, T);
     if (spec.brows !== 'none' && !lucha) {
-      const thick = spec.brows === 'thick' ? 2 : 1;
-      const angry = spec.brows === 'angry' || eyeStyle === 'fierce' || eyeStyle === 'glowing';
+      const thick = spec.brows === 'thick' ? 2 : spec.brows === 'bushy' ? 3 : 1;
+      const angry = spec.brows === 'angry' || eyeStyle === 'fierce' || eyeStyle === 'glowing' || eyeStyle === 'sharp';
+      const archK = spec.brows === 'arched' ? 3.4 : eyeStyle === 'droopy' ? 1 : 2;
       const by0 = ey - E.h - E.lash - 3, n = 11;
       ctx.fillStyle = shade(C.hair, -0.25);
       let prev = null;
       for (let i = 0; i < n; i++) {               // i = 0 at the inner end, near the nose
         const t = i / (n - 1);
-        const y = Math.round(by0 - Math.sin(t * Math.PI * 0.8) * 2 + (angry ? (1 - t) * 3 - 1 : 0) + (spec.brows === 'thin' ? 0 : 0));
-        const th = (t < 0.25 ? thick + (thick > 1 ? 1 : 0) : t > 0.8 ? 1 : thick);
+        const y = Math.round(by0 - Math.sin(t * Math.PI * 0.8) * archK + (angry ? (1 - t) * 3 - 1 : 0) + (eyeStyle === 'droopy' ? t * 2 - 1 : 0));
+        const th = (t < 0.25 ? thick + (thick > 1 ? 1 : 0) : t > 0.8 ? (spec.brows === 'bushy' ? 2 : 1) : thick);
         const x = s > 0 ? cx + 4 + i : cx - 5 - i;
+        if (spec.brows === 'slit' && s > 0 && (i === 6 || i === 7)) { prev = null; continue; }   // shaved slit
         const y0 = prev == null ? y : Math.min(y, prev), y1 = prev == null ? y + th : Math.max(y + th, prev + 1);
         ctx.fillRect(x, y0, 1, y1 - y0);
         prev = y;
@@ -1172,10 +1216,25 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
     ctx.fillStyle = '#5a1420'; ctx.fillRect(cx - 4, my, 8, 2);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - 4, my, 1, 2); ctx.fillRect(cx + 3, my, 1, 2); ctx.fillRect(cx - 2, my, 4, 1);
   }
+  else if (spec.mouth === 'grin') { // wide toothy grin, corners up
+    ctx.fillStyle = ink; ctx.fillRect(cx - 6, my - 1, 12, 3); ctx.fillRect(cx - 7, my - 2, 1, 1); ctx.fillRect(cx + 6, my - 2, 1, 1);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - 5, my - 1, 10, 1); ctx.fillStyle = '#e8e0e0'; ctx.fillRect(cx - 4, my + 1, 8, 1);
+  }
+  else if (spec.mouth === 'gritted') { // clenched teeth
+    ctx.fillStyle = ink; ctx.fillRect(cx - 5, my - 1, 10, 4);
+    ctx.fillStyle = '#f4f0ec'; ctx.fillRect(cx - 4, my, 8, 2);
+    ctx.fillStyle = '#8a8088'; for (let x = cx - 3; x < cx + 4; x += 2) ctx.fillRect(x, my, 1, 2);
+  }
+  else if (spec.mouth === 'pout') { lipLine(cx - 2, cx + 2, my); ctx.fillStyle = T.sh2; ctx.fillRect(cx - 3, my + 1, 1, 1); ctx.fillRect(cx + 2, my + 1, 1, 1); }
+  else if (spec.mouth === 'open') { // battle yell
+    ctx.fillStyle = ink; ctx.fillRect(cx - 4, my - 1, 8, 5); ctx.fillStyle = '#5a1420'; ctx.fillRect(cx - 3, my, 6, 3);
+    ctx.fillStyle = '#c83a4a'; ctx.fillRect(cx - 2, my + 2, 4, 1); ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - 3, my, 6, 1);
+  }
   else lipLine(cx - 3, cx + 3, my);
   if (!lucha) {
-    ctx.fillStyle = T.lip; ctx.fillRect(cx - 2, my + 1 + (spec.mouth === 'fangs' ? 2 : 0), 4, 1);           // lower lip
-    ctx.fillStyle = sh; ctx.fillRect(cx - 2, my + 3 + (spec.mouth === 'fangs' ? 1 : 0), 4, 1);              // lip shadow
+    const lipDrop = spec.mouth === 'fangs' || spec.mouth === 'gritted' ? 2 : spec.mouth === 'grin' ? 1 : spec.mouth === 'open' ? 3 : 0;
+    ctx.fillStyle = T.lip; ctx.fillRect(cx - 2, my + 1 + lipDrop, 4, spec.mouth === 'pout' ? 2 : 1);           // lower lip
+    ctx.fillStyle = sh; ctx.fillRect(cx - 2, my + 3 + (lipDrop ? Math.min(2, lipDrop) - 1 : 0) + (spec.mouth === 'pout' ? 1 : 0), 4, 1);              // lip shadow
     ctx.fillStyle = rgba(T.hi, 0.7); ctx.fillRect(cx - 1, my - 2, 2, 1);                                    // philtrum light
   }
   if (lucha) return;
@@ -1366,9 +1425,16 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
   const top = spec.top, outer = spec.outer, bottom = spec.bottom;
   const m = D.m;
   /* --- pelvis */
-  const pantsK = { gipants: 1.25, hakama: 1.45, cargo: 1.18, jeans: 1.08, tights: 1.0, shorts: 1.12, trunks: 1.04, sweats: 1.16, baggy: 1.42, skirt: 1.04, camo: 1.18, ripped: 1.07, trackpants: 1.12, leatherpants: 1.03, plaidskirt: 1.04 }[bottom] || 1;
+  const pantsK = { gipants: 1.25, hakama: 1.7, cargo: 1.18, jeans: 1.08, tights: 1.0, shorts: 1.12, trunks: 1.04, sweats: 1.16, baggy: 1.42, skirt: 1.04, camo: 1.18, ripped: 1.07, trackpants: 1.12, leatherpants: 1.03, plaidskirt: 1.04 }[bottom] || 1;
   D.pantsK = pantsK;
-  add(J.hips, ringStack([
+  const HAK = bottom === 'hakama';
+  if (HAK) add(J.hips, ringStack([   // hakama: pleated panels flare out from a high waist
+    { y: -0.13, rx: 0.07, rz: 0.06 },
+    { y: -0.085, rx: D.hipW + D.rTh * 1.4, rz: D.rTh * 1.75 + D.belly * 0.4, rzb: D.rTh * 1.7, pl: 0.06 },
+    { y: -0.02, rx: D.waistW * 1.2 + 0.03, rz: D.waistD * 1.25 + D.belly * 0.55 + 0.02, rzb: D.waistD * 1.3 + 0.02, pl: 0.035 },
+    { y: 0.06, rx: D.waistW * 1.04, rz: D.waistD + D.belly * 0.6 + 0.006, rzb: D.waistD + 0.004 },
+  ], 16, REG.pelvis, { capStart: true }));
+  else add(J.hips, ringStack([
     { y: -0.115, rx: 0.06, rz: 0.055 },
     { y: -0.07, rx: D.hipW + 0.075 * pantsK * 0.9, rz: 0.088 * pantsK * 0.95 },
     { y: -0.01, rx: D.waistW * 1.08 + 0.01, rz: D.waistD * 1.05 + D.belly * 0.5, rzb: D.waistD * 1.1 },
@@ -1429,6 +1495,22 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
     /* --- legs */
     const pk = pantsK;
     const shortLeg = bottom === 'shorts' || bottom === 'trunks' || SKIRTS.includes(bottom);
+    if (HAK) { // hakama: each leg is a very wide, knife-pleated tube that falls almost to the floor
+      const t = D.rTh, pl = 0.075;
+      add(J[p + 'Thigh'], ringStack([
+        { y: 0.07, rx: t * 1.05, rz: t * 1.1 },
+        { y: 0.0, rx: t * 1.34, rz: t * 1.52, pl },
+        { y: -0.18, rx: t * 1.54, rz: t * 1.74, pl },
+        { y: -D.thigh + 0.02, rx: t * 1.78, rz: t * 2.0, pl },
+        { y: -D.thigh - 0.11, rx: t * 1.92, rz: t * 2.14, pl },   // overlaps the shin tube so the knee shows no step
+      ], 20, REG.thigh, { capStart: true, ...mir }));
+      add(J[p + 'Shin'], ringStack([
+        { y: 0.1, rx: t * 1.58, rz: t * 1.78, pl },
+        { y: -0.15, rx: t * 1.86, rz: t * 2.08, pl },
+        { y: -D.shin + 0.06, rx: t * 2.04, rz: t * 2.28, pl },
+        { y: -D.shin + 0.002, rx: t * 2.08, rz: t * 2.32, pl, jag: 0.008 },
+      ], 20, REG.calf, { seed: seed + 5, ...mir }));
+    } else {
     add(J[p + 'Thigh'], ringStack([
       { y: 0.06, rx: D.rTh * 0.7 * pk, rz: D.rTh * 0.7 * pk },
       { y: 0.0, rx: D.rTh * 1.0 * pk, rz: D.rTh * 1.02 * pk },
@@ -1444,6 +1526,7 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
       { y: -D.shin + 0.08, rx: D.rCalf * 0.72 * Math.max(bootK, flare * 0.85), rz: D.rCalf * 0.72 * Math.max(bootK, flare * 0.85) },
       { y: -D.shin + 0.01, rx: D.rCalf * 0.62 * Math.max(bootK, flare), rz: D.rCalf * 0.65 * Math.max(bootK, flare) },
     ], 7, REG.calf, { capStart: true, ...mir }));
+    }
     // foot (rectangular loft, forward along +Z)
     const fk = BIG_SHOES.includes(spec.feet) ? (spec.feet === 'skate' ? 1.2 : 1.15) : 1;
     add(J[p + 'Foot'], boxLoft([
@@ -1485,14 +1568,24 @@ function headShape(spec, D) {
   if (f === 'round') { H.jaw = 0.9; H.rx *= 1.06; H.chin = 0.004; }
   if (f === 'square') { H.jaw = 0.98; H.rx *= 1.04; H.chin = 0.008; }
   if (f === 'long') { H.ry *= 1.1; H.jaw = 0.7; H.chin = 0.016; }
+  if (f === 'heart') { H.jaw = 0.56; H.chin = 0.02; H.rx *= 1.04; H.jp = 1.35; }                     // wide brow, tapering to a small chin
+  if (f === 'diamond') { H.jaw = 0.62; H.chin = 0.016; H.rx *= 1.04; H.temple = 0.88; H.jp = 1.15; }  // narrow brow + jaw, wide cheekbones
+  if (f === 'vline') { H.jaw = 0.5; H.chin = 0.026; H.rx *= 0.95; H.ry *= 1.03; H.jp = 1.3; }        // slim anime V jaw
+  if (f === 'wide') { H.rx *= 1.12; H.ry *= 0.96; H.rzF *= 1.02; H.jaw = 0.92; H.chin = 0.006; H.jp = 0.8; }
+  if (f === 'chiseled') { H.jaw = 0.95; H.chin = 0.016; H.rx *= 1.03; H.jp = 0.55; H.nose = 0.016; }  // holds width, then a hard jaw corner
   if (spec.body.build === 'heavy' || spec.body.build === 'giant') { H.jaw = Math.max(H.jaw, 0.88); }
   return H;
+}
+/** head width factor at height t (0 chin .. 1 crown): jaw taper below, optional temple taper above. Shared with the hair. */
+function headJF(H, t) {
+  if (t < 0.5) return lerp(H.jaw, 1, Math.pow(smooth(clamp(t / 0.5, 0, 1)), H.jp || 1));
+  return H.temple && t > 0.6 ? lerp(1, H.temple, smooth(clamp((t - 0.6) / 0.4, 0, 1))) : 1;
 }
 function headPoint(H, a, t, k = 1) {
   const phi = -Math.PI / 2 + t * Math.PI;
   let r = Math.cos(phi);
   const y = H.cy + Math.sin(phi) * H.ry;
-  const jf = t < 0.5 ? lerp(H.jaw, 1, smooth(clamp(t / 0.5, 0, 1))) : 1;
+  const jf = headJF(H, t);
   const s = Math.sin(a), c = Math.cos(a);
   let x = s * r * H.rx * jf * k;
   let z = c * r * (c > 0 ? H.rzF : H.rzB) * (t < 0.5 ? lerp(0.85, 1, t / 0.5) : 1) * k;
