@@ -96,12 +96,168 @@ function menuShowcase() {
   return MENU_SHOW;
 }
 
+/* ------------------------------------------------------------ boot gate + intro */
+/** Browsers only allow sound after an input, so the first screen asks for one, then rolls the intro with music. */
+class IntroGate {
+  enter() { this.t = 0; }
+  update(ev) {
+    this.t += 1 / 60;
+    if (this.t > 0.3 && (Keys.hit.size || ev.mouse.click || ev.any.confirm || ev.any.start || ev.any.cancel)) {
+      AudioSys.unlock(); Keys.hit.clear(); Game.go(new IntroScene());
+    }
+  }
+  render(time) {
+    R.bgCtx.clearRect(0, 0, UI_W, UI_H);
+    const ctx = R.fgCtx; ctx.fillStyle = '#05030a'; ctx.fillRect(0, 0, UI_W, UI_H);
+    ctx.save(); ctx.globalAlpha = 0.18; drawWallBG(ctx, this.t * 0.3); ctx.restore();
+    ctx.fillStyle = 'rgba(5,3,10,0.6)'; ctx.fillRect(0, 0, UI_W, UI_H);
+    if ((this.t * 1.6 | 0) % 2 === 0) inkText(ctx, 'PRESS ANY KEY  •  CLICK', UI_W / 2, UI_H / 2, 16, '#ffffff', 'center', { lw: 4 });
+    inkText(ctx, 'sound on for the full experience', UI_W / 2, UI_H / 2 + 26, 9, '#a0a0b8', 'center', { lw: 2, italic: false, weight: 700 });
+    R.frame(null, null, time);
+  }
+}
+const INTRO_CAPTIONS = [[0.3, 1.9, 'SOMEWHERE AFTER MIDNIGHT...'], [2.0, 3.9, 'THE UNDERGROUND IS CALLING.']];
+const INTRO_CARD0 = 4, INTRO_CARD_LEN = 1, INTRO_LOGO = 12.1, INTRO_END = 16.6;
+class IntroScene {
+  constructor(attract = false) {
+    this.attract = attract; this.t = 0; this.shake = 0;
+    this.scene = new THREE.Scene();
+    this.stageId = 'railyard';
+    this.stage = buildStage(this.stageId); this.scene.add(this.stage.group);
+    this.cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 150);
+    // always show the newest crew, then a shuffled pick of the rest
+    const fresh = ['tora', 'iara', 'moth'].map(id => ROSTER_BY_ID[id]).filter(Boolean);
+    const rest = ROSTER.filter(d => !d.boss && !fresh.includes(d));
+    for (let i = rest.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [rest[i], rest[j]] = [rest[j], rest[i]]; }
+    this.cards = rest.slice(0, 5).concat(fresh);
+    for (let i = this.cards.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]]; }
+    this.models = new Map(); this.P = Pose.make(); this.cur = null;
+    this.drops = Array.from({ length: 70 }, (_, i) => ({ x: Math.random() * UI_W, y: Math.random() * UI_H, v: 0.6 + Math.random() * 2, c: PAINT_COLS[i % PAINT_COLS.length], r: 1 + Math.random() * 2.5 }));
+    this.model(this.cards[0]);
+  }
+  enter() { Music.play('intro', { fade: 0.2 }); }
+  exit() {
+    this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    for (const [, m] of this.models) m.fm.tex.dispose();
+    this.models.clear(); PSXU.uDarken.value = 0; R.flashWhite = 0;
+  }
+  model(def) {
+    let m = this.models.get(def.id);
+    if (!m) {
+      const look = fighterLook(def, 0, 0), fm = buildFighterModel(look.spec, look.colors, 41 + this.models.size);
+      const h = new THREE.Group(); h.add(fm.root); fm.root.rotation.y = YAW; h.visible = false; this.scene.add(h);
+      m = { fm, h, def }; this.models.set(def.id, m);
+    }
+    return m;
+  }
+  skip() { SFX.play('confirm'); Game.go(new TitleScene(true)); }
+  update(ev) {
+    const was = this.t; this.t += 1 / 60;
+    if (this.t > 0.4 && (Keys.hit.size || ev.mouse.click || ev.any.confirm || ev.any.start || ev.any.cancel)) { this.skip(); return; }
+    if (this.t >= INTRO_END) { Game.go(new TitleScene(true)); return; }
+    const t = this.t, ci = Math.floor((t - INTRO_CARD0) / INTRO_CARD_LEN), pci = Math.floor((was - INTRO_CARD0) / INTRO_CARD_LEN);
+    // card cuts: flash, spray hiss, and pre-build the next fighter
+    if (t >= INTRO_CARD0 && t < INTRO_LOGO && ci !== pci && ci < this.cards.length) {
+      R.flashWhite = 0.5; SFX.play('spray'); this.shake = 3;
+      if (this.cards[ci + 1]) this.model(this.cards[ci + 1]);
+    }
+    if (was < INTRO_LOGO + 0.15 && t >= INTRO_LOGO + 0.15) { SFX.play('hit', { lvl: 2 }); this.shake = 12; R.flashWhite = 0.8; }
+    if (was < INTRO_LOGO + 0.65 && t >= INTRO_LOGO + 0.65) { SFX.play('hit', { lvl: 2 }); SFX.play('ko'); this.shake = 16; R.flashWhite = 0.9; }
+    if (was < INTRO_LOGO + 1.2 && t >= INTRO_LOGO + 1.2) SFX.play('spray');
+    if (R.flashWhite > 0) R.flashWhite = Math.max(0, R.flashWhite - 0.05);
+    this.shake *= 0.86;
+    for (const d of this.drops) { d.y += d.v; if (d.y > UI_H + 4) { d.y = -4; d.x = Math.random() * UI_W; } }
+  }
+  render(time) {
+    const t = this.t, ctx = R.fgCtx;
+    applyStageLight(STAGES[this.stageId]); this.stage.update(t);
+    R.bgCtx.clearRect(0, 0, UI_W, UI_H); ctx.clearRect(0, 0, UI_W, UI_H);
+    const sx = (Math.random() - 0.5) * this.shake * 0.02, sy = (Math.random() - 0.5) * this.shake * 0.02;
+    const ci = Math.floor((t - INTRO_CARD0) / INTRO_CARD_LEN);
+    for (const [, m] of this.models) m.h.visible = false;
+    if (t < INTRO_CARD0) {
+      // 1. the city: a slow crane down over the painted freight cars
+      const k = easeInOut(t / INTRO_CARD0);
+      this.cam.position.set(-9 + k * 12, 6.5 - k * 4.6, 9 - k * 2); this.cam.lookAt(-2 + k * 4, 2.4 - k * 1.1, -6);
+      PSXU.uDarken.value = 0.25 * (1 - k);
+    } else if (t < INTRO_LOGO) {
+      // 2. name cards: one fighter per beat, alternating camera angles
+      const def = this.cards[Math.min(ci, this.cards.length - 1)], m = this.model(def), lt = (t - INTRO_CARD0) - ci * INTRO_CARD_LEN;
+      // side +1: camera on +x, fighter framed right, band + name on the left (and mirrored for -1)
+      const side = ci % 2 ? 1 : -1;
+      m.h.visible = true; m.h.position.set(0, 0, 0); m.h.scale.x = side;
+      const style = def.style || 'shoto', intro = INTRO_POSES[style] || INTRO_POSES.shoto;
+      poseIdle(this.P, style, t * 60);
+      if (lt < 0.55) Pose.lerp(this.P, Pose.from(intro[0], stanceBase(style)), this.P, easeInOut(clamp(lt / 0.55, 0, 1)));
+      solveLegIK(this.P, m.fm.dims); m.fm.applyPose(this.P); m.h.updateMatrixWorld(true); updateDangles(m.fm, null);
+      const push = easeOut(clamp(lt / INTRO_CARD_LEN, 0, 1));
+      if (ci % 3 === 2) { this.cam.position.set(side * 1.5, 0.5, 2.9 - push * 0.5); this.cam.lookAt(side * -0.45, 1.35, 0); }   // low hero angle
+      else { this.cam.position.set(side * (2.3 - push * 0.4), 1.4, 3.0 - push * 0.6); this.cam.lookAt(side * -0.6, 1.15, 0); }
+      PSXU.uDarken.value = 0;
+    } else {
+      // 3. the logo slam over a darkened yard
+      const k = clamp((t - INTRO_LOGO) / 4, 0, 1);
+      this.cam.position.set(Math.sin(k * 0.8) * 5, 1.6 + k * 0.6, 7 - k); this.cam.lookAt(0, 2, -6);
+      PSXU.uDarken.value = Math.min(0.55, (t - INTRO_LOGO) * 0.8);
+    }
+    this.cam.position.x += sx; this.cam.position.y += sy;
+    ctx.save(); ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+    if (t >= INTRO_CARD0 && t < INTRO_LOGO) this.drawCard(ctx, this.cards[Math.min(ci, this.cards.length - 1)], (t - INTRO_CARD0) - ci * INTRO_CARD_LEN, ci);
+    if (t >= INTRO_LOGO) this.drawLogo(ctx, t - INTRO_LOGO);
+    ctx.restore();
+    // letterbox + captions
+    const bar = t < INTRO_LOGO ? 34 : Math.max(0, 34 - (t - INTRO_LOGO) * 60);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, UI_W, bar); ctx.fillRect(0, UI_H - bar, UI_W, bar);
+    for (const [a, b, txt] of INTRO_CAPTIONS) if (t >= a && t < b) {
+      const n = Math.min(txt.length, Math.floor((t - a) * 26)), al = clamp((b - t) / 0.25, 0, 1);
+      ctx.save(); ctx.globalAlpha = al; inkText(ctx, txt.slice(0, n), UI_W / 2, UI_H - 17, 14, '#ffffff', 'center', { lw: 3 }); ctx.restore();
+    }
+    if (t < INTRO_CARD0) { ctx.save(); ctx.globalAlpha = clamp(t - 0.2, 0, 1) * clamp((INTRO_CARD0 - t) / 0.3, 0, 1);
+      inkText(ctx, 'RAIL YARD 7  •  BERLIN  •  03:12 AM', UI_W - 14, 18, 10, '#9ae000', 'right', { lw: 3 }); ctx.restore(); }
+    if (t > 0.8) inkText(ctx, this.attract ? 'PRESS START' : 'ANY KEY TO SKIP', UI_W - 10, UI_H - 10, 8, '#a0a0b8', 'right', { lw: 2, italic: false, weight: 700 });
+    R.frame(this.scene, this.cam, time);
+  }
+  /** fighter name card: color slash, slammed graffiti name, title + style */
+  drawCard(ctx, def, lt, ci) {
+    const left = ci % 2 === 1, slide = easeOut(clamp(lt / 0.18, 0, 1)), out = clamp((lt - 0.86) / 0.14, 0, 1);
+    const col = def.color || '#ffd23a';
+    ctx.save();
+    ctx.globalAlpha = 0.85 * (1 - out);
+    const bx = left ? -UI_W + slide * UI_W * 0.64 : UI_W - slide * UI_W * 0.64;
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(bx + (left ? UI_W - 120 : 120), 196); ctx.lineTo(bx + (left ? UI_W - 60 : 60), 300); ctx.lineTo(bx + (left ? 0 : UI_W), 300); ctx.lineTo(bx + (left ? 0 : UI_W), 196); ctx.fill();
+    ctx.fillStyle = '#0b0710'; ctx.fillRect(left ? 0 : UI_W - slide * UI_W * 0.64, 290, slide * UI_W * 0.64, 4);
+    ctx.restore();
+    const nx = left ? 40 : UI_W - 40, al = left ? 'left' : 'right';
+    const pop = lt < 0.12 ? 1.6 - lt / 0.12 * 0.6 : 1;
+    drawGraffiti(ctx, def.name, nx + (left ? 120 : -120), 236, 54, { fill: ['#ffffff', col, shade(col, -0.4)], glow: col, drips: true }, pop, clamp(lt / 0.08, 0, 1) * (1 - out));
+    ctx.save(); ctx.globalAlpha = clamp((lt - 0.15) / 0.12, 0, 1) * (1 - out);
+    inkText(ctx, (def.title || '').toUpperCase(), nx, 274, 13, '#ffffff', al, { lw: 3 });
+    inkText(ctx, (STYLE_NAMES[def.style] || '') + '  •  ' + (def.origin || ''), nx, 288, 9, '#0b0710', al, { lw: 0, italic: false, weight: 700 });
+    ctx.restore();
+    if (lt < 0.1) { ctx.fillStyle = rgba(col, 0.35 * (1 - lt / 0.1)); ctx.fillRect(0, 0, UI_W, UI_H); }
+  }
+  /** CONCRETE / KINGS slam with spray mist and paint drips */
+  drawLogo(ctx, lt) {
+    for (const d of this.drops) { ctx.fillStyle = rgba(d.c, 0.55 * clamp(lt - 0.6, 0, 1)); ctx.fillRect(d.x, d.y, d.r, d.r * 3); }
+    const k1 = clamp((lt - 0.0) / 0.15, 0, 1), k2 = clamp((lt - 0.5) / 0.15, 0, 1);
+    if (k1 > 0) drawGraffiti(ctx, 'CONCRETE', UI_W / 2 - 40, 132, 64, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], glow: '#ff3fa4', drips: true }, 2.4 - easeOut(k1) * 1.4, k1);
+    if (k2 > 0) drawGraffiti(ctx, 'KINGS', UI_W / 2 + 90, 192, 70, { fill: ['#ffffff', '#5affff', '#2a6aff'], glow: '#ffffff', drips: true, rot: -0.05 }, 2.4 - easeOut(k2) * 1.4, k2);
+    const k3 = clamp((lt - 1.1) / 0.4, 0, 1);
+    if (k3 > 0) { ctx.save(); ctx.globalAlpha = k3; inkText(ctx, 'UNDERGROUND FIGHTING CIRCUIT', UI_W / 2, 238, 12, '#ffd23a', 'center', { lw: 3 });
+      inkText(ctx, `${ROSTER.length} FIGHTERS  •  ${STAGE_LIST.length} STAGES  •  NO RULES`, UI_W / 2, 256, 9, '#ffffff', 'center', { lw: 2, italic: false, weight: 700 }); ctx.restore(); }
+    if (lt > 3.6) { ctx.fillStyle = rgba('#000000', clamp((lt - 3.6) / 0.9, 0, 1)); ctx.fillRect(0, 0, UI_W, UI_H); }
+  }
+}
+
 /* ------------------------------------------------------------ title */
 class TitleScene {
+  constructor(fromIntro = false) { this.fromIntro = fromIntro; }
   enter() { this.t = 0; Music.play('title'); }
   update(ev) {
     this.t += 1 / 60;
-    if (ev.any.confirm || ev.any.start || ev.mouse.click) { AudioSys.unlock(); Music.play('title'); SFX.play('select'); Game.go(new MainMenuScene()); }
+    if (this.t > 0.25 && (ev.any.confirm || ev.any.start || ev.mouse.click)) { AudioSys.unlock(); Music.play('title'); SFX.play('select'); Game.go(new MainMenuScene()); return; }
+    // arcade attract loop: replay the intro if nobody touches anything
+    if (this.t > 32 && AudioSys.ok) Game.go(new IntroScene(true));
   }
   render(time) {
     const S = menuShowcase(); S.update(this.t);
@@ -116,6 +272,7 @@ class TitleScene {
     inkText(ctx, 'UNDERGROUND FIGHTING CIRCUIT', UI_W / 2, 196, 12, '#ffd23a', 'center', { lw: 3 });
     if ((this.t * 2 | 0) % 2 === 0) inkText(ctx, 'PRESS START  •  CLICK  •  ENTER', UI_W / 2, 300, 14, '#ffffff', 'center', { lw: 4 });
     inkText(ctx, 'PSX-style 3D fighting prototype  —  all art, music and sound generated in code', UI_W / 2, 344, 8, '#a0a0b8', 'center', { lw: 2, italic: false, weight: 700 });
+    if (this.fromIntro && this.t < 0.6) { ctx.fillStyle = rgba('#000000', 1 - this.t / 0.6); ctx.fillRect(0, 0, UI_W, UI_H); }
     S.render(time);
   }
 }
@@ -180,7 +337,7 @@ class SelectScene {
     this.defs = allFighters(true);
     if (mode === 'arcade') this.defs = this.defs.filter(d => !d.boss);
     this.cells = this.defs.concat([RANDOM_DEF]);
-    this.cols = Math.min(9, Math.max(6, this.cells.length));
+    this.cols = Math.min(11, Math.max(7, Math.ceil(this.cells.length / 2)));
     const two = mode === 'versus2';
     const mk = (i, ctrl, cpu) => ({ cursor: Math.min(i, this.cells.length - 1), phase: 'char', costume: 0, palette: 0, modern: Options.control[i] === 'modern', ctrl, cpu, def: null, lookSel: 0 });
     this.slots = [mk(0, two ? 'p1' : 'any', false)];
@@ -234,7 +391,7 @@ class SelectScene {
       if (UI.hit(m, ...this.okRect(i))) this.confirmLook(ms);
       else if (UI.hit(m, px, 190, 186, 14)) { ms.costume = (ms.costume + 1) % ms.def.costumes.length; SFX.play('spray'); }
       else if (UI.hit(m, px, 222, 186, 14) && !ms.cpu) { ms.modern = !ms.modern; SFX.play('move'); }
-      else for (let k = 0; k < ms.def.palettes.length; k++) if (UI.hit(m, px + 9 + k * 21, 206, 19, 14)) { ms.palette = k; SFX.play('spray'); }
+      else for (let k = 0, st = palStep(ms.def); k < ms.def.palettes.length; k++) if (UI.hit(m, px + 9 + k * st, 206, st - 2, 14)) { ms.palette = k; SFX.play('spray'); }
     }
     if (UI.backButton(R.fgCtx, ev) && ev.mouse.click) this.back(this.sequential ? this.slots[this.active] : this.slots[0]);
     if (this.slots.every(s => this.slotDone(s))) {
@@ -387,10 +544,10 @@ class SelectScene {
         const keys = paletteKeys(d);
         for (let k = 0; k < d.palettes.length; k++) {
           const col = Object.assign({}, DEFAULT_COLORS, d.colors, d.palettes[k]);
-          const sx = px + 10 + k * 21, sy = 208;
-          ctx.fillStyle = '#0b0710'; ctx.fillRect(sx - 1, sy - 1, 19, 12);
-          ctx.fillStyle = col[keys[0]]; ctx.fillRect(sx, sy, 9, 10); ctx.fillStyle = col[keys[1]]; ctx.fillRect(sx + 9, sy, 8, 10);
-          if (k === s.palette) { ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = 2; ctx.strokeRect(sx - 2, sy - 2, 21, 14); }
+          const st = palStep(d), sw = st - 4, sx = px + 10 + k * st, sy = 208, h1 = Math.ceil(sw / 2);
+          ctx.fillStyle = '#0b0710'; ctx.fillRect(sx - 1, sy - 1, sw + 2, 12);
+          ctx.fillStyle = col[keys[0]]; ctx.fillRect(sx, sy, h1, 10); ctx.fillStyle = col[keys[1]]; ctx.fillRect(sx + h1, sy, sw - h1, 10);
+          if (k === s.palette) { ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = 2; ctx.strokeRect(sx - 2, sy - 2, sw + 4, 14); }
         }
         if (!s.cpu) inkText(ctx, 'CONTROLS: ' + (s.modern ? 'MODERN' : 'CLASSIC') + '  (HP / click to swap)', px + 10, 230, 8, s.modern ? '#ff9adf' : '#9ff0ff', 'left', { lw: 2, italic: false });
         else inkText(ctx, 'CPU LEVEL ' + Options.difficulty, px + 10, 230, 8, '#c0c0c0', 'left', { lw: 2 });
@@ -474,6 +631,8 @@ class SelectScene {
   }
 }
 function P_from(out, P) { out.set(P); return out; }
+/** swatch spacing so every palette fits the 186px look plate */
+const palStep = d => Math.min(21, Math.floor(170 / Math.max(1, d.palettes.length)));
 /** the two colour slots that vary most across a fighter's palettes (for swatches) */
 function paletteKeys(d) {
   if (d._palKeys) return d._palKeys;
@@ -582,6 +741,9 @@ const ENDINGS = {
   deuce: 'Deuce hangs the championship belt on the rooftop water tower where everyone can see it. "Every king falls. The trick is getting back up faster."',
   nova: 'Nova plants one hand on the Black Sun\'s throne and holds a freeze until the whole underground goes silent. Then she drops, grins, and points at the crowd. "Next cypher is at my place."',
   bao: 'Bao pours two cups of tea on the ruins of the throne and leaves one for the fallen king. "Strength without grace is only noise. Come to the rooftop at dawn. We begin again."',
+  tora: 'Tora stands on the broken throne with his gakuran snapping in the wind, then walks back down the steps. A bancho does not need a crown. He has a riverbank, and tomorrow there is school.',
+  iara: 'Iara turns the throne room into a roda. One by one the underground joins the circle, clapping out the rhythm, until the old king is just another player who lost the game.',
+  moth: 'By dawn the throne is gone under a wall of color. Every train leaving the city carries the same piece: one moth, wings open, and a name the underground will never forget.',
   rook: 'Rook climbs the shattered throne like a top turnbuckle, salutes three generations of Reyes in the rafters, and flies. The underground finally has a title nobody can script.',
   vanta: 'The throne was never yours, challenger. It was always mine. The Black Sun rises again.',
 };

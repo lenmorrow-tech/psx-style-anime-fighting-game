@@ -26,9 +26,9 @@ const HAIR_INFO = {
   slick: { line: 'std' }, mane: { line: 'low' }, undercut: { line: 'high', tex: 'shave', shave: true },
   fauxhawk: { line: 'crop', tex: 'shave', shave: true }, pompadour: { line: 'std' }, cornrows: { line: 'crop', tex: 'rows' },
   topknot: { line: 'crop' }, spacebuns: { line: 'std' }, bob: { line: 'cover' }, hime: { line: 'cover' }, wolf: { line: 'low' },
-  curtains: { line: 'std' },
+  curtains: { line: 'std' }, messy: { line: 'crop' },
 };
-const HAT_WEAR = ['capback', 'beanie', 'snapback', 'durag'];
+const HAT_WEAR = ['capback', 'beanie', 'snapback', 'durag', 'bucket'];
 function hairInfo(style) { return HAIR_INFO[style] || { line: 'std' }; }
 /** hairline height (head t) at head angle a (0 = front, +-PI = back) */
 function hairlineFn(key) {
@@ -448,6 +448,28 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
       for (let i = 0; i < 8; i++) { const a = Math.PI + (i - 3.5) * 0.42; lay(s => [dAT(a, lerp(0.95, 0.3, s)), 1.06 + s * 0.05], { w: 0.05, flat: 0.32, n: 5, taper: 0.9, bulge: 0.12 }); }
       break;
     }
+    case 'messy': { // short bed-head crop: lots of stubby chunks shooting every which way, choppy fringe
+      cap({ k: 1.05, jag: 0.009 });
+      for (let i = 0; i < 30; i++) {
+        const a = i * 2.39996 + rng.range(-0.2, 0.2), t = 0.5 + ((i * 0.618) % 1) * 0.47;   // golden-angle scatter over the skull
+        const d = dAT(a, t);
+        if (d.z > 0.45 && d.y < 0.88) continue;                 // forehead belongs to the fringe
+        const n = N(d), j = () => rng.range(-0.55, 0.55);
+        grow(d, { dir: [n.x + j(), n.y + 0.45 + rng() * 0.3, n.z + j() - 0.15], lift: 0.5, len: 0.055 + rng() * 0.045, w: 0.034 + rng() * 0.01, bend: [j() * 0.15, -0.06, j() * 0.15], flat: 0.55 + rng() * 0.15 });
+      }
+      for (let i = 0; i < 6; i++) { // choppy fringe: uneven lengths, crossing directions
+        const u = i / 5 * 2 - 1, a0 = u * 0.62, a1 = a0 + rng.range(-0.28, 0.28) + u * 0.1;
+        fringe(a0, 0.94, a1, 0.655 + rng() * 0.05 - (Math.abs(u) < 0.5 ? 0.025 : 0), { w: 0.029 + rng() * 0.009, drop: 0.01 + rng() * 0.014, dx: rng.range(-0.01, 0.01), k1: 1.1 + rng() * 0.025 });
+      }
+      for (const a of [-0.45, 0.1, 0.55]) grow(dAT(a, 0.9), { dir: [Math.sin(a) * 0.5, 1, 0.45], lift: 0.35, len: 0.06 + rng() * 0.02, w: 0.034, bend: [0, -0.15, 0.12], flat: 0.6, keep: true });
+      for (const s of [-1, 1]) {
+        grow(dAT(s * 1.4, 0.72), { dir: [s, -0.15, -0.25], lift: 0.35, len: 0.06, w: 0.034, bend: [0, -0.14, 0], flat: 0.55 });
+        grow(dAT(s * 1.18, 0.6), { dir: [s * 0.5, -1, 0.15], lift: 0.2, len: 0.055, w: 0.028, bend: [s * 0.05, 0.05, 0], flat: 0.5, k0: 1.02 });
+      }
+      for (let i = 0; i < 7; i++) { const a = Math.PI + (i - 3) * 0.42; grow(dAT(a + rng.range(-0.1, 0.1), 0.46 + (i % 2) * 0.07), { dir: [Math.sin(a) * 0.45, -0.35 + rng() * 0.4, Math.cos(a) * 0.8], lift: 0.4, len: 0.055 + rng() * 0.03, w: 0.036, bend: [0, -0.08, 0], flat: 0.55 }); }
+      napeLocks(5, 0.06, 0.03);
+      break;
+    }
     default: cap({ k: 1.05 }); break;
   }
 
@@ -498,6 +520,23 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
   if (hw === 'beanie') {
     dome(0.64, 1.13, 1.28, REG.accent, { peak: 0.04 });
     band(0.62, 0.72, 1.15, REG.trim);
+  }
+  if (hw === 'bucket') { // soft crown + all-round downturned brim with stitched rows
+    dome(0.7, 1.13, 1.17, REG.accent, { peak: -0.03 });
+    band(0.66, 0.71, 1.135, REG.accent);
+    const segs = 18, b = new GB(), rows = [];
+    for (let i = 0; i <= 2; i++) {
+      const row = [], f = i / 2;
+      for (let j = 0; j <= segs; j++) {
+        const a = -Math.PI + j / segs * TAU, p = S(dAT(a, 0.665), 1.135);
+        p.add(_HV(Math.sin(a) * 0.058 * f, -0.034 * f * (0.6 + 0.4 * f), Math.cos(a) * 0.058 * f));
+        row.push(b.v(p.x, p.y, p.z, uvOf(REG.accent, j / segs, 0.3 - f * 0.25)));
+      }
+      rows.push(row);
+    }
+    for (let i = 0; i < 2; i++) for (let j = 0; j < segs; j++) b.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]);
+    const bb = new GB(); bb.merge(b); for (let k2 = 1; k2 < bb.p.length; k2 += 3) bb.p[k2] -= 0.006; for (let k2 = 0; k2 < bb.i.length; k2 += 3) { const t = bb.i[k2]; bb.i[k2] = bb.i[k2 + 1]; bb.i[k2 + 1] = t; }
+    g.merge(b); g.merge(bb);
   }
   if (hw === 'durag') {
     dome(0.66, 1.07, 1.1, REG.accent);

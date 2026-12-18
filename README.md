@@ -4,11 +4,12 @@
 
 ## Features
 
-- 10 fighters plus a boss, each with their own fighting style, specials, Super Art, cinematic Ultimate, theme music, home stage and arcade ending
+- 12 fighters plus a boss, each with their own fighting style, specials, Super Art, cinematic Ultimate, theme music, home stage and arcade ending
 - Parry and red parry, chain combos, throws, projectiles, EX moves, damage states and clothing tears
+- An animated, skippable intro (name cards and logo slam with its own track) that also replays as an attract loop on the title screen
 - Classic or Modern (one-button specials) controls
 - Arcade, Versus (CPU or 2 players on one keyboard), Training, and Create-a-Fighter, which covers body, face, hair, outfit, colorways, moves and combo routes
-- 10 procedural stages
+- 13 procedural stages
 
 ## Build
 

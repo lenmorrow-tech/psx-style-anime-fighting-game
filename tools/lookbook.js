@@ -9,6 +9,7 @@ window.addEventListener('load', () => {
   const vals = (q.get('vals') || PARTS[key === 'acc1' ? 'acc' : key] || ['spiky']).toString().split(',');
   const base = JSON.parse(q.get('base') || '{}');
   const cols = JSON.parse(q.get('cols') || '{}');
+  const colsList = JSON.parse(q.get('colsList') || '[]');   // optional per-item colour overrides
   const shot = q.get('shot') || 'head', view = q.get('view') || '3q';
   const style = q.get('style') || 'shoto';
   if (q.get('mode') === 'portrait') { // 2D portrait grid
@@ -30,7 +31,7 @@ window.addEventListener('load', () => {
   vals.forEach((v, i) => {
     const spec = JSON.parse(JSON.stringify(base));
     if (key.startsWith('body.')) { spec.body = spec.body || {}; spec.body[key.slice(5)] = isNaN(+v) ? v : +v; } else spec[key] = v;
-    const fm = buildFighterModel(spec, cols, 3);
+    const fm = buildFighterModel(spec, Object.assign({}, cols, colsList[i] || {}), 3);
     const c = i % perRow, r = Math.floor(i / perRow);
     const headY = fm.dims.H * (fm.dims.hipY + 0.03 + fm.dims.abd + fm.dims.chestH + fm.dims.neckH + 0.12);
     const focusY = shot === 'head' ? headY : shot === 'upper' ? headY - 0.35 : 0.95;

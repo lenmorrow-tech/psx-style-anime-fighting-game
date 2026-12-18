@@ -7,13 +7,18 @@
    ========================================================================== */
 
 const MAX_CUSTOMS = 8;
-const SWATCHES = ['#ffffff', '#f2efe6', '#e8e8e8', '#c4c4cc', '#a0a0aa', '#606070', '#4a4a56', '#2a2a3a', '#1a1a22', '#0b0710',
-  '#ffb0b0', '#ff6a6a', '#ff3a3a', '#c4202c', '#8a2a4a', '#7a1a1a', '#e05a2a', '#ff8a2a', '#ffa060', '#ffd0a0', '#ffe8a0', '#ffd23a', '#f0c040', '#c8a040',
-  '#e8e0a0', '#c8b890', '#a07a4a', '#6a4a2a', '#3a2a1a', '#8a7a6a', '#5a5a3a', '#3a4a2a', '#d8ff4a', '#7cff4a', '#3ad870', '#1e5a3a', '#00b8a0', '#a0ffd8',
-  '#5affff', '#9ac8ff', '#30a0e0', '#4a6a9a', '#2a5aff', '#2a3a4a', '#14284a', '#1a2a6a', '#6a4aff', '#7a3aff', '#3a1a6a', '#b34dff', '#c05aff', '#ff3fa4', '#f06ab0', '#ffb0d0'];
-const EYE_COLS = ['#3a2618', '#5a3a1a', '#1a1010', '#a07a4a', '#6a8a3a', '#3ad870', '#3a8a8a', '#2a5aff', '#8ab0d0', '#7a7a8a', '#ff3a3a', '#ff7a2a', '#ffd23a', '#c0a040', '#b34dff', '#ff3fa4', '#5affff', '#ffffff'];
+const SWATCHES = ['#ffffff', '#f2efe6', '#e8e8e8', '#c4c4cc', '#a0a0aa', '#606070', '#4a4a56', '#2c3038', '#2a2a3a', '#222226', '#1a1a22', '#16141a', '#0b0710',
+  '#ffb0b0', '#ff6a6a', '#ff3a3a', '#e01a1a', '#c4202c', '#a80c1e', '#7a1a1a', '#6a0a2a', '#4a0a12', '#8a2a4a',
+  '#ff5a00', '#e05a2a', '#c4440a', '#8a3010', '#ff8a2a', '#ffa060', '#ffa800', '#ffd0a0', '#ffe8a0', '#ffe600', '#ffd23a', '#ffc400', '#f0c040', '#c89a0a', '#c8a040',
+  '#e8e0a0', '#c8b890', '#a8743a', '#a07a4a', '#6a4a2a', '#4a2410', '#3a2a1a', '#8a7a6a', '#8a7a3a', '#5a5a3a', '#4a5410', '#3a4a2a',
+  '#d8ff4a', '#9ae000', '#7cff4a', '#3ad870', '#16a030', '#008a4a', '#1e5a3a', '#0e4a22', '#00b8a0', '#007a7a', '#004a52', '#a0ffd8',
+  '#5affff', '#00c8ff', '#9ac8ff', '#30a0e0', '#0047ab', '#4a6a9a', '#2a5aff', '#1a3acc', '#2a3a4a', '#14284a', '#1a2a6a', '#0a1640', '#2a1aa0',
+  '#6a4aff', '#7a3aff', '#6a0ad0', '#3a0a8a', '#3a1a6a', '#7a1aa0', '#4a0a4a', '#b34dff', '#c05aff', '#e0008a', '#c0007a', '#ff1a6a', '#ff3fa4', '#f06ab0', '#ffb0d0'];
+const EYE_COLS = ['#3a2618', '#5a3a1a', '#1a1010', '#a07a4a', '#6a8a3a', '#3ad870', '#3a8a8a', '#2a5aff', '#8ab0d0', '#7a7a8a', '#ff3a3a', '#ff7a2a', '#ffd23a', '#c0a040', '#b34dff', '#ff3fa4', '#5affff', '#ffffff',
+  '#c00a1a', '#e08a00', '#d8a400', '#7a5a1a', '#008a4a', '#00807a', '#0047ab', '#6a0ad0', '#e0008a'];
 const HAIR_COLS = ['#0e0e14', '#1c1824', '#3a2416', '#4a3020', '#6a3a1a', '#8a4a2a', '#a0602a', '#c86a2a', '#e8c070', '#f0d8a0', '#f0f0f0', '#d8d8d0', '#9a9aa6',
-  '#ff3a3a', '#6a1a2a', '#ff7a2a', '#ff3fa4', '#ffb0d0', '#b0a0ff', '#7a3aff', '#2a5aff', '#1a2a5a', '#a0e8ff', '#5affe0', '#3ad870', '#2a8a5a', '#ffd23a'];
+  '#ff3a3a', '#6a1a2a', '#ff7a2a', '#ff3fa4', '#ffb0d0', '#b0a0ff', '#7a3aff', '#2a5aff', '#1a2a5a', '#a0e8ff', '#5affe0', '#3ad870', '#2a8a5a', '#ffd23a',
+  '#0a0e24', '#6a160a', '#b8400e', '#c00a1a', '#4a0618', '#ff5a00', '#d89a1a', '#ffb800', '#0a46ff', '#10184a', '#008080', '#0a7a3a', '#5ad000', '#5a0ab0', '#d0007a'];
 /* one-tap colorways for the COLORS tab: primary, secondary, accent, outer, wrap/trim, metal, aura */
 const COLOR_PRESETS = {
   'Street Classic': ['#f2efe6', '#2a2a3a', '#c4202c', '#2a3a4a', '#f2efe6', '#c8c8d0', '#58d8ff'],
@@ -30,6 +35,17 @@ const COLOR_PRESETS = {
   'Ring Royalty': ['#ff3fa4', '#1a1a2a', '#ff3fa4', '#1a1a2a', '#ffd23a', '#ffd23a', '#ff3fa4'],
   'Desert Storm': ['#e8e0a0', '#a07a4a', '#e05a2a', '#6a4a2a', '#ffd0a0', '#c8a040', '#ffa060'],
   'Deep Sea': ['#14284a', '#00b8a0', '#5affff', '#1a2a6a', '#a0ffd8', '#9ac8ff', '#00b8a0'],
+  'Crimson Fury': ['#a80c1e', '#16141a', '#ffc400', '#4a0a12', '#16141a', '#c8c8d0', '#ff3a1a'],
+  'Cobalt Strike': ['#0047ab', '#0a1640', '#ff5a00', '#1a3acc', '#f2efe6', '#c4c4cc', '#00c8ff'],
+  'Emerald Gang': ['#008a4a', '#16141a', '#ffc400', '#0e4a22', '#16141a', '#d8a400', '#3aff7a'],
+  'Ultraviolet': ['#3a0a8a', '#16141a', '#e0008a', '#6a0ad0', '#e0008a', '#c8c8d0', '#c040ff'],
+  'Hazard': ['#ffc400', '#16141a', '#16141a', '#ff5a00', '#16141a', '#a0a0aa', '#ffe600'],
+  'Burnt Brick': ['#c4440a', '#2a1a10', '#ffa800', '#8a3010', '#4a2410', '#c8a040', '#ff6a00'],
+  'Magenta Rush': ['#e0008a', '#0a1640', '#00c8ff', '#16141a', '#00c8ff', '#d8d8e0', '#ff1a6a'],
+  'Forest Ops': ['#4a5410', '#0e4a22', '#ff5a00', '#2a2410', '#8a7a3a', '#6a6a5a', '#9ae000'],
+  'Oxblood': ['#4a0a12', '#16141a', '#d8a400', '#6a0a2a', '#d8a400', '#d8a400', '#ff1a3a'],
+  'Teal Wave': ['#007a7a', '#0a1640', '#ffa800', '#004a52', '#f2efe6', '#c4c4cc', '#00e8d0'],
+  'Racing Red': ['#e01a1a', '#f2efe6', '#16141a', '#e01a1a', '#16141a', '#c8c8d0', '#ff3a1a'],
 };
 const COLOR_KEYS = ['primary', 'secondary', 'accent', 'outer', 'wrap', 'metal', 'glow'];
 const CAF_TABS = ['BODY', 'FACE', 'HAIR', 'OUTFIT', 'COLORS', 'MOVES', 'COMBOS', 'SAVE'];
@@ -37,13 +53,24 @@ const SPECIAL_INPUTS = ['236P', '236K', '214P', '214K', '623P', '623K', '421P', 
 const CMD_INPUTS = ['6MP', '6HP', '6LK', '6MK', '6HK', '4MP', '4HP', '4MK', '4HK'];
 const MODERN_SLOTS = ['N', 'F', 'D', 'B'];
 const ROUTE_TOKENS = ['—', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'cLP', 'cMP', 'cHP', 'cLK', 'cMK', 'cHK', 'jMP', 'jHP', 'jMK', 'jHK', 'CMD', 'SP1', 'SP2', 'SP3', 'SP4', 'SUPER', 'ULT'];
-const THEME_IDS = ['custom', 'hayato', 'volt', 'grimm', 'pim', 'shiki', 'deuce', 'nova', 'bao', 'rook', 'boss'];
+const THEME_IDS = ['custom', 'hayato', 'volt', 'grimm', 'pim', 'shiki', 'deuce', 'nova', 'bao', 'rook', 'tora', 'iara', 'moth', 'boss'];
 const PART_NAMES = { gi: 'Karate gi', torngi: 'Torn gi', rolledgi: 'Rolled gi', tshirt: 'T-shirt', sportsbra: 'Sports bra', gipants: 'Gi pants', capback: 'Backwards cap', blackbelt: 'Black belt', champ: 'Champion belt',
   snapback: 'Snapback cap', durag: 'Durag', luchamask: 'Lucha mask', buttonup: 'Open shirt', qipao: 'Tang jacket', mesh: 'Mesh top', jersey: 'Jersey', turtleneck: 'Turtleneck', kimono: 'Kimono',
   bomber: 'Bomber jacket', leather: 'Leather jacket', varsity: 'Varsity jacket', haori: 'Haori', puffer: 'Puffer jacket', track: 'Track jacket', baggy: 'Baggy jeans', camo: 'Camo pants', ripped: 'Ripped jeans',
   chainbelt: 'Chain belt', utility: 'Utility belt', mma: 'MMA gloves', hightops: 'High-tops', combat: 'Combat boots', wrestling: 'Wrestling boots', geta: 'Geta sandals', tabi: 'Tabi',
   headphones: 'Headphones', dogtags: 'Dog tags', spikecollar: 'Spike collar', shoulderpad: 'Shoulder pad', eyeblack: 'Eye black', calavera: 'Calavera', kabuki: 'Kabuki lines', warpaint: 'War paint',
+  flannel: 'Flannel shirt', sweater: 'Cable sweater', denim: 'Denim jacket', gakuran: 'Gakuran', parka: 'Fur parka', windbreaker: 'Windbreaker',
+  trackpants: 'Track pants', leatherpants: 'Leather pants', plaidskirt: 'Plaid skirt', slides: 'Slides + socks', skate: 'Skate shoes', bucket: 'Bucket hat', boxing: 'Boxing gloves', messy: 'Messy spikes',
   facialHair: 'Facial hair', spacebuns: 'Space buns', topknot: 'Topknot', fauxhawk: 'Faux-hawk', pompadour: 'Pompadour', cornrows: 'Cornrows', undercut: 'Undercut', hime: 'Hime cut', wolf: 'Wolf cut', curtains: 'Curtain bangs', bob: 'Bob' };
+/** picking a garment in the editor dresses it in its natural colour (still editable on the COLORS tab) */
+const GARMENT_COLORS = {
+  bottom: { jeans: { secondary: '#3a5a9a' }, ripped: { secondary: '#5a7ab0' }, baggy: { secondary: '#2a3a62' }, cargo: { secondary: '#7a6a44' }, camo: { secondary: '#5a5e3a' },
+    sweats: { secondary: '#6a6a72' }, trackpants: { secondary: '#14246a' }, leatherpants: { secondary: '#16141a' }, tights: { secondary: '#16141a' }, hakama: { secondary: '#1c2440' },
+    gipants: { secondary: '#f0ece0' }, plaidskirt: { secondary: '#7a1424' } },
+  top: { flannel: { primary: '#b41e24' }, sweater: { primary: '#d8ccb0' }, hoodie: { primary: '#5a5a64' }, gi: { primary: '#f0ece0' }, turtleneck: { primary: '#16141c' } },
+  outer: { denim: { outer: '#4a6ea8' }, leather: { outer: '#18161c' }, bomber: { outer: '#3e4a2a' }, gakuran: { outer: '#14141c' }, parka: { outer: '#4a5230' },
+    windbreaker: { outer: '#1a2a6a' }, puffer: { outer: '#c02030' }, varsity: { outer: '#7a1020' }, coat: { outer: '#3a3a44' }, jacket: { outer: '#8a5a2a' }, track: { outer: '#1a3a9a' } },
+};
 /** labels for part ids that mean different things in different slots */
 const PART_NAMES_BY_KEY = { belt: { leather: 'Leather belt' }, feet: { tape: 'Taped feet' }, hands: { tape: 'Taped fists' }, face: { long: 'Long', round: 'Round' }, eyes: { round: 'Round' } };
 const nice = v => typeof v === 'string' ? (PART_NAMES[v] || v.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())) : String(v);
@@ -171,7 +198,7 @@ HUD.prototype.drawTrials = function (ctx) {
 function cafRows(scene) {
   const b = scene.build, S = b.spec, C = b.colors, body = S.body;
   const choice = (label, arr, get, set, o = {}) => Object.assign({ label, kind: 'choice', vals: arr, get, set }, o);
-  const part = (label, key) => choice(label, PARTS[key === 'acc1' || key === 'acc2' ? 'acc' : key], () => S[key], v => { S[key] = v; }, PART_NAMES_BY_KEY[key] ? { fmt: v => PART_NAMES_BY_KEY[key][v] || nice(v) } : {});
+  const part = (label, key) => choice(label, PARTS[key === 'acc1' || key === 'acc2' ? 'acc' : key], () => S[key], v => { S[key] = v; const gc = GARMENT_COLORS[key] && GARMENT_COLORS[key][v]; if (gc) Object.assign(C, gc); }, PART_NAMES_BY_KEY[key] ? { fmt: v => PART_NAMES_BY_KEY[key][v] || nice(v) } : {});
   const num = (label, key, min, max, step) => ({ label, kind: 'num', min, max, step, get: () => body[key], set: v => { body[key] = +v.toFixed(2); } });
   const col = (label, key, list = SWATCHES) => ({ label, kind: 'color', vals: list, get: () => C[key], set: v => { C[key] = v; } });
   switch (CAF_TABS[scene.tab]) {

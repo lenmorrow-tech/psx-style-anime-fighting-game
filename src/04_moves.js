@@ -71,6 +71,17 @@ const NORMALS = {
   twinPalmN: N('Twin Palm', 'twinPalm', 'H', 10, 4, 20, 104, [0.7, 1.2, 0.56, 0.42], { push: 0.45 }),
   dropkick: N('Dropkick', 'dropkick', 'H', 12, 4, 24, 112, [0.74, 1.14, 0.7, 0.5], { mv: [[4, 0.05, 0], [16, 0, 0]] }),
   craneSnap: N('Crane Snap Kick', 'craneKick', 'H', 11, 4, 20, 106, [0.72, 1.05, 0.58, 0.4]),
+  haymaker: N('Haymaker', 'haymaker', 'H', 11, 4, 21, 114, [0.6, 1.34, 0.6, 0.34]),
+  yankeeKick: N('Yankee Kick', 'pushKick', 'H', 10, 4, 20, 102, [0.82, 1.0, 0.56, 0.28], { push: 0.62 }),
+  bencao: N('Bencao', 'pushKick', 'L', 6, 3, 12, 42, [0.76, 1.0, 0.46, 0.26], { push: 0.3 }),
+  martelo: N('Martelo', 'highKick', 'M', 8, 3, 16, 72, [0.76, 1.3, 0.56, 0.32]),
+  armada: N('Armada', 'spinKick', 'H', 12, 4, 22, 116, [0.82, 1.3, 0.62, 0.36]),
+  rasteira: N('Rasteira', 'sweep', 'H', 8, 4, 24, 84, [0.88, 0.13, 0.76, 0.24], { posture: 'crouch', lvl: 'low', kd: 'trip' }),
+  canSmack: N('Can Smack', 'hook', 'M', 7, 3, 14, 64, [0.56, 1.34, 0.52, 0.28]),
+  // command normals for the new styles
+  banchoButt: N('Bancho Headbutt', 'headbutt', 'H', 14, 3, 20, 108, [0.46, 1.5, 0.42, 0.3], { cmd: true, kd: 'soft', mv: [[2, 0.05, 0], [12, 0, 0]] }),
+  chapa: N('Chapa', 'sideKick', 'M', 11, 3, 15, 76, [0.9, 1.0, 0.6, 0.26], { cmd: true, mv: [[1, 0.05, 0], [9, 0, 0]] }),
+  dripDrop: N('Drip Drop', 'axeKick', 'M', 16, 3, 15, 70, [0.66, 1.1, 0.5, 0.6], { lvl: 'overhead', cmd: true }),
 };
 for (const k in NORMALS) NORMALS[k].id = k;
 
@@ -103,12 +114,21 @@ const NORMAL_SETS = {
   lucha: { LP: 'jab', MP: 'elbow', HP: 'lariatArm', LK: 'frontKick', MK: 'knee', HK: 'dropkick',
     cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
     jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jDive' },
+  bancho: { LP: 'jab', MP: 'bodyblow', HP: 'haymaker', LK: 'lowKick', MK: 'knee', HK: 'yankeeKick',
+    cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
+    jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jDive' },
+  capoeira: { LP: 'jab', MP: 'palm', HP: 'headbutt', LK: 'bencao', MK: 'martelo', HK: 'armada',
+    cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'rasteira',
+    jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jRound' },
+  tagger: { LP: 'jab', MP: 'canSmack', HP: 'uppercut', LK: 'lowKick', MK: 'sideKick', HK: 'highKick',
+    cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
+    jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jDive' },
   boss: { LP: 'backfist', MP: 'palm', HP: 'lariatArm', LK: 'frontKick', MK: 'sideKick', HK: 'spinKick',
     cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
     jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jDive' },
 };
 /* Command normals: [input, normalId] */
-const CMD_NORMALS = ['overhead', 'axeKick', 'stepKick', 'hammerOH', 'swayBlow', 'stomp', 'shoulder', 'spinBack', 'kneeH', 'handKick', 'cranePeck', 'flyingCross'];
+const CMD_NORMALS = ['overhead', 'axeKick', 'stepKick', 'hammerOH', 'swayBlow', 'stomp', 'shoulder', 'spinBack', 'kneeH', 'handKick', 'cranePeck', 'flyingCross', 'banchoButt', 'chapa', 'dripDrop'];
 
 /* ------------------------------------------------------------- SPECIALS
    Each special: base fields + vary {L,M,H,EX} overrides. beh selects the runtime behavior.
@@ -211,6 +231,48 @@ const SPECIALS = {
     vary: { L: { leap: { vx: 0.045 } }, H: { leap: { vx: 0.085 } }, EX: { inv: [1, 12], leap: { vx: 0.075, vy: 0.19 }, hits: [{ s: 0, e: 0, dmg: 150, box: [0.45, 0.6, 1.2, 1.0], onLand: true, kd: 'hard' }] } } },
   hurricaneSpike: { name: 'Hurricane Spike', anim: 'grab', beh: 'cmdgrab', startup: 5, active: 3, recovery: 34, posture: 'stand',
     grab: { range: 0.95, dmg: 185, script: 'ddt' }, vary: { L: { grab: { range: 0.8, dmg: 165 } }, H: { startup: 7, grab: { range: 1.1, dmg: 205 } }, EX: { inv: [1, 7], grab: { range: 1.15, dmg: 225, script: 'powerbomb' } } } },
+  /* ---- bancho */
+  kenkaHeadbutt: { name: 'Kenka Headbutt', anim: 'headbutt', beh: 'rush', startup: 12, active: 5, recovery: 20, posture: 'stand', kd: 'soft', armor: [3, 12, 1],
+    rush: { vx: 0.14, from: 3, to: 14 }, hits: [{ s: 12, e: 16, dmg: 104, box: [0.5, 1.45, 0.5, 0.42], fx: 'rumble' }],
+    vary: { L: { rush: { vx: 0.1 }, hits: [{ s: 12, e: 16, dmg: 90, box: [0.5, 1.45, 0.5, 0.42], fx: 'rumble' }] }, H: { rush: { vx: 0.18 }, hits: [{ s: 12, e: 16, dmg: 118, box: [0.5, 1.45, 0.5, 0.42], fx: 'rumble' }] },
+      EX: { armor: [1, 14, 2], rush: { vx: 0.18 }, hits: [{ s: 12, e: 16, dmg: 136, box: [0.5, 1.45, 0.55, 0.45], fx: 'rumble', launch: [0.06, 0.15] }] } } },
+  rumbleUpper: { name: 'Rumble Uppercut', anim: 'uppercut', beh: 'rising', startup: 5, active: 11, recovery: 18, posture: 'stand', inv: [1, 5], kd: 'hard', antiAir: true,
+    rise: { vx: 0.03, vy: 0.15 }, hits: [{ s: 5, e: 10, dmg: 112, box: [0.42, 1.45, 0.5, 0.85], launch: [0.04, 0.17], fx: 'rumble' }],
+    vary: { L: { inv: [1, 4], rise: { vy: 0.12 }, hits: [{ s: 5, e: 10, dmg: 94, box: [0.42, 1.4, 0.5, 0.8], launch: [0.03, 0.15], fx: 'rumble' }] }, H: { rise: { vx: 0.04, vy: 0.18 }, hits: [{ s: 5, e: 11, dmg: 124, box: [0.42, 1.55, 0.5, 0.9], launch: [0.04, 0.19], fx: 'rumble' }] },
+      EX: { inv: [1, 12], rise: { vx: 0.04, vy: 0.19 }, hits: [{ s: 5, e: 7, dmg: 60, box: [0.42, 1.4, 0.5, 0.8] }, { s: 9, e: 12, dmg: 76, box: [0.42, 1.65, 0.5, 0.9], launch: [0.04, 0.2], fx: 'rumble' }] } } },
+  collarGrab: { name: 'Collar Grab', anim: 'grab', beh: 'cmdgrab', startup: 6, active: 3, recovery: 32, posture: 'stand',
+    grab: { range: 0.9, dmg: 165, script: 'forward' }, vary: { L: { grab: { range: 0.78, dmg: 150 } }, H: { startup: 8, grab: { range: 1.05, dmg: 180 } }, EX: { inv: [1, 6], grab: { range: 1.1, dmg: 215, script: 'powerbomb' } } } },
+  getaStomp: { name: 'Geta Stomp', anim: 'stompDrop', beh: 'leap', startup: 24, active: 4, recovery: 16, posture: 'stand', lvl: 'overhead',
+    leap: { vx: 0.065, vy: 0.15, land: true }, hits: [{ s: 0, e: 0, dmg: 104, box: [0.55, 0.9, 0.75, 0.9], lvl: 'overhead', onLand: true, fx: 'rumble' }],
+    vary: { L: { leap: { vx: 0.04 } }, H: { leap: { vx: 0.09 } }, EX: { leap: { vx: 0.075, vy: 0.17 }, armor: [1, 18, 1], hits: [{ s: 0, e: 0, dmg: 132, box: [0.6, 0.9, 0.9, 0.9], lvl: 'overhead', onLand: true, kd: 'hard', fx: 'rumble' }] } } },
+  /* ---- capoeira */
+  meiaLua: { name: 'Meia Lua de Compasso', anim: 'meiaLua', beh: 'multi', startup: 13, active: 5, recovery: 20, posture: 'stand', kd: 'soft',
+    hits: [{ s: 13, e: 17, dmg: 118, box: [0.82, 1.15, 0.85, 0.55], fx: 'tide' }],
+    vary: { L: { startup: 11, hits: [{ s: 11, e: 15, dmg: 98, box: [0.78, 1.15, 0.8, 0.5], fx: 'tide' }] }, H: { startup: 15, hits: [{ s: 15, e: 19, dmg: 132, box: [0.9, 1.2, 0.9, 0.55], fx: 'tide' }] },
+      EX: { inv: [1, 12], hits: [{ s: 13, e: 17, dmg: 150, box: [0.9, 1.2, 0.95, 0.6], fx: 'tide', launch: [0.07, 0.14] }] } } },
+  auBatido: { name: 'Au Batido', anim: 'au', beh: 'rush', startup: 14, active: 8, recovery: 18, posture: 'stand', kd: 'soft', projInv: [4, 21], lvl: 'overhead',
+    rush: { vx: 0.11, from: 2, to: 21 }, hits: [{ s: 14, e: 21, dmg: 92, box: [0.5, 1.25, 0.7, 0.9], lvl: 'overhead', fx: 'tide' }],
+    vary: { L: { rush: { vx: 0.08 } }, H: { rush: { vx: 0.14 } }, EX: { inv: [1, 14], rush: { vx: 0.14 }, hits: [{ s: 14, e: 21, dmg: 124, box: [0.5, 1.25, 0.75, 0.9], lvl: 'overhead', fx: 'tide', kd: 'hard' }] } } },
+  armadaPulada: { name: 'Armada Pulada', anim: 'spinAir', beh: 'rising', startup: 5, active: 12, recovery: 18, posture: 'stand', inv: [1, 5], kd: 'hard', antiAir: true,
+    rise: { vx: 0.02, vy: 0.15 }, hits: [{ s: 5, e: 8, dmg: 50, box: [0.5, 1.3, 0.8, 0.9] }, { s: 11, e: 15, dmg: 62, box: [0.5, 1.6, 0.8, 1.0], launch: [0.04, 0.17], fx: 'tide' }],
+    vary: { L: { inv: [1, 4], rise: { vy: 0.13 }, hits: [{ s: 5, e: 11, dmg: 94, box: [0.5, 1.4, 0.75, 0.9], launch: [0.03, 0.15], fx: 'tide' }] },
+      H: { rise: { vx: 0.03, vy: 0.18 }, hits: [{ s: 5, e: 7, dmg: 42, box: [0.5, 1.3, 0.8, 0.9] }, { s: 9, e: 11, dmg: 42, box: [0.5, 1.5, 0.8, 0.9] }, { s: 13, e: 16, dmg: 56, box: [0.5, 1.7, 0.8, 1.0], launch: [0.04, 0.2], fx: 'tide' }] },
+      EX: { inv: [1, 14], rise: { vx: 0.03, vy: 0.2 }, hits: [{ s: 5, e: 6, dmg: 40 }, { s: 8, e: 9, dmg: 40 }, { s: 11, e: 12, dmg: 40 }, { s: 14, e: 16, dmg: 52, launch: [0.04, 0.21], fx: 'tide' }].map(h => Object.assign({ box: [0.5, 1.5, 0.85, 1.0] }, h)) } } },
+  esquiva: { name: 'Esquiva', anim: 'ginga', beh: 'counter', startup: 3, active: 20, recovery: 18, posture: 'stand',
+    counter: { dmg: 140, window: [3, 21], text: 'ESQUIVA!', col: '#ffc400' }, vary: { L: { counter: { window: [3, 15] } }, H: { counter: { window: [3, 25], dmg: 160 } }, EX: { counter: { window: [1, 27], dmg: 190 }, recovery: 10 } } },
+  /* ---- night tagger */
+  sprayBurst: { name: 'Spray Burst', anim: 'spray', beh: 'projectile', startup: 11, active: 1, recovery: 30, posture: 'stand',
+    proj: { f: 11, type: 'paint', dmg: 62, speed: 0.07, hits: 1, size: [0.5, 0.42], y: 1.25, life: 130, color: '#9ae000', hitstun: 20, blockstun: 16 },
+    vary: { L: { proj: { speed: 0.05 } }, H: { proj: { speed: 0.095 } }, EX: { proj: { speed: 0.09, hits: 2, dmg: 48, color: '#e0008a' }, recovery: 24 } } },
+  tagOut: { name: 'Tag Out', anim: 'vanish', beh: 'teleport', startup: 9, active: 8, recovery: 12, posture: 'stand', inv: [5, 21],
+    tele: { where: 'front' }, vary: { L: { tele: { where: 'back' } }, H: { tele: { where: 'behind' } }, EX: { tele: { where: 'behind' }, inv: [1, 25], recovery: 6 } } },
+  fenceVault: { name: 'Fence Vault', anim: 'vault', beh: 'rising', startup: 5, active: 11, recovery: 17, posture: 'stand', inv: [1, 6], kd: 'hard', antiAir: true,
+    rise: { vx: 0.035, vy: 0.155 }, hits: [{ s: 5, e: 10, dmg: 108, box: [0.4, 1.5, 0.6, 1.0], launch: [0.04, 0.17], fx: 'paint' }],
+    vary: { L: { inv: [1, 5], rise: { vy: 0.13 }, hits: [{ s: 5, e: 10, dmg: 90, box: [0.4, 1.4, 0.6, 0.9], launch: [0.03, 0.15], fx: 'paint' }] }, H: { rise: { vx: 0.045, vy: 0.18 }, hits: [{ s: 5, e: 11, dmg: 120, box: [0.4, 1.6, 0.6, 1.1], launch: [0.04, 0.19], fx: 'paint' }] },
+      EX: { inv: [1, 12], rise: { vy: 0.19 }, hits: [{ s: 5, e: 7, dmg: 60, box: [0.4, 1.4, 0.6, 0.9] }, { s: 9, e: 12, dmg: 72, box: [0.4, 1.7, 0.6, 1.1], launch: [0.04, 0.2], fx: 'paint' }] } } },
+  dripDive: { name: 'Drip Dive', anim: 'dive', beh: 'dive', startup: 5, active: 40, recovery: 10, posture: 'air', airOnly: true, kd: 'none',
+    dive: { vx: 0.14, vy: -0.15 }, hits: [{ s: 5, e: 44, dmg: 70, box: [0.45, -0.7, 0.45, 0.4], lvl: 'air', fx: 'paint' }],
+    vary: { L: { dive: { vx: 0.09, vy: -0.18 } }, H: { dive: { vx: 0.18, vy: -0.12 } }, EX: { dive: { vx: 0.16, vy: -0.14 }, hits: [{ s: 5, e: 44, dmg: 94, box: [0.45, -0.7, 0.5, 0.4], lvl: 'air', launch: [0.05, 0.12], fx: 'paint' }] } } },
 };
 
 /* ---------------------------------------------------------- SUPER ARTS (1 bar) */
@@ -238,6 +300,13 @@ const SUPERS = {
     grab: { range: 1.15, dmg: 340, script: 'powerbomb' } },
   jadeTyphoon: { name: 'Jade Typhoon', anim: 'twinPalm', beh: 'projectile', startup: 10, active: 1, recovery: 36, inv: [1, 10],
     proj: { f: 10, type: 'mega', dmg: 54, speed: 0.1, hits: 5, size: [1.0, 1.0], y: 1.1, life: 130, color: '#3affa0', hitstun: 26, blockstun: 18, interval: 5 } },
+  riverbankBrawl: { name: 'Riverbank Brawl', anim: 'haymaker', beh: 'rush', startup: 8, active: 30, recovery: 20, inv: [1, 8], kd: 'hard',
+    rush: { vx: 0.17, from: 1, to: 12, stopOnHit: true }, hits: [8, 12, 15, 18, 21, 24, 27, 32].map((s, i) => ({ s, e: s + 1, dmg: i === 7 ? 90 : 33, box: [0.68, 1.3, 0.7, 0.6], push: 0.02, launch: i === 7 ? [0.07, 0.17] : null, fx: i === 7 ? 'rumble' : null })),
+    proc: 'flurry' },
+  rodaDeFogo: { name: 'Roda de Fogo', anim: 'meiaLua', beh: 'spin', startup: 6, active: 40, recovery: 16, inv: [1, 8], kd: 'hard',
+    spin: { vx: 0.065, y: 0 }, hits: [6, 11, 16, 21, 26, 31, 36, 42].map((s, i) => ({ s, e: s + 2, dmg: i === 7 ? 70 : 34, box: [0.6, 1.15, 1.0, 0.6], kd: i === 7 ? 'hard' : 'none', launch: i === 7 ? [0.05, 0.2] : null, fx: i === 7 ? 'tide' : null })) },
+  wildstyle: { name: 'Wildstyle Storm', anim: 'spray', beh: 'rain', startup: 12, active: 40, recovery: 20, inv: [1, 12],
+    proj: { type: 'paint', dmg: 50, speed: 0, hits: 1, size: [0.5, 0.45], life: 80, color: '#e0008a', hitstun: 22, blockstun: 16, count: 7 } },
 };
 for (const k in SUPERS) Object.assign(SUPERS[k], { id: k, kind: 'super', posture: 'stand', cost: 100 });
 
@@ -263,6 +332,12 @@ const ULTIMATES = {
     rush: { vx: 0.2, from: 2, to: 15 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.78, 1.2, 0.8, 0.8] }], total: 480 },
   royalLucha: { name: 'Royal Lucha Finale', anim: 'grab', cine: 'lucha', beh: 'cmdgrab', startup: 3, active: 5, recovery: 44, inv: [1, 8],
     grab: { range: 1.25, dmg: 520, script: 'none' } },
+  lastBancho: { name: 'Last Bancho Standing', anim: 'grab', cine: 'bancho', beh: 'cmdgrab', startup: 3, active: 5, recovery: 44, inv: [1, 8],
+    grab: { range: 1.25, dmg: 520, script: 'none' } },
+  berimbauFinale: { name: 'Berimbau Finale', anim: 'au', cine: 'roda', startup: 9, active: 6, recovery: 34, inv: [1, 15],
+    rush: { vx: 0.2, from: 2, to: 15 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.7, 1.2, 0.8, 0.9] }], total: 480 },
+  masterpiece: { name: 'Midnight Masterpiece', anim: 'spray', cine: 'tag', startup: 9, active: 6, recovery: 34, inv: [1, 15],
+    rush: { vx: 0.22, from: 2, to: 14 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.75, 1.25, 0.8, 0.8] }], total: 480 },
 };
 for (const k in ULTIMATES) Object.assign(ULTIMATES[k], { id: k, kind: 'ultimate', posture: 'stand', cost: 300, beh: ULTIMATES[k].beh || (ULTIMATES[k].spin ? 'spin' : 'rush') });
 

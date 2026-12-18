@@ -7,9 +7,15 @@
    The atlas painter (02_model.js) draws the matching cloth patterns.
    ========================================================================== */
 
-const OPEN_OUTER = ['jacket', 'coat', 'track', 'vest', 'leather', 'haori', 'varsity', 'bomber'];
-const SLEEVED_OUTER = ['jacket', 'coat', 'track', 'leather', 'haori', 'varsity', 'bomber', 'puffer'];
-const SHOES = ['sneakers', 'boots', 'tabi', 'hightops', 'wrestling', 'combat'];
+const OPEN_OUTER = ['jacket', 'coat', 'track', 'vest', 'leather', 'haori', 'varsity', 'bomber', 'denim'];
+/** zipped / buttoned shut: the outer layer paints over the whole torso */
+const CLOSED_OUTER = ['puffer', 'gakuran', 'parka', 'windbreaker'];
+const SLEEVED_OUTER = ['jacket', 'coat', 'track', 'leather', 'haori', 'varsity', 'bomber', 'puffer', 'denim', 'gakuran', 'parka', 'windbreaker'];
+const SHOES = ['sneakers', 'boots', 'tabi', 'hightops', 'wrestling', 'combat', 'slides', 'skate'];
+/** chunky footwear: wider last */
+const BIG_SHOES = ['sneakers', 'boots', 'hightops', 'wrestling', 'combat', 'skate'];
+const SKIRTS = ['skirt', 'plaidskirt'];
+const DENIM_PANTS = ['jeans', 'ripped', 'baggy'];
 
 /** orientation-correcting quad: flips winding so the face normal agrees with `dir` */
 function quadToward(g, a, b, c, d, dir) {
@@ -80,6 +86,11 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
   };
   const chestFront = (x, y, off = 0) => { const [rx, rz] = ringAt(chestRings, y); const k = clamp(x / rx, -0.98, 0.98); return V3(x, y, rz * Math.sqrt(1 - k * k) + off); };
   const S = 'slab';
+  // hem radii around the hips (match the pelvis ring) for jackets / untucked knits
+  const pk = D.pantsK || 1;
+  const rb = [Math.max(D.hipW + 0.075 * pk * 0.9, D.waistW * 1.08) + 0.022, Math.max(0.088 * pk * 0.95, D.waistD * 1.05 + D.belly * 0.5) + 0.024, Math.max(0.088 * pk * 0.95, D.waistD * 1.1) + 0.02];
+  const rt = [D.waistW * 1.1 + 0.014, D.waistD * 1.06 + D.belly * 0.6 + 0.014, D.waistD * 1.04 + 0.012];
+  const SLV = SLEEVED_OUTER.includes(outer), CLS = CLOSED_OUTER.includes(outer);
   /** open (or closed) skirt / hem / collar band around a joint: arc between angles, ring bottom->top */
   const band = (parent, y0, y1, r0, r1, reg, o = {}) => {
     const gap = o.gap || 0, a0 = gap, a1 = TAU - gap, g = new GB();
@@ -116,6 +127,15 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
     ring(J.chest, [{ y: D.chestH - 0.07, rx: 0.08, rz: 0.04, z: -D.chestD * 0.92 }, { y: D.chestH + 0.03, rx: 0.11, rz: 0.06, z: -D.chestD * 0.88 }, { y: D.chestH + 0.07, rx: 0.07, rz: 0.035, z: -D.chestD * 0.8 }], REG.hood, 7, { capStart: true, capEnd: true });
   }
   if (top === 'hoodie') for (const s of [-1, 1]) chain(J.chest, [s * 0.022, D.chestH - 0.015, D.chestD * 0.86], [0, -1, 0.12], 2, 0.045, 0.0045, 0.004, REG.trim, { stiff: 0.08, sides: 4 });
+  if ((top === 'hoodie' || top === 'sweater') && !CLS) { // ribbed waistband + cuffs
+    band(J.hips, -0.03, 0.045, [rb[0] * 0.9, rb[1] * 0.9, rb[2] * 0.9], [rt[0] * 0.98, rt[1] * 0.98, rt[2] * 0.98], REG.trim, { segs: 14, thick: 0.01 });
+    if (!SLV) for (const p of ['l', 'r']) ring(J[p + 'Fore'], [{ y: -D.forearm + 0.075, rx: D.rFore * 1.2, rz: D.rFore * 1.2 }, { y: -D.forearm + 0.02, rx: D.rFore * 0.98, rz: D.rFore * 0.98 }], REG.trim, 7);
+  }
+  if (top === 'sweater' && !CLS) ring(J.neck, [{ y: -0.035, rx: D.neckR * 1.55, rz: D.neckR * 1.5 }, { y: -0.004, rx: D.neckR * 1.36, rz: D.neckR * 1.3 }, { y: 0.0, rx: D.neckR * 1.12, rz: D.neckR * 1.06 }], REG.trim, 8);
+  if (top === 'flannel') {
+    if (!CLS) band(J.chest, D.chestH - 0.03, D.chestH + 0.035, [D.neckR * 1.95, D.neckR * 1.6], [D.neckR * 2.0, D.neckR * 1.65], REG.sleeve, { gap: 0.35, segs: 10, thick: 0.007 });
+    if (!SLV) for (const p of ['l', 'r']) ring(J[p + 'Fore'], [{ y: -0.055, rx: D.rFore * 1.2, rz: D.rFore * 1.18 }, { y: -0.077, rx: D.rFore * 1.27, rz: D.rFore * 1.25 }, { y: -0.1, rx: D.rFore * 1.14, rz: D.rFore * 1.12 }], REG.sleeve, 7, { vmap: v => 0.1 + v * 0.85 });
+  }
   if (top === 'turtleneck') ring(J.neck, [{ y: -0.03, rx: D.neckR * 1.5, rz: D.neckR * 1.45 }, { y: 0.015, rx: D.neckR * 1.32, rz: D.neckR * 1.28 }, { y: 0.05, rx: D.neckR * 1.25, rz: D.neckR * 1.2 }, { y: 0.058, rx: D.neckR * 1.05, rz: D.neckR * 1.0 }], REG.trim, 8);
   if (top === 'qipao') ring(J.neck, [{ y: -0.02, rx: D.neckR * 1.32, rz: D.neckR * 1.28 }, { y: 0.032, rx: D.neckR * 1.22, rz: D.neckR * 1.18 }, { y: 0.036, rx: D.neckR * 1.05, rz: D.neckR * 1.0 }], REG.lining, 8);
   if (top === 'buttonup') { // open shirt tails flapping below the chest
@@ -127,11 +147,11 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
   }
 
   /* ================================================== OUTERWEAR */
-  if (OPEN_OUTER.includes(outer) || outer === 'puffer') {
+  if (OPEN_OUTER.includes(outer) || CLS) {
     const tall = outer === 'leather' || outer === 'varsity' || outer === 'bomber';
     // popped collar (open at the front); bombers/varsity get a ribbed knit collar
     const colReg = outer === 'varsity' || outer === 'bomber' ? REG.trim : REG.outer2;
-    if (outer !== 'puffer' && outer !== 'vest') band(J.chest, D.chestH - 0.04, D.chestH + (tall ? 0.03 : 0.055), [D.neckR * 2.25, D.neckR * 2.0, D.neckR * 2.1], [D.neckR * (tall ? 2.1 : 2.25), D.neckR * 1.9, D.neckR * 2.0], colReg, { gap: outer === 'track' ? 0.25 : 0.5, segs: 12, thick: 0.009 });
+    if (OPEN_OUTER.includes(outer) && outer !== 'vest') band(J.chest, D.chestH - 0.04, D.chestH + (tall ? 0.03 : 0.055), [D.neckR * 2.25, D.neckR * 2.0, D.neckR * 2.1], [D.neckR * (tall ? 2.1 : 2.25), D.neckR * 1.9, D.neckR * 2.0], colReg, { gap: outer === 'track' ? 0.25 : 0.5, segs: 12, thick: 0.009 });
     if (outer === 'vest') band(J.chest, D.chestH - 0.04, D.chestH + 0.01, [D.neckR * 2.3, D.neckR * 2.1], [D.neckR * 2.2, D.neckR * 2.0], REG.outer2, { gap: 0.6, segs: 10, thick: 0.008 });
     // lapels (jacket / coat / leather) folded back on the chest
     if (['jacket', 'coat', 'leather'].includes(outer)) for (const s of [-1, 1]) {
@@ -141,11 +161,10 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
       clothSlab(g, P, 2, 4, 0.007, REG.outer2, p => V3(0, 0.2, 1));
       add(J.chest, g.build());
     }
-    // open hem around the hips (closed + ribbed for bombers / puffers)
-    const pk = D.pantsK || 1;
-    const rb = [Math.max(D.hipW + 0.075 * pk * 0.9, D.waistW * 1.08) + 0.022, Math.max(0.088 * pk * 0.95, D.waistD * 1.05 + D.belly * 0.5) + 0.024, Math.max(0.088 * pk * 0.95, D.waistD * 1.1) + 0.02];
-    const rt = [D.waistW * 1.1 + 0.014, D.waistD * 1.06 + D.belly * 0.6 + 0.014, D.waistD * 1.04 + 0.012];
-    if (outer === 'bomber' || outer === 'puffer') band(J.hips, -0.02, 0.05, [rb[0] * 0.92, rb[1] * 0.92, rb[2] * 0.92], rt, outer === 'puffer' ? REG.outer2 : REG.trim, { gap: outer === 'bomber' ? 0.2 : 0, segs: 14, thick: 0.012 });
+    // hem around the hips: ribbed + gathered for bombers / puffers / windbreakers, long + closed for gakuran / parka
+    if (outer === 'bomber' || outer === 'puffer' || outer === 'windbreaker') band(J.hips, -0.02, 0.05, [rb[0] * 0.92, rb[1] * 0.92, rb[2] * 0.92], rt, outer === 'puffer' ? REG.outer2 : REG.trim, { gap: outer === 'bomber' ? 0.2 : 0, segs: 14, thick: 0.012 });
+    else if (outer === 'gakuran' || outer === 'parka') band(J.hips, outer === 'parka' ? -0.12 : -0.06, 0.06, outer === 'parka' ? [rb[0] * 1.06, rb[1] * 1.06, rb[2] * 1.06] : rb, rt, REG.outer, { segs: 14, thick: 0.012 });
+    else if (outer === 'denim') band(J.hips, -0.025, 0.05, [rb[0] * 0.95, rb[1] * 0.95, rb[2] * 0.95], rt, REG.outer2, { gap: 0.32, segs: 14, thick: 0.01 });
     else band(J.hips, outer === 'varsity' ? -0.03 : -0.085, 0.06, rb, rt, outer === 'varsity' ? REG.trim : REG.outer2, { gap: outer === 'vest' ? 0.5 : 0.38, segs: 14, thick: 0.01 });
     // long tails: coat panels / haori
     if (outer === 'coat' || outer === 'haori') {
@@ -157,7 +176,18 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
       }
     }
     // cuffs
-    if (SLEEVED_OUTER.includes(outer) && outer !== 'haori') for (const p of ['l', 'r']) ring(J[p + 'Fore'], [{ y: -D.forearm + 0.08, rx: D.rFore * 1.24, rz: D.rFore * 1.24 }, { y: -D.forearm + 0.035, rx: D.rFore * 1.22, rz: D.rFore * 1.22 }, { y: -D.forearm + 0.02, rx: D.rFore * 1.08, rz: D.rFore * 1.08 }], ['varsity', 'bomber', 'track'].includes(outer) ? REG.trim : REG.outer2, 7);
+    if (SLEEVED_OUTER.includes(outer) && outer !== 'haori') for (const p of ['l', 'r']) ring(J[p + 'Fore'], [{ y: -D.forearm + 0.08, rx: D.rFore * 1.24, rz: D.rFore * 1.24 }, { y: -D.forearm + 0.035, rx: D.rFore * 1.22, rz: D.rFore * 1.22 }, { y: -D.forearm + 0.02, rx: D.rFore * 1.08, rz: D.rFore * 1.08 }], ['varsity', 'bomber', 'track', 'windbreaker'].includes(outer) ? REG.trim : outer === 'gakuran' ? REG.outer : REG.outer2, 7);
+    // gakuran: tall standing collar; windbreaker: zip-neck collar
+    if (outer === 'gakuran' || outer === 'windbreaker') {
+      const hi = outer === 'gakuran' ? 0.032 : 0.022;
+      ring(J.neck, [{ y: -0.035, rx: D.neckR * 1.55, rz: D.neckR * 1.5 }, { y: hi, rx: D.neckR * 1.38, rz: D.neckR * 1.32 }, { y: hi + 0.004, rx: D.neckR * 1.12, rz: D.neckR * 1.06 }], REG.outer2, 8);
+      if (outer === 'windbreaker') { const g = boxLoft([{ z: 0, x0: -0.007, x1: 0.007, y0: -0.03, y1: 0 }, { z: 0.006, x0: -0.006, x1: 0.006, y0: -0.028, y1: -0.002 }], REG.metal); add(J.neck, g.build(), { pos: [0, 0.0, D.neckR * 1.34], noOutline: true }); }
+    }
+    // parka: fur-trimmed hood ruff open at the front, hood folded behind the neck
+    if (outer === 'parka') {
+      ring(J.chest, [{ y: D.chestH - 0.08, rx: 0.085, rz: 0.04, z: -D.chestD * 0.95 }, { y: D.chestH + 0.02, rx: 0.12, rz: 0.065, z: -D.chestD * 0.92 }, { y: D.chestH + 0.07, rx: 0.08, rz: 0.04, z: -D.chestD * 0.82 }], REG.outer, 7, { capStart: true, capEnd: true });
+      band(J.chest, D.chestH - 0.035, D.chestH + 0.06, [D.neckR * 2.45, D.neckR * 2.05, D.neckR * 2.6], [D.neckR * 2.15, D.neckR * 1.75, D.neckR * 2.35], REG.fur, { gap: 0.32, segs: 12, thick: 0.03 });
+    }
     // haori: wide hanging sleeves + chest cord
     if (outer === 'haori') {
       for (const p of ['l', 'r']) ring(J[p + 'Arm'], [{ y: 0.03, rx: D.rUp * 1.35, rz: D.rUp * 1.35 }, { y: -0.08, rx: D.rUp * 1.75, rz: D.rUp * 1.9 }, { y: -0.28, rx: D.rUp * 1.95, rz: D.rUp * 2.6, jag: 0.008 }], REG.outer, 8, { seed: seed + 3 });
@@ -185,7 +215,7 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
   }
 
   /* ================================================== BOTTOMS */
-  if (bottom === 'skirt') {
+  if (SKIRTS.includes(bottom)) {
     const n = 8, rx = D.waistW * 1.2 + 0.02, rz = D.waistD * 1.2 + D.belly * 0.6 + 0.02;
     for (let i = 0; i < n; i++) {
       const a = (i + 0.5) / n * TAU, ox = Math.sin(a), oz = Math.cos(a);
@@ -197,11 +227,15 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
     const y = bottom === 'shorts' ? -0.2 : -0.1, pk = D.pantsK || 1;
     ring(J[p + 'Thigh'], [{ y: y + 0.03, rx: D.rTh * 1.08 * pk, rz: D.rTh * 1.12 * pk }, { y, rx: D.rTh * 1.16 * pk, rz: D.rTh * 1.2 * pk }, { y: y - 0.01, rx: D.rTh * 1.06 * pk, rz: D.rTh * 1.1 * pk }], REG.pelvis, 8, { vmap: v => 0.05 + v * 0.3 });
   }
-  if (bottom === 'sweats') for (const p of ['l', 'r']) ring(J[p + 'Shin'], [{ y: -D.shin + 0.1, rx: D.rCalf * 1.08, rz: D.rCalf * 1.08 }, { y: -D.shin + 0.075, rx: D.rCalf * 0.98, rz: D.rCalf * 1.0 }, { y: -D.shin + 0.035, rx: D.rCalf * 0.84, rz: D.rCalf * 0.86 }], REG.trim, 7);
+  if (bottom === 'sweats' || bottom === 'trackpants') for (const p of ['l', 'r']) ring(J[p + 'Shin'], [{ y: -D.shin + 0.1, rx: D.rCalf * 1.08, rz: D.rCalf * 1.08 }, { y: -D.shin + 0.075, rx: D.rCalf * 0.98, rz: D.rCalf * 1.0 }, { y: -D.shin + 0.035, rx: D.rCalf * 0.84, rz: D.rCalf * 0.86 }], REG.calf, 7, { vmap: v => v * 0.13, ...(p === 'r' ? { u0: 1, u1: 0 } : {}) });
   if (bottom === 'baggy') for (const p of ['l', 'r']) ring(J[p + 'Shin'], [{ y: -D.shin + 0.12, rx: D.rCalf * 1.45, rz: D.rCalf * 1.45 }, { y: -D.shin + 0.06, rx: D.rCalf * 1.6, rz: D.rCalf * 1.65, jag: 0.01 }, { y: -D.shin + 0.0, rx: D.rCalf * 1.5, rz: D.rCalf * 1.55, jag: 0.012 }], REG.calf, 8, { seed: seed + 9, vmap: v => v * 0.3 });
-  if (bottom === 'cargo' || bottom === 'camo') for (const s of [-1, 1]) { // side pockets
-    const g = boxLoft([{ z: 0, x0: -0.035, x1: 0.035, y0: -0.05, y1: 0.04 }, { z: 0.018, x0: -0.032, x1: 0.032, y0: -0.047, y1: 0.034 }], REG.thigh);
-    add(J[(s > 0 ? 'l' : 'r') + 'Thigh'], g.build(), { pos: [s * D.rTh * 1.05 * (D.pantsK || 1), -0.2, 0] }).rotation.y = s * Math.PI / 2;
+  if (bottom === 'cargo' || bottom === 'camo') for (const s of [-1, 1]) { // bellows pockets on the outer thighs, textured from the painted pocket
+    const T = REG.thigh, sub = [T[0] + 0.64 * T[2], T[1] + (1 - 0.6) * T[3], 0.22 * T[2], 0.36 * T[3]];
+    const vy = v => v * (D.thigh + 0.095) - D.thigh - 0.035;   // thigh-texture v -> joint-space y
+    const rAt = y => lerp(D.rTh * pk, D.rCalf * 1.05 * Math.max(1, pk * 0.98), clamp(-y / (D.thigh - 0.02), 0, 1));
+    const g = new GB();
+    clothSlab(g, (u, v) => { const y = lerp(vy(0.24), vy(0.6), v), a = s * (Math.PI / 2 + (u - 0.5) * 0.9), r = rAt(y) + 0.004 + 0.014 * Math.sin(Math.PI * u) * Math.sin(Math.PI * clamp(v * 1.15, 0, 1)); return V3(Math.sin(a) * r, y, Math.cos(a) * r); }, 3, 2, 0.012, sub, p => V3(p.x, 0, p.z));
+    add(J[(s > 0 ? 'l' : 'r') + 'Thigh'], g.build());
   }
 
   /* ================================================== BELTS */
@@ -236,6 +270,10 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
       const g = boxLoft([{ z: 0, x0: -0.03, x1: 0.03, y0: -0.1, y1: -0.045 }, { z: 0.022, x0: -0.027, x1: 0.027, y0: -0.098, y1: -0.05 }], hands === 'mma' ? REG.accent : REG.metal);
       add(J[p + 'Hand'], g.build(), { pos: [0, 0, 0.03] });
     }
+    if (hands === 'boxing') { // padded mitt over the fist + laced cuff
+      const g = new GB(); sphereGeo(g, V3(0, -0.056, 0.01), 0.056, REG.hand, 9, 6, 1.2, 1.1); add(J[p + 'Hand'], g.build());
+      ring(J[p + 'Fore'], [{ y: -D.forearm + 0.1, rx: D.rFore * 1.3, rz: D.rFore * 1.3 }, { y: -D.forearm + 0.01, rx: D.rFore * 1.36, rz: D.rFore * 1.36 }, { y: -D.forearm - 0.012, rx: D.rFore * 1.12, rz: D.rFore * 1.12 }], REG.fore, 7, { vmap: v => v * 0.36 });
+    }
     if (hands === 'mma') ring(J[p + 'Hand'], [{ y: 0.012, rx: 0.034, rz: 0.04 }, { y: -0.02, rx: 0.038, rz: 0.048 }], REG.strap, 6);
     if (hands === 'gauntlets') ring(J[p + 'Fore'], [{ y: -0.03, rx: D.rFore * 1.28, rz: D.rFore * 1.3 }, { y: -D.forearm * 0.55, rx: D.rFore * 1.32, rz: D.rFore * 1.35 }, { y: -D.forearm + 0.01, rx: D.rFore * 1.18, rz: D.rFore * 1.2 }], REG.metal, 7);
     if (hands === 'claws') {
@@ -247,9 +285,9 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
 
   /* ================================================== FEET: soles & extras */
   for (const p of ['l', 'r']) {
-    const fk = ['sneakers', 'boots', 'hightops', 'wrestling', 'combat'].includes(feet) ? 1.15 : 1;
+    const fk = BIG_SHOES.includes(feet) ? (feet === 'skate' ? 1.2 : 1.15) : 1;
     if (SHOES.includes(feet) || feet === 'geta') {
-      const thick = feet === 'geta' ? 0.026 : feet === 'tabi' ? 0.008 : ['sneakers', 'hightops'].includes(feet) ? 0.022 : 0.018;
+      const thick = feet === 'geta' ? 0.026 : feet === 'tabi' ? 0.008 : feet === 'slides' ? 0.026 : ['sneakers', 'hightops', 'skate'].includes(feet) ? 0.023 : 0.018;
       const pad = feet === 'geta' ? 0.012 : 0.006;
       const y0 = -D.ankle, y1 = -D.ankle + thick;
       add(J[p + 'Foot'], boxLoft([
@@ -259,6 +297,7 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
         { z: 0.172 * fk + pad, x0: -0.036 * fk - pad * 0.5, x1: 0.031 * fk + pad * 0.5, y0, y1 },
       ], feet === 'geta' ? REG.leather : REG.sole));
     }
+    if (feet === 'slides') add(J[p + 'Foot'], boxLoft([{ z: 0.02, x0: -0.053, x1: 0.053, y0: -D.ankle + 0.022, y1: 0.013 }, { z: 0.095, x0: -0.053, x1: 0.05, y0: -D.ankle + 0.022, y1: -0.021 }], REG.accent));
     if (feet === 'geta') ring(J[p + 'Foot'], [{ y: -D.ankle + 0.035, rx: 0.044, rz: 0.012, z: 0.08 }, { y: -D.ankle + 0.05, rx: 0.042, rz: 0.012, z: 0.08 }], REG.strap, 6);
   }
 

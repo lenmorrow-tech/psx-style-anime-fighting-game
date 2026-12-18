@@ -15,7 +15,7 @@ const Main = {
     Keys.init(); refreshGameKeys();
     if (boot) boot.remove();
     R.canvas.focus();
-    Game.go(new TitleScene());
+    Game.go(new IntroGate());
     this.last = performance.now();
     const loop = now => { requestAnimationFrame(loop); this.frame(now); };
     requestAnimationFrame(loop);
@@ -53,7 +53,7 @@ const Main = {
 };
 
 /* expose for debugging / automated tests */
-window.CK = { Game, Main, R, Options, ROSTER, STAGES, Battle, SelectScene, CreateScene, MainMenuScene, TitleScene, OptionsScene, HowToScene, BattleScene, VSScene, ArcadeRun, WarningScene, ContinueScene, EndingScene, ResultScene, GameOverScene, MenuInput, Keys, AudioSys, Music };
+window.CK = { Game, Main, R, Options, ROSTER, STAGES, Battle, SelectScene, CreateScene, MainMenuScene, TitleScene, IntroGate, IntroScene, OptionsScene, HowToScene, BattleScene, VSScene, ArcadeRun, WarningScene, ContinueScene, EndingScene, ResultScene, GameOverScene, MenuInput, Keys, AudioSys, Music };
 
 /* survive a page reload on republish: custom fighters + options ride along in the host's hot snapshot */
 function bootGame(d) {

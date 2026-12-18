@@ -3,6 +3,7 @@
    checks, blocking, 3rd-strike style parries (incl. red parry), armor,
    counter hits, damage scaling, stun, juggles, projectiles, throws + techs.
    ========================================================================== */
+const PAINT_COLS = ['#9ae000', '#e0008a', '#00c8ff', '#ffc400'];
 
 const COMIC_WORDS = ['WHAM!', 'POW!', 'KRAK!', 'BAM!', 'THUD!', 'SMAK!', 'KA-POW!', 'CRUNCH!'];
 
@@ -159,6 +160,9 @@ Object.assign(Battle.prototype, {
     this.fx.spark(spark, cx, cy, [0.6, 0.8, 1.05][lvlN] * (heavyKind ? 1.3 : 1), { streaks: lvlN === 2 || heavyKind ? 6 : 0, streakCol: heavyKind ? '#ff9cff' : '#fff6a0' });
     if (h.fx === 'jade') { this.fx.ring(cx, cy, '#3affa0', 2.2); this.fx.burst(cx, cy, '#9affd0', 12, 0.05); }
     else if (h.fx === 'void') { this.fx.ring(cx, cy, '#b34dff', 2.0); this.fx.burst(cx, cy, '#3a0a4a', 12, 0.05); }
+    else if (h.fx === 'rumble') { this.fx.ring(cx, cy, '#ff5a00', 1.8); this.fx.burst(cx, cy, '#ffc400', 10, 0.06); this.fx.dust(d.x, 0, att.facing, 0.9); }
+    else if (h.fx === 'tide') { this.fx.ring(cx, cy, '#00c8ff', 2.1); this.fx.burst(cx, cy, '#00e8d0', 12, 0.05); }
+    else if (h.fx === 'paint') { for (const c of PAINT_COLS) this.fx.burst(cx, cy, c, 4, 0.06); this.fx.ring(cx, cy, '#9ae000', 1.6); }
     SFX.play('hit', { lvl: lvlN, counter });
     d.flash = 5; d.flashCol = heavyKind ? [0.9, 0.4, 1] : [1, 0.95, 0.8];
     if (lvlN === 2 || heavyKind) { this.shake(heavyKind ? 7 : 4); this.stage.hype(0.25); }
@@ -271,6 +275,7 @@ Object.assign(Battle.prototype, {
       else { p.x += p.vx; p.y += p.vy; if (p.wobble) p.y = p.y0 + Math.sin(p.t * 0.2) * 0.12; }
       if (p.rain && p.y < 0.2) { p.life = 0; this.fx.dust(p.x, 0, 0, 1); }
       if (p.type === 'wave' && p.t % 5 === 0) this.fx.dust(p.x - Math.sign(p.vx) * 0.2, 0, -Math.sign(p.vx), 0.6);
+      if (p.type === 'paint' && p.t % 4 === 0) this.fx.burst(p.x - Math.sign(p.vx || 1) * 0.15, p.y - 0.1, PAINT_COLS[(p.t >> 2) % PAINT_COLS.length], 2, 0.015);
     }
     // projectile vs projectile
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
