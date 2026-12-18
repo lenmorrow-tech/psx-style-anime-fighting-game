@@ -1,0 +1,17 @@
+# build output (rebuild with: npm run build)
+dist/
+
+# installed packages
+node_modules/
+vendor/
+
+# secrets and local settings
+.env
+.env.*
+*.local
+.claude/settings.local.json
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+*.swp

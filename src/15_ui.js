@@ -1,0 +1,844 @@
+/* =============================================================================
+   15_ui.js : front end. Scene manager, title, main menu, character select
+   (3rd-strike grid + SF6-style splash & 3D preview, costumes/palettes,
+   classic/modern), stage select, VS splash, arcade ladder with boss warning,
+   continue & ending, options, controls/remap and how-to-play.
+   ========================================================================== */
+
+const Game = {
+  scene: null, t: 0,
+  go(scene) { if (this.scene && this.scene.exit) this.scene.exit(); this.scene = scene; if (scene.enter) scene.enter(); },
+};
+
+/* ------------------------------------------------------------ 2D helpers */
+const UI = {
+  hit(m, x, y, w, h) { return m && m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h; },
+  plate(ctx, x, y, w, h, fill, o = {}) {
+    const sl = o.slant != null ? o.slant : 10;
+    parallelogram(ctx, x - 3, y - 3, w + 6, h + 6, sl); ctx.fillStyle = o.ink || '#0b0710'; ctx.fill();
+    parallelogram(ctx, x, y, w, h, sl); ctx.fillStyle = fill; ctx.fill();
+  },
+  /** vertical list; returns {sel, act, back} handling keys + mouse */
+  list(ev, n, sel, rects, src = 'any') {
+    const e = ev[src] || ev.any; let act = false, back = false;
+    if (e.up) { sel = (sel + n - 1) % n; SFX.play('move'); }
+    if (e.down) { sel = (sel + 1) % n; SFX.play('move'); }
+    for (let i = 0; i < n; i++) {
+      const r = rects(i);
+      if (UI.hit(ev.mouse, r[0], r[1], r[2], r[3])) { if (ev.mouse.moved && sel !== i) { sel = i; SFX.play('move'); } if (ev.mouse.click) { sel = i; act = true; } }
+    }
+    if (e.confirm) act = true;
+    if (e.cancel) back = true;
+    return { sel, act, back };
+  },
+  backButton(ctx, ev) {
+    const r = [8, UI_H - 26, 70, 18], h = UI.hit(ev && ev.mouse, ...r);
+    UI.plate(ctx, r[0], r[1], r[2], r[3], h ? '#ff3fa4' : '#2a2238', { slant: 6 });
+    inkText(ctx, '◀ BACK', r[0] + r[2] / 2 + 3, r[1] + 9, 10, '#fff', 'center', { lw: 2 });
+    return h && ev.mouse.click;
+  },
+};
+/* scrolling graffiti wall used behind 2D screens */
+let _wallCanvas = null;
+function streetWall() {
+  if (_wallCanvas) return _wallCanvas;
+  const c = makeCanvas(1280, 360), x = c.getContext('2d'), r = RNG(77);
+  Paint.brick(x, 1280, 360, r, { base: '#3a2430', mortar: '#140c14' });
+  x.fillStyle = 'rgba(10,6,14,0.55)'; x.fillRect(0, 0, 1280, 360);
+  paintGraffiti(x, 0, 20, 1280, 320, r);
+  for (let i = 0; i < 6; i++) graffitiText(x, pick(GRAFF_WORDS), 100 + i * 210, 80 + (i % 3) * 90, 40 + (i % 2) * 16, { fill: [pick(['#ff3fa4', '#5affff', '#ffd23a', '#7cff4a']), '#ffffff'], seed: i, rot: (i % 2 ? 0.08 : -0.06) });
+  x.fillStyle = 'rgba(10,6,14,0.45)'; x.fillRect(0, 0, 1280, 360);
+  _wallCanvas = c; return c;
+}
+function drawWallBG(ctx, t, tint) {
+  const c = streetWall(), off = (t * 12) % 1280;
+  ctx.drawImage(c, -off, 0); ctx.drawImage(c, 1280 - off, 0);
+  if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, UI_W, UI_H); }
+  // diagonal motion stripes
+  ctx.save(); ctx.globalAlpha = 0.07; ctx.fillStyle = '#ffffff';
+  for (let i = -4; i < 14; i++) { const x0 = i * 60 + (t * 40) % 60; ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0 + 20, 0); ctx.lineTo(x0 - 100, UI_H); ctx.lineTo(x0 - 120, UI_H); ctx.fill(); }
+  ctx.restore();
+}
+
+/* ------------------------------------------------------------ 3D showcase (menu backdrop) */
+class Showcase {
+  constructor(stageId, defs) {
+    this.scene = new THREE.Scene();
+    this.stageId = stageId;
+    this.stage = buildStage(stageId); this.scene.add(this.stage.group);
+    this.cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 150);
+    this.models = defs.map((d, i) => {
+      const look = fighterLook(d, 0, (i * 3) % d.palettes.length);
+      const fm = buildFighterModel(look.spec, look.colors, 11 + i);
+      const h = new THREE.Group(); h.add(fm.root); fm.root.rotation.y = YAW;
+      h.position.set(i ? 1.2 : -1.2, 0, 0); h.scale.x = i ? -1 : 1;
+      this.scene.add(h);
+      return { fm, h, def: d, P: Pose.make() };
+    });
+  }
+  update(t) {
+    applyStageLight(STAGES[this.stageId]);
+    this.stage.update(t);
+    for (const m of this.models) {
+      poseIdle(m.P, m.def.style, t * 60 + m.h.position.x * 40);
+      solveLegIK(m.P, m.fm.dims); m.fm.applyPose(m.P);
+      m.h.updateMatrixWorld(true); updateDangles(m.fm, null);
+    }
+    const a = Math.sin(t * 0.12) * 0.5;
+    this.cam.position.set(Math.sin(a) * 6.2, 1.35 + Math.sin(t * 0.2) * 0.15, Math.cos(a) * 6.2);
+    this.cam.lookAt(0, 1.15, 0);
+  }
+  render(time) { PSXU.uDarken.value = 0; R.frame(this.scene, this.cam, time); }
+}
+let MENU_SHOW = null;
+function menuShowcase() {
+  if (!MENU_SHOW) MENU_SHOW = new Showcase('rooftop', [ROSTER_BY_ID.hayato, ROSTER_BY_ID.volt]);
+  return MENU_SHOW;
+}
+
+/* ------------------------------------------------------------ title */
+class TitleScene {
+  enter() { this.t = 0; Music.play('title'); }
+  update(ev) {
+    this.t += 1 / 60;
+    if (ev.any.confirm || ev.any.start || ev.mouse.click) { AudioSys.unlock(); Music.play('title'); SFX.play('select'); Game.go(new MainMenuScene()); }
+  }
+  render(time) {
+    const S = menuShowcase(); S.update(this.t);
+    R.bgCtx.clearRect(0, 0, UI_W, UI_H);
+    const ctx = R.fgCtx; ctx.clearRect(0, 0, UI_W, UI_H);
+    // dark vignette band
+    const g = ctx.createLinearGradient(0, 0, 0, UI_H); g.addColorStop(0, 'rgba(8,4,12,0.75)'); g.addColorStop(0.5, 'rgba(8,4,12,0.15)'); g.addColorStop(1, 'rgba(8,4,12,0.8)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, UI_W, UI_H);
+    const k = easeOut(clamp(this.t / 0.8, 0, 1));
+    drawGraffiti(ctx, 'CONCRETE', UI_W / 2 - 40, 92, 64, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], glow: '#ff3fa4', drips: true }, 0.6 + k * 0.4, k);
+    drawGraffiti(ctx, 'KINGS', UI_W / 2 + 90, 150, 70, { fill: ['#ffffff', '#5affff', '#2a6aff'], glow: '#ffffff', drips: true, rot: -0.05 }, 0.6 + k * 0.4, k);
+    inkText(ctx, 'UNDERGROUND FIGHTING CIRCUIT', UI_W / 2, 196, 12, '#ffd23a', 'center', { lw: 3 });
+    if ((this.t * 2 | 0) % 2 === 0) inkText(ctx, 'PRESS START  •  CLICK  •  ENTER', UI_W / 2, 300, 14, '#ffffff', 'center', { lw: 4 });
+    inkText(ctx, 'PSX-style 3D fighting prototype  —  all art, music and sound generated in code', UI_W / 2, 344, 8, '#a0a0b8', 'center', { lw: 2, italic: false, weight: 700 });
+    S.render(time);
+  }
+}
+
+/* ------------------------------------------------------------ main menu */
+const MAIN_ITEMS = [
+  { id: 'arcade', label: 'ARCADE', desc: 'Fight through the underground ladder and face the Black Sun.' },
+  { id: 'versus', label: 'VERSUS CPU', desc: 'One match against a CPU fighter of your choice.' },
+  { id: 'versus2', label: 'VERSUS 2P', desc: 'Local head-to-head. P1: WASD + UIO/JKL   P2: Arrows + Numpad 7-9 / 4-6.' },
+  { id: 'training', label: 'TRAINING', desc: 'Hitboxes, frame data, dummy settings and infinite meter.' },
+  { id: 'create', label: 'CREATE-A-FIGHTER', desc: 'Build a fighter from scratch: body, face, hair, outfits, moveset and combos.' },
+  { id: 'options', label: 'OPTIONS', desc: 'Difficulty, rounds, timer, audio, CRT / dither / jitter visuals.' },
+  { id: 'controls', label: 'HOW TO PLAY', desc: 'Controls, key remapping, parry, EX, Super Arts and Ultimates.' },
+];
+class MainMenuScene {
+  constructor(sel = 0) { this.sel = sel; this.t = 0; }
+  enter() { Music.play('title'); }
+  update(ev) {
+    this.t += 1 / 60;
+    const r = UI.list(ev, MAIN_ITEMS.length, this.sel, i => [40, 70 + i * 34, 230, 26]);
+    this.sel = r.sel;
+    if (r.back) { SFX.play('cancel'); Game.go(new TitleScene()); return; }
+    if (r.act) {
+      SFX.play('confirm');
+      const id = MAIN_ITEMS[this.sel].id;
+      if (id === 'arcade') Game.go(new SelectScene('arcade'));
+      else if (id === 'versus') Game.go(new SelectScene('versus'));
+      else if (id === 'versus2') Game.go(new SelectScene('versus2'));
+      else if (id === 'training') Game.go(new SelectScene('training'));
+      else if (id === 'create') Game.go(new CreateScene());
+      else if (id === 'options') Game.go(new OptionsScene());
+      else if (id === 'controls') Game.go(new HowToScene());
+    }
+  }
+  render(time) {
+    const S = menuShowcase(); S.update(Game.t);
+    R.bgCtx.clearRect(0, 0, UI_W, UI_H);
+    const ctx = R.fgCtx; ctx.clearRect(0, 0, UI_W, UI_H);
+    const g = ctx.createLinearGradient(0, 0, UI_W, 0); g.addColorStop(0, 'rgba(8,4,12,0.85)'); g.addColorStop(0.55, 'rgba(8,4,12,0.2)'); g.addColorStop(1, 'rgba(8,4,12,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, UI_W, UI_H);
+    drawGraffiti(ctx, 'CONCRETE KINGS', 150, 36, 28, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], drips: false });
+    MAIN_ITEMS.forEach((it, i) => {
+      const y = 70 + i * 34, sel = i === this.sel;
+      const x = 40 + (sel ? 10 + Math.sin(this.t * 6) * 2 : 0);
+      UI.plate(ctx, x, y, 230, 26, sel ? '#ff3fa4' : 'rgba(30,24,44,0.92)', { slant: 10 });
+      inkText(ctx, it.label, x + 18, y + 13, sel ? 17 : 15, sel ? '#ffffff' : '#c8c8d8', 'left', { lw: 3 });
+      if (sel) drawGraffiti(ctx, '▶', x - 14, y + 13, 16, { fill: ['#ffd23a', '#ff7a1a'], drips: false });
+    });
+    UI.plate(ctx, 30, UI_H - 46, 580, 28, 'rgba(11,7,16,0.9)', { slant: 8 });
+    inkText(ctx, MAIN_ITEMS[this.sel].desc, 46, UI_H - 32, 10, '#ffffff', 'left', { lw: 0, italic: false, weight: 700, family: 'Verdana, sans-serif' });
+    const cs = loadCustoms().length;
+    inkText(ctx, `${ROSTER.length} FIGHTERS • ${cs} CUSTOM • ${STAGE_LIST.length} STAGES`, UI_W - 12, 18, 9, '#ffd23a', 'right', { lw: 2 });
+    S.render(time);
+  }
+}
+
+/* ------------------------------------------------------------ character select */
+const RANDOM_DEF = { id: 'random', name: 'RANDOM', random: true };
+class SelectScene {
+  constructor(mode, o = {}) {
+    this.mode = mode; this.t = 0; this.o = o;
+    this.defs = allFighters(true);
+    if (mode === 'arcade') this.defs = this.defs.filter(d => !d.boss);
+    this.cells = this.defs.concat([RANDOM_DEF]);
+    this.cols = Math.min(9, Math.max(6, this.cells.length));
+    const two = mode === 'versus2';
+    const mk = (i, ctrl, cpu) => ({ cursor: Math.min(i, this.cells.length - 1), phase: 'char', costume: 0, palette: 0, modern: Options.control[i] === 'modern', ctrl, cpu, def: null, lookSel: 0 });
+    this.slots = [mk(0, two ? 'p1' : 'any', false)];
+    if (mode !== 'arcade') this.slots.push(mk(1, two ? 'p2' : 'any', !two));
+    if (o.preset != null) { const idx = this.cells.findIndex(c => c.id === o.preset); if (idx >= 0) this.slots[0].cursor = idx; }
+    this.active = 0;           // for sequential (1-player) selection
+    this.sequential = !two;
+    this.phase = 'select'; this.stageIdx = 0;
+    // 3D preview
+    this.scene3 = new THREE.Scene();
+    this.cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 50); this.cam.position.set(0, 1.05, 5.6); this.cam.lookAt(0, 0.98, 0);
+    this.previews = [null, null]; this.cache = new Map();
+    this.shadows = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.5), psxMat({ map: FXTex.shadow, transparent: true, unlit: true, tint: '#000', opacity: 0.6 })); m.rotation.x = -Math.PI / 2; this.scene3.add(m); return m; });
+  }
+  enter() { Music.play('select'); }
+  exit() { for (const [, p] of this.cache) { p.fm.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); p.fm.tex.dispose(); } this.cache.clear(); }
+  hovered(s) { return this.cells[s.cursor]; }
+  previewFor(i, def, costume, palette) {
+    if (!def || def.random) { if (this.previews[i]) { this.scene3.remove(this.previews[i].h); this.previews[i] = null; } return; }
+    const key = def.id + ':' + costume + ':' + palette;
+    let p = this.cache.get(key);
+    if (!p) {
+      const look = fighterLook(def, costume, palette);
+      const fm = buildFighterModel(look.spec, look.colors, 21 + palette);
+      const h = new THREE.Group(); h.add(fm.root); fm.root.rotation.y = YAW + 0.25;
+      p = { fm, h, def, P: Pose.make(), key, t0: Game.t };
+      this.cache.set(key, p);
+      if (this.cache.size > 24) { const k0 = this.cache.keys().next().value; const old = this.cache.get(k0); if (old !== this.previews[0] && old !== this.previews[1]) { old.fm.tex.dispose(); this.cache.delete(k0); } }
+    }
+    if (this.previews[i] !== p) {
+      if (this.previews[i]) this.scene3.remove(this.previews[i].h);
+      if (this.previews[1 - i] === p) { // same model both sides: clone not possible cheaply, rebuild
+        const look = fighterLook(def, costume, palette); const fm = buildFighterModel(look.spec, look.colors, 31 + palette);
+        const h = new THREE.Group(); h.add(fm.root); fm.root.rotation.y = YAW + 0.25; p = { fm, h, def, P: Pose.make(), key: key + 'b', t0: Game.t };
+      }
+      this.previews[i] = p; this.scene3.add(p.h); resetDangles(p.fm); p.t0 = Game.t;
+    }
+  }
+  slotDone(s) { return s.phase === 'ready'; }
+  update(ev) {
+    this.t += 1 / 60;
+    if (this.phase === 'stage') return this.updateStage(ev);
+    const list = this.sequential ? [this.slots[this.active]] : this.slots;
+    for (const s of list) this.updateSlot(s, ev, ev[s.ctrl] || ev.any);
+    // mouse on grid (sequential / P1)
+    const ms = this.sequential ? this.slots[this.active] : this.slots[0];
+    if (ms && ms.phase === 'char') {
+      for (let i = 0; i < this.cells.length; i++) { const r = this.cellRect(i); if (UI.hit(ev.mouse, ...r)) { if (ev.mouse.moved && ms.cursor !== i) { ms.cursor = i; SFX.play('move'); } if (ev.mouse.click) { ms.cursor = i; this.pickChar(ms); } } }
+    } else if (ms && ms.phase === 'look' && ev.mouse.click) {
+      const i = this.slots.indexOf(ms), px = i === 0 ? 24 : UI_W - 210, m = ev.mouse;
+      if (UI.hit(m, ...this.okRect(i))) this.confirmLook(ms);
+      else if (UI.hit(m, px, 190, 186, 14)) { ms.costume = (ms.costume + 1) % ms.def.costumes.length; SFX.play('spray'); }
+      else if (UI.hit(m, px, 222, 186, 14) && !ms.cpu) { ms.modern = !ms.modern; SFX.play('move'); }
+      else for (let k = 0; k < ms.def.palettes.length; k++) if (UI.hit(m, px + 9 + k * 21, 206, 19, 14)) { ms.palette = k; SFX.play('spray'); }
+    }
+    if (UI.backButton(R.fgCtx, ev) && ev.mouse.click) this.back(this.sequential ? this.slots[this.active] : this.slots[0]);
+    if (this.slots.every(s => this.slotDone(s))) {
+      if (this.mode === 'arcade') this.startArcade();
+      else { this.phase = 'stage'; const opp = this.slots[1].def; this.stageIdx = Math.max(0, STAGE_LIST.indexOf(opp.stage || 'alley')); SFX.play('confirm'); }
+    }
+  }
+  back(s) {
+    SFX.play('cancel');
+    if (s.phase === 'look') { s.phase = 'char'; return; }
+    if (s.phase === 'char') {
+      if (this.sequential && this.active > 0) { this.active--; this.slots[this.active].phase = 'look'; return; }
+      Game.go(new MainMenuScene(0));
+    }
+  }
+  updateSlot(s, ev, e) {
+    const n = this.cells.length, cols = this.cols;
+    if (s.phase === 'char') {
+      if (e.left) { s.cursor = (s.cursor + n - 1) % n; SFX.play('move'); }
+      if (e.right) { s.cursor = (s.cursor + 1) % n; SFX.play('move'); }
+      const vert = dir => {   // jump to the nearest cell (by x) in the row above / below
+        const row = Math.floor(s.cursor / cols) + dir, cx = this.cellRect(s.cursor)[0];
+        if (row < 0 || row * cols >= n) return;
+        let best = row * cols, bd = 1e9;
+        for (let i = row * cols; i < Math.min(n, row * cols + cols); i++) { const d = Math.abs(this.cellRect(i)[0] - cx); if (d < bd) { bd = d; best = i; } }
+        s.cursor = best; SFX.play('move');
+      };
+      if (e.up) vert(-1);
+      if (e.down) vert(1);
+      if (e.confirm) this.pickChar(s);
+      else if (e.cancel) this.back(s);
+    } else if (s.phase === 'look') {
+      const d = s.def;
+      if (e.left || e.right) { s.costume = (s.costume + 1) % d.costumes.length; SFX.play('spray'); }
+      if (e.up) { s.palette = (s.palette + d.palettes.length - 1) % d.palettes.length; SFX.play('spray'); }
+      if (e.down) { s.palette = (s.palette + 1) % d.palettes.length; SFX.play('spray'); }
+      if (e.alt && !s.cpu) { s.modern = !s.modern; SFX.play('move'); }
+      if (e.confirm) this.confirmLook(s);
+      else if (e.cancel) this.back(s);
+    }
+  }
+  pickChar(s) {
+    let d = this.cells[s.cursor];
+    if (d.random) { const pool = this.defs.filter(x => !x.boss); d = pool[(Math.random() * pool.length) | 0]; }
+    s.def = d; s.phase = 'look'; s.costume = 0;
+    // avoid identical look in mirror matches
+    const other = this.slots.find(o => o !== s && o.def === d && o.phase !== 'char');
+    s.palette = other && other.palette === 0 ? 1 : 0;
+    SFX.play('select'); Announcer.say(d.name, { hit: false, pitch: 0.6 });
+  }
+  confirmLook(s) {
+    s.phase = 'ready'; SFX.play('confirm');
+    const i = this.slots.indexOf(s);
+    Options.control[i] = s.modern ? 'modern' : 'classic'; saveOptions();
+    if (this.sequential && this.active < this.slots.length - 1) { this.active++; this.slots[this.active].phase = 'char'; }
+  }
+  updateStage(ev) {
+    const e = ev.any;
+    if (e.left) { this.stageIdx = (this.stageIdx + STAGE_LIST.length - 1) % STAGE_LIST.length; SFX.play('move'); this.stagePrev = null; }
+    if (e.right) { this.stageIdx = (this.stageIdx + 1) % STAGE_LIST.length; SFX.play('move'); this.stagePrev = null; }
+    if (ev.mouse.click && UI.hit(ev.mouse, 120, 300, 40, 30)) { this.stageIdx = (this.stageIdx + STAGE_LIST.length - 1) % STAGE_LIST.length; this.stagePrev = null; SFX.play('move'); }
+    else if (ev.mouse.click && UI.hit(ev.mouse, 480, 300, 40, 30)) { this.stageIdx = (this.stageIdx + 1) % STAGE_LIST.length; this.stagePrev = null; SFX.play('move'); }
+    else if (e.confirm || (ev.mouse.click && UI.hit(ev.mouse, 250, 296, 140, 34))) { SFX.play('select'); this.launch(); return; }
+    if (e.cancel) { this.phase = 'select'; this.slots[this.slots.length - 1].phase = 'look'; if (this.sequential) this.active = this.slots.length - 1; SFX.play('cancel'); }
+  }
+  startArcade() {
+    const s = this.slots[0];
+    Game.go(new ArcadeRun({ def: s.def, costume: s.costume, palette: s.palette, modern: s.modern }).next());
+  }
+  launch() {
+    const [a, b] = this.slots;
+    const stage = STAGE_LIST[this.stageIdx];
+    const cfg = {
+      mode: this.mode === 'training' ? 'training' : 'versus', stage,
+      p1: { def: a.def, costume: a.costume, palette: a.palette, modern: a.modern, cpu: false },
+      p2: { def: b.def, costume: b.costume, palette: b.palette, modern: b.modern, cpu: this.mode !== 'versus2', level: Options.difficulty, bossAI: !!b.def.boss },
+      music: STAGES[stage].music,
+    };
+    const again = () => Game.go(new SelectScene(this.mode, { preset: a.def.id }));
+    if (this.mode === 'training') Game.go(new BattleScene(cfg, () => again()));
+    else {
+      const fight = () => new BattleScene(cfg, res => Game.go(new ResultScene(cfg, res, () => new VSScene(cfg, { label: 'REMATCH', next: fight }), again)));
+      Game.go(new VSScene(cfg, { label: this.mode === 'versus2' ? 'P1 VS P2' : 'VERSUS', next: fight }));
+    }
+  }
+  cellRect(i) {
+    const cols = this.cols, w = 46, h = 46, gap = 4;
+    const rows = Math.ceil(this.cells.length / cols);
+    const row = Math.floor(i / cols), inRow = Math.min(cols, this.cells.length - row * cols);
+    const x0 = UI_W / 2 - (inRow * (w + gap) - gap) / 2, y0 = UI_H - 12 - rows * (h + gap);
+    return [x0 + (i % cols) * (w + gap), y0 + row * (h + gap), w, h];
+  }
+  okRect(i) { return i === 0 ? [34, 246, 110, 16] : [UI_W - 144, 246, 110, 16]; }
+  render(time) {
+    const bg = R.bgCtx, ctx = R.fgCtx;
+    ctx.clearRect(0, 0, UI_W, UI_H);
+    if (this.phase === 'stage') return this.renderStage(time);
+    drawWallBG(bg, this.t, 'rgba(10,6,16,0.35)');
+    // splash panels per slot (on the bg layer, behind the 3D preview)
+    this.slots.forEach((s, i) => {
+      const d = s.phase === 'char' ? this.hovered(s) : s.def;
+      const L = i === 0;
+      const showSlot = !this.sequential || i <= this.active || s.phase !== 'char';
+      if (!showSlot) { this.previewFor(i, null); return; }
+      this.drawSplash(bg, d, s, L);
+      this.previewFor(i, d, s.phase === 'char' ? 0 : s.costume, s.phase === 'char' ? 0 : s.palette);
+    });
+    // header
+    const label = { arcade: 'ARCADE', versus: 'VERSUS CPU', versus2: 'VERSUS 2P', training: 'TRAINING' }[this.mode];
+    drawGraffiti(ctx, 'SELECT YOUR FIGHTER', UI_W / 2, 22, 22, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], drips: false });
+    inkText(ctx, label, UI_W / 2, 44, 10, '#5affff', 'center', { lw: 3 });
+    // grid
+    this.cells.forEach((c, i) => {
+      const [x, y, w, h] = this.cellRect(i);
+      ctx.fillStyle = '#0b0710'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+      if (c.random) { ctx.fillStyle = '#2a2238'; ctx.fillRect(x, y, w, h); drawGraffiti(ctx, '?', x + w / 2, y + h / 2, 30, { fill: ['#ffffff', '#ffd23a'], drips: false }); }
+      else {
+        const look = fighterLook(c, 0, 0);
+        ctx.drawImage(getPortrait(c.id + ':0:0', look, 46, 'neutral', 0, c.color), x, y, w, h);
+        if (c.boss) { ctx.strokeStyle = '#ff2a4a'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); }
+        if (c.custom) inkText(ctx, 'CAF', x + w - 2, y + h - 5, 7, '#5affff', 'right', { lw: 2 });
+      }
+    });
+    // cursors
+    this.slots.forEach((s, i) => {
+      if (s.phase !== 'char' || (this.sequential && i !== this.active)) return;
+      const [x, y, w, h] = this.cellRect(s.cursor);
+      const col = s.cpu ? '#9a9aa8' : i === 0 ? '#ff3a3a' : '#3a8cff', pulse = (Math.sin(this.t * 10) + 1) / 2;
+      ctx.strokeStyle = col; ctx.lineWidth = 3 + pulse; ctx.strokeRect(x - 3, y - 3, w + 6, h + 6);
+      UI.plate(ctx, x + (i ? w - 22 : -2), y - 14, 22, 10, col, { slant: 4 });
+      inkText(ctx, s.cpu ? 'CPU' : (i ? '2P' : '1P'), x + (i ? w - 11 : 9) + 2, y - 9, 8, '#fff', 'center', { lw: 2 });
+    });
+    // per-slot info / look panel
+    this.slots.forEach((s, i) => {
+      const L = i === 0;
+      if (this.sequential && i > this.active && s.phase === 'char') return;
+      const d = s.phase === 'char' ? this.hovered(s) : s.def;
+      const ax = L ? 16 : UI_W - 16, al = L ? 'left' : 'right';
+      if (d && !d.random) {
+        drawGraffiti(ctx, d.name, L ? 110 : UI_W - 110, 166, 34, { fill: ['#ffffff', d.color, shade(d.color, -0.3)], glow: d.color, drips: true }, 1, 1);
+        inkText(ctx, (d.title || '').toUpperCase(), ax, 64, 10, '#ffd23a', al, { lw: 3 });
+        inkText(ctx, STYLE_NAMES[d.style] || d.style, ax, 78, 9, '#ffffff', al, { lw: 2 });
+        inkText(ctx, d.origin || '', ax, 90, 8, '#b0b0c8', al, { lw: 2, italic: false });
+      } else if (d && d.random) drawGraffiti(ctx, 'RANDOM', L ? 110 : UI_W - 110, 166, 34, { fill: ['#ffffff', '#ffd23a'], drips: true });
+      if (s.phase === 'look' || s.phase === 'ready') {
+        const px = L ? 24 : UI_W - 210;
+        UI.plate(ctx, px, 188, 186, 52, 'rgba(11,7,16,0.88)', { slant: 6 });
+        const c = d.costumes[s.costume] || {};
+        inkText(ctx, '◀ ' + (c.name || 'Costume ' + (s.costume + 1)).toUpperCase() + ' ▶', px + 10, 198, 10, '#ffffff', 'left', { lw: 2 });
+        const keys = paletteKeys(d);
+        for (let k = 0; k < d.palettes.length; k++) {
+          const col = Object.assign({}, DEFAULT_COLORS, d.colors, d.palettes[k]);
+          const sx = px + 10 + k * 21, sy = 208;
+          ctx.fillStyle = '#0b0710'; ctx.fillRect(sx - 1, sy - 1, 19, 12);
+          ctx.fillStyle = col[keys[0]]; ctx.fillRect(sx, sy, 9, 10); ctx.fillStyle = col[keys[1]]; ctx.fillRect(sx + 9, sy, 8, 10);
+          if (k === s.palette) { ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = 2; ctx.strokeRect(sx - 2, sy - 2, 21, 14); }
+        }
+        if (!s.cpu) inkText(ctx, 'CONTROLS: ' + (s.modern ? 'MODERN' : 'CLASSIC') + '  (HP / click to swap)', px + 10, 230, 8, s.modern ? '#ff9adf' : '#9ff0ff', 'left', { lw: 2, italic: false });
+        else inkText(ctx, 'CPU LEVEL ' + Options.difficulty, px + 10, 230, 8, '#c0c0c0', 'left', { lw: 2 });
+        if (s.phase === 'ready') drawGraffiti(ctx, 'READY!', px + 93, 214, 26, { fill: ['#ffffff', '#7cff4a'], drips: false, rot: -0.08 });
+        else if (!this.sequential || i === this.active) {
+          const r = this.okRect(i), hov = UI.hit(MenuInput.mouse, ...r);
+          UI.plate(ctx, r[0], r[1], r[2], r[3], hov ? '#ffd23a' : '#ff3fa4', { slant: 6 });
+          inkText(ctx, 'READY ▶', r[0] + r[2] / 2 + 2, r[1] + 8, 10, hov ? '#0b0710' : '#ffffff', 'center', { lw: hov ? 0 : 2 });
+        }
+      }
+    });
+    // hint bar
+    const s = this.sequential ? this.slots[this.active] : null;
+    let hint = 'ARROWS/WASD move • CONFIRM select • CANCEL back';
+    if (s && s.phase === 'look') hint = '◀▶ costume • ▲▼ color • HP classic/modern • CONFIRM ready';
+    if (s && s.cpu && s.phase === 'char') hint = 'Choose your opponent';
+    inkText(ctx, hint, UI_W / 2, 56, 8, '#c8c8d8', 'center', { lw: 2, italic: false });
+    UI.backButton(ctx, null);
+    // 3D previews
+    for (let i = 0; i < 2; i++) {
+      const p = this.previews[i];
+      if (!p) { this.shadows[i].visible = false; continue; }
+      const L = i === 0, x = L ? -0.62 : 0.62;
+      p.h.position.set(x, 0, 0); p.h.scale.x = L ? 1 : -1;
+      const s = this.slots[i], ready = s && s.phase === 'ready';
+      if (ready) { P_from(p.P, Pose.from(WIN_POSES[p.def.style][0], stanceBase(p.def.style))); Pose.add(p.P, 'chest', Math.sin(Game.t * 2) * 2, 0, 0); }
+      else poseIdle(p.P, p.def.style, (Game.t - p.t0) * 60);
+      solveLegIK(p.P, p.fm.dims); p.fm.applyPose(p.P);
+      p.h.updateMatrixWorld(true); updateDangles(p.fm, null);
+      this.shadows[i].visible = true; this.shadows[i].position.set(x, 0.01, 0.1);
+    }
+    PSXU.uDarken.value = 0;
+    PSXU.uLightDir.value.set(0.4, 0.8, 0.6).normalize(); PSXU.uLightCol.value.set('#d8d0c8'); PSXU.uAmbient.value.set('#5a4a6a'); PSXU.uRimCol.value.set('#ff6a9a').multiplyScalar(0.6);
+    PSXU.uFogNear.value = 50; PSXU.uFogFar.value = 100;
+    R.frame(this.scene3, this.cam, time);
+  }
+  drawSplash(ctx, d, s, L) {
+    const x0 = L ? 0 : UI_W - 250;
+    ctx.save();
+    ctx.beginPath();
+    if (L) { ctx.moveTo(0, 54); ctx.lineTo(250, 54); ctx.lineTo(214, 250); ctx.lineTo(0, 250); }
+    else { ctx.moveTo(UI_W, 54); ctx.lineTo(UI_W - 250, 54); ctx.lineTo(UI_W - 214, 250); ctx.lineTo(UI_W, 250); }
+    ctx.closePath();
+    ctx.fillStyle = '#0b0710'; ctx.fill();
+    ctx.clip();
+    if (d && !d.random) {
+      const look = fighterLook(d, s.phase === 'char' ? 0 : s.costume, s.phase === 'char' ? 0 : s.palette);
+      const key = d.id + ':' + (s.phase === 'char' ? 0 : s.costume) + ':' + (s.phase === 'char' ? 0 : s.palette);
+      const por = getPortrait(key, look, 200, s.phase === 'ready' ? 'win' : 'neutral', 0, d.color);
+      ctx.globalAlpha = 0.9;
+      if (L) ctx.drawImage(por, x0 - 10, 50, 220, 220);
+      else { ctx.translate(UI_W + 10, 50); ctx.scale(-1, 1); ctx.drawImage(por, 0, 0, 220, 220); }
+    } else { ctx.fillStyle = '#2a2238'; ctx.fillRect(x0, 54, 250, 200); }
+    ctx.restore();
+  }
+  renderStage(time) {
+    const id = STAGE_LIST[this.stageIdx];
+    if (!this.stagePrev || this.stagePrev.id !== id) {
+      if (this.stagePrev) this.stagePrev.dispose();
+      const sc = new THREE.Scene(), st = buildStage(id); sc.add(st.group);
+      const cam = new THREE.PerspectiveCamera(32, 16 / 9, 0.1, 150);
+      this.stagePrev = { id, sc, st, cam, dispose() { sc.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } };
+    }
+    const P = this.stagePrev, def = STAGES[id];
+    applyStageLight(def);
+    P.st.update(this.t);
+    const a = Math.sin(this.t * 0.4) * 0.35;
+    P.cam.position.set(Math.sin(a) * 7, 1.8, Math.cos(a) * 7); P.cam.lookAt(0, 1.4, -2);
+    R.bgCtx.clearRect(0, 0, UI_W, UI_H);
+    const ctx = R.fgCtx;
+    drawGraffiti(ctx, 'SELECT STAGE', UI_W / 2, 28, 24, { fill: ['#ffffff', '#5affff'], drips: false });
+    UI.plate(ctx, 150, 250, 340, 40, 'rgba(11,7,16,0.85)', { slant: 10 });
+    drawGraffiti(ctx, def.name, UI_W / 2, 264, 20, { fill: ['#ffffff', '#ffd23a'], drips: false });
+    inkText(ctx, def.sub, UI_W / 2, 282, 9, '#d0d0e0', 'center', { lw: 2 });
+    drawGraffiti(ctx, '◀', 140, 315, 26, { fill: ['#ffffff', '#ff3fa4'], drips: false });
+    drawGraffiti(ctx, '▶', 500, 315, 26, { fill: ['#ffffff', '#ff3fa4'], drips: false });
+    UI.plate(ctx, 250, 300, 140, 26, '#ff3fa4', { slant: 8 });
+    inkText(ctx, 'FIGHT HERE', 324, 313, 13, '#ffffff', 'center', { lw: 3 });
+    inkText(ctx, (this.stageIdx + 1) + ' / ' + STAGE_LIST.length, UI_W / 2, 344, 9, '#c0c0d0', 'center', { lw: 2 });
+    R.frame(P.sc, P.cam, time);
+  }
+}
+function P_from(out, P) { out.set(P); return out; }
+/** the two colour slots that vary most across a fighter's palettes (for swatches) */
+function paletteKeys(d) {
+  if (d._palKeys) return d._palKeys;
+  const n = {}; for (const p of d.palettes) for (const k in p) n[k] = (n[k] || 0) + 1;
+  const ks = Object.keys(n).sort((a, b) => n[b] - n[a]);
+  return (d._palKeys = [ks[0] || 'primary', ks[1] || 'accent']);
+}
+
+/* ------------------------------------------------------------ VS splash */
+class VSScene {
+  constructor(cfg, o = {}) { this.cfg = cfg; this.o = o; this.t = 0; }
+  enter() { Music.play('vs'); SFX.play('select'); }
+  update(ev) {
+    this.t++;
+    if (this.t === 40) Announcer.say(this.cfg.p1.def.name + ' versus ' + this.cfg.p2.def.name, { hit: true, pitch: 0.5 });
+    if (this.t > 210 || (this.t > 30 && (ev.any.confirm || ev.any.start || ev.mouse.click))) Game.go(this.o.next());
+  }
+  render(time) {
+    const ctx = R.fgCtx, bg = R.bgCtx, t = this.t;
+    ctx.clearRect(0, 0, UI_W, UI_H);
+    drawWallBG(bg, t / 60, 'rgba(10,6,16,0.5)');
+    const k = easeOut(clamp(t / 20, 0, 1));
+    [this.cfg.p1, this.cfg.p2].forEach((p, i) => {
+      const L = i === 0, d = p.def, look = fighterLook(d, p.costume, p.palette);
+      const por = getPortrait(d.id + ':' + p.costume + ':' + p.palette, look, 200, 'shout', 0, d.color);
+      ctx.save(); ctx.beginPath();
+      if (L) { ctx.moveTo(0, 0); ctx.lineTo(360 - (1 - k) * 380, 0); ctx.lineTo(280 - (1 - k) * 380, UI_H); ctx.lineTo(0, UI_H); }
+      else { ctx.moveTo(UI_W, 0); ctx.lineTo(360 + (1 - k) * 380, 0); ctx.lineTo(280 + (1 - k) * 380, UI_H); ctx.lineTo(UI_W, UI_H); }
+      ctx.closePath(); ctx.fillStyle = shade(d.color, -0.55); ctx.fill(); ctx.clip();
+      const drift = (t * 0.15);
+      if (L) ctx.drawImage(por, -30 - (1 - k) * 300 + drift, 20, 330, 330);
+      else { ctx.translate(UI_W + 30 + (1 - k) * 300 - drift, 20); ctx.scale(-1, 1); ctx.drawImage(por, 0, 0, 330, 330); }
+      ctx.restore();
+      drawGraffiti(ctx, d.name, L ? 150 : UI_W - 150, L ? 300 : 60, 40, { fill: ['#ffffff', d.color], glow: d.color, drips: true }, 1, k);
+      inkText(ctx, (d.title || '').toUpperCase(), L ? 150 : UI_W - 150, L ? 334 : 94, 10, '#ffffff', 'center', { lw: 3 });
+    });
+    ctx.fillStyle = '#0b0710'; ctx.beginPath(); ctx.moveTo(352, 0); ctx.lineTo(368, 0); ctx.lineTo(288, UI_H); ctx.lineTo(272, UI_H); ctx.fill();
+    const vk = t < 18 ? 0 : easeOut(clamp((t - 18) / 10, 0, 1));
+    drawGraffiti(ctx, 'VS', 322, 180, 90, { fill: ['#ffffff', '#ffe14a', '#ff3a1a'], glow: '#ffffff', drips: true }, 2.4 - vk * 1.4, vk);
+    if (this.o.label) inkText(ctx, this.o.label, 322, 250, 12, '#5affff', 'center', { lw: 3 });
+    inkText(ctx, STAGES[this.cfg.stage].name, 322, 266, 9, '#ffd23a', 'center', { lw: 2 });
+    R.frame(null, null, time);
+  }
+}
+
+/* ------------------------------------------------------------ battle wrapper */
+class BattleScene {
+  constructor(cfg, onEnd) { this.cfg = Object.assign({}, cfg); this.onEndCb = onEnd; }
+  enter() {
+    R.bgCtx.clearRect(0, 0, UI_W, UI_H);
+    this.cfg.onEnd = res => { this.done = res; };
+    this.B = new Battle(this.cfg);
+  }
+  exit() { if (this.B) this.B.dispose(); }
+  update(ev) {
+    this.B.update();
+    if (this.done) {
+      const res = this.done; this.done = null;
+      if (res.quit) { Game.go(new MainMenuScene(0)); return; }
+      if (this.onEndCb) this.onEndCb(res); else Game.go(new MainMenuScene(0));
+    }
+  }
+  render(time) { this.B.render(time); }
+}
+
+/* ------------------------------------------------------------ versus results */
+class ResultScene {
+  constructor(cfg, res, rematch, reselect) { this.cfg = cfg; this.res = res; this.rematch = rematch; this.reselect = reselect; this.sel = 0; this.t = 0; }
+  enter() { Music.play('select'); }
+  update(ev) {
+    this.t++;
+    const items = ['REMATCH', 'CHARACTER SELECT', 'MAIN MENU'];
+    const r = UI.list(ev, items.length, this.sel, i => [220, 210 + i * 30, 200, 24]);
+    this.sel = r.sel;
+    if (r.act) { SFX.play('confirm'); if (this.sel === 0) Game.go(this.rematch()); else if (this.sel === 1) this.reselect(); else Game.go(new MainMenuScene(0)); }
+    if (r.back) { SFX.play('cancel'); Game.go(new MainMenuScene(0)); }
+  }
+  render(time) {
+    const ctx = R.fgCtx; ctx.clearRect(0, 0, UI_W, UI_H);
+    drawWallBG(R.bgCtx, this.t / 60, 'rgba(10,6,16,0.55)');
+    const w = this.res.winner;
+    const p = w === 1 ? this.cfg.p2 : this.cfg.p1, d = p.def;
+    if (w >= 0) {
+      const look = fighterLook(d, p.costume, p.palette);
+      ctx.drawImage(getPortrait(d.id + ':' + p.costume + ':' + p.palette, look, 160, 'win', 0, d.color), 30, 30);
+      drawGraffiti(ctx, d.name + ' WINS', 400, 70, 36, { fill: ['#ffffff', d.color], drips: true, glow: d.color });
+    } else drawGraffiti(ctx, 'DRAW', 320, 70, 40, {});
+    const st = this.res.stats || { hits: [0, 0], parries: [0, 0], maxCombo: [0, 0], supers: [0, 0] };
+    const rows = [['HITS', st.hits], ['PARRIES', st.parries], ['MAX COMBO', st.maxCombo], ['SUPERS', st.supers]];
+    rows.forEach((r, i) => { inkText(ctx, String(r[1][0]), 260, 118 + i * 18, 12, '#ff8a8a', 'right', { lw: 3 }); inkText(ctx, r[0], 400, 118 + i * 18, 11, '#ffffff', 'center', { lw: 3 }); inkText(ctx, String(r[1][1]), 540, 118 + i * 18, 12, '#8ab8ff', 'left', { lw: 3 }); });
+    ['REMATCH', 'CHARACTER SELECT', 'MAIN MENU'].forEach((it, i) => {
+      const sel = i === this.sel; UI.plate(ctx, 220, 210 + i * 30, 200, 24, sel ? '#ff3fa4' : 'rgba(30,24,44,0.9)', { slant: 8 });
+      inkText(ctx, it, 320, 222 + i * 30, 13, '#fff', 'center', { lw: 3 });
+    });
+    R.frame(null, null, time);
+  }
+}
+
+/* ------------------------------------------------------------ arcade */
+const ENDINGS = {
+  hayato: 'The Black Sun sets. Hayato bows to the broken throne, shoulders his tattered gi and walks into the dawn. "There is always a stronger fist somewhere. I will find it."',
+  volt: 'Volt livestreams the knockout from the throne room. Ten million views by sunrise. "Delivery complete. Signature required: yours, on my championship belt."',
+  grimm: 'Grimm drags the throne to the docks and drops it in the harbor. The underground circuit is free, and every dock worker in Pier 41 drinks for a week.',
+  pim: 'Pim returns to the night market with the Black Sun\'s mantle as a stall awning. Her muay thai gym opens the next morning. The line wraps around the block.',
+  shiki: 'Shiki seals the eclipse inside a paper charm and burns it at the moonlit shrine. The shadows bow. "Rest now. The night belongs to the living again."',
+  deuce: 'Deuce hangs the championship belt on the rooftop water tower where everyone can see it. "Every king falls. The trick is getting back up faster."',
+  nova: 'Nova plants one hand on the Black Sun\'s throne and holds a freeze until the whole underground goes silent. Then she drops, grins, and points at the crowd. "Next cypher is at my place."',
+  bao: 'Bao pours two cups of tea on the ruins of the throne and leaves one for the fallen king. "Strength without grace is only noise. Come to the rooftop at dawn. We begin again."',
+  rook: 'Rook climbs the shattered throne like a top turnbuckle, salutes three generations of Reyes in the rafters, and flies. The underground finally has a title nobody can script.',
+  vanta: 'The throne was never yours, challenger. It was always mine. The Black Sun rises again.',
+};
+class ArcadeRun {
+  constructor(p1) {
+    this.p1 = p1; this.idx = 0; this.continues = 0;
+    const pool = ROSTER.filter(d => !d.boss && d.id !== p1.def.id);
+    for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    this.ladder = pool.slice(0, 5);
+    if (!p1.def.boss) this.ladder.push(ROSTER_BY_ID.vanta); else this.ladder.push(ROSTER_BY_ID.hayato);
+    this.score = 0;
+  }
+  cfgFor(i) {
+    const opp = this.ladder[i], boss = !!opp.boss;
+    const stage = boss ? 'eclipse' : opp.stage || 'alley';
+    const pal = opp.id === this.p1.def.id && this.p1.palette === 0 ? 1 : 0;
+    return {
+      mode: 'arcade', stage,
+      p1: { def: this.p1.def, costume: this.p1.costume, palette: this.p1.palette, modern: this.p1.modern, cpu: false },
+      p2: { def: opp, costume: 0, palette: pal, cpu: true, level: clamp(Options.difficulty - 1 + Math.floor(i / 2), 1, 8), bossAI: boss },
+      music: STAGES[stage].music,
+    };
+  }
+  next() {
+    const i = this.idx, cfg = this.cfgFor(i), boss = !!this.ladder[i].boss;
+    const fight = () => new BattleScene(cfg, res => this.onResult(res));
+    const vs = () => new VSScene(cfg, { label: 'MATCH ' + (i + 1) + ' / ' + this.ladder.length, next: fight });
+    return boss ? new WarningScene(this.ladder[i], vs) : vs();
+  }
+  onResult(res) {
+    if (res.winner === 0) {
+      this.score += 10000 + (res.perfect ? 5000 : 0) + res.stats.maxCombo[0] * 500;
+      this.idx++;
+      if (this.idx >= this.ladder.length) Game.go(new EndingScene(this));
+      else Game.go(this.next());
+    } else Game.go(new ContinueScene(this));
+  }
+}
+class WarningScene {
+  constructor(boss, next) { this.boss = boss; this.nextFn = next; this.t = 0; }
+  enter() { Music.stop(0.3); SFX.play('aura'); }
+  update(ev) {
+    this.t++;
+    if (this.t === 30) Announcer.say('Warning. The Black Sun approaches.', { pitch: 0.3 });
+    if (this.t % 40 === 1) SFX.play('aura');
+    if (this.t > 240 || (this.t > 60 && (ev.any.confirm || ev.mouse.click))) Game.go(this.nextFn());
+  }
+  render(time) {
+    const ctx = R.fgCtx, bg = R.bgCtx, t = this.t;
+    bg.fillStyle = (t >> 4) % 2 ? '#2a0008' : '#140004'; bg.fillRect(0, 0, UI_W, UI_H);
+    ctx.clearRect(0, 0, UI_W, UI_H);
+    for (let i = 0; i < 2; i++) {
+      const y = i ? 290 : 50;
+      ctx.fillStyle = '#ff2a4a'; ctx.fillRect(0, y, UI_W, 22);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, y, UI_W, 22); ctx.clip();
+      const span = UI_W + 90;
+      for (let k = 0; k < 8; k++) inkText(ctx, 'WARNING', ((((k * span / 8 + t * (i ? -2 : 2)) % span) + span) % span) - 45, y + 11, 13, '#0b0710', 'center', { lw: 0 });
+      ctx.restore();
+    }
+    const look = fighterLook(this.boss, 0, 0);
+    const por = getPortrait('vanta:0:0w', look, 180, 'shout', 0, null);
+    ctx.globalAlpha = clamp((t - 20) / 30, 0, 1);
+    ctx.drawImage(por, 230, 84, 180, 180);
+    ctx.globalAlpha = 1;
+    drawGraffiti(ctx, 'HERE COMES', 320, 120, 26, { fill: ['#ffffff', '#ff2a4a'], drips: false }, 1, clamp((t - 40) / 20, 0, 1));
+    drawGraffiti(ctx, 'THE BLACK SUN', 320, 250, 40, { fill: ['#ffffff', '#ff2a4a', '#5a0010'], glow: '#ff2a4a', drips: true }, 1, clamp((t - 60) / 20, 0, 1));
+    R.frame(null, null, time);
+  }
+}
+class ContinueScene {
+  constructor(run) { this.run = run; this.t = 0; this.n = 9; }
+  enter() { Music.play('shiki'); }
+  update(ev) {
+    this.t++;
+    if (this.t % 60 === 0) { this.n--; SFX.play('tick'); if (this.n < 0) { Game.go(new GameOverScene()); return; } }
+    if (this.t > 20 && (ev.any.confirm || ev.any.start || ev.mouse.click)) { SFX.play('select'); this.run.continues++; Game.go(this.run.next()); }
+    if (ev.any.cancel && this.t > 20) { this.n = Math.max(0, this.n - 1); this.t = Math.floor(this.t / 60) * 60 + 59; }
+  }
+  render(time) {
+    const ctx = R.fgCtx; ctx.clearRect(0, 0, UI_W, UI_H);
+    drawWallBG(R.bgCtx, this.t / 60, 'rgba(10,6,16,0.7)');
+    const p = this.run.p1, look = fighterLook(p.def, p.costume, p.palette);
+    ctx.drawImage(getPortrait(p.def.id + ':' + p.costume + ':' + p.palette, look, 160, this.n < 4 ? 'ko' : 'hurt', 3, null), 60, 90);
+    drawGraffiti(ctx, 'CONTINUE?', 420, 110, 40, { fill: ['#ffffff', '#ffd23a'], drips: true });
+    drawGraffiti(ctx, String(Math.max(0, this.n)), 420, 210, 90, { fill: ['#ffffff', '#ff3a3a'], drips: true }, 1 + Math.max(0, 0.3 - (this.t % 60) * 0.02));
+    inkText(ctx, 'CONFIRM to continue', 420, 300, 11, '#ffffff', 'center', { lw: 3 });
+    R.frame(null, null, time);
+  }
+}
+class GameOverScene {
+  constructor() { this.t = 0; }
+  enter() { Music.stop(1); Announcer.say('Game over', { pitch: 0.4 }); }
+  update(ev) { this.t++; if (this.t > 200 || (this.t > 40 && (ev.any.confirm || ev.mouse.click))) Game.go(new TitleScene()); }
+  render(time) {
+    const ctx = R.fgCtx; ctx.clearRect(0, 0, UI_W, UI_H);
+    R.bgCtx.fillStyle = '#000'; R.bgCtx.fillRect(0, 0, UI_W, UI_H);
+    drawGraffiti(ctx, 'GAME OVER', UI_W / 2, UI_H / 2, 56, { fill: ['#ffffff', '#ff3a3a', '#5a0010'], drips: true }, 1, clamp(this.t / 30, 0, 1));
+    R.frame(null, null, time);
+  }
+}
+class EndingScene {
+  constructor(run) { this.run = run; this.t = 0; }
+  enter() { Music.play('title'); Announcer.say('Congratulations! You are the new king of the underground.', { pitch: 0.55 }); SFX.play('cheer', { v: 1.5 }); }
+  update(ev) { this.t++; if (this.t > 120 && (ev.any.confirm || ev.any.start || ev.mouse.click)) Game.go(new TitleScene()); }
+  render(time) {
+    const ctx = R.fgCtx; ctx.clearRect(0, 0, UI_W, UI_H);
+    const p = this.run.p1, d = p.def;
+    drawWallBG(R.bgCtx, this.t / 60, 'rgba(30,20,0,0.4)');
+    const look = fighterLook(d, p.costume, p.palette);
+    ctx.drawImage(getPortrait(d.id + ':' + p.costume + ':' + p.palette, look, 200, 'win', 1, d.color), 20, 60);
+    drawGraffiti(ctx, 'NEW KING', 430, 60, 44, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], glow: '#ffffff', drips: true }, 1, clamp(this.t / 30, 0, 1));
+    ctx.fillStyle = 'rgba(11,7,16,0.8)'; ctx.fillRect(240, 100, 380, 140);
+    ctx.fillStyle = '#fff'; ctx.font = 'italic 700 12px Georgia, serif'; ctx.textBaseline = 'middle';
+    const txt = ENDINGS[d.id] || `${d.full || d.name} climbs the broken throne. Nobody built for this was supposed to make it. The underground has a new legend - one forged in the Create-a-Fighter lab.`;
+    const shown = txt.slice(0, Math.floor(this.t * 1.2));
+    wrapText(ctx, shown, 254, 118, 352, 16);
+    inkText(ctx, 'SCORE ' + this.run.score + '   CONTINUES ' + this.run.continues, 430, 262, 11, '#ffd23a', 'center', { lw: 3 });
+    if (this.t > 120 && (this.t >> 4) % 2) inkText(ctx, 'PRESS CONFIRM', 430, 330, 11, '#ffffff', 'center', { lw: 3 });
+    R.frame(null, null, time);
+  }
+}
+
+/* ------------------------------------------------------------ options */
+const OPTION_ROWS = [
+  { key: 'difficulty', label: 'CPU DIFFICULTY', vals: [1, 2, 3, 4, 5, 6, 7, 8] },
+  { key: 'roundsToWin', label: 'ROUNDS TO WIN', vals: [1, 2, 3] },
+  { key: 'timer', label: 'ROUND TIMER', vals: [30, 60, 99, 0], fmt: v => v ? String(v) : '∞' },
+  { key: 'musicVol', label: 'MUSIC VOLUME', vals: [0, 0.2, 0.35, 0.55, 0.75, 1], fmt: v => Math.round(v * 100) + '%' },
+  { key: 'sfxVol', label: 'SFX VOLUME', vals: [0, 0.2, 0.4, 0.6, 0.8, 1], fmt: v => Math.round(v * 100) + '%' },
+  { key: 'voice', label: 'ANNOUNCER', vals: [true, false], fmt: v => v ? 'ON' : 'OFF' },
+  { key: 'crt', label: 'CRT FILTER', vals: [true, false], fmt: v => v ? 'ON' : 'OFF' },
+  { key: 'dither', label: '15-BIT DITHER', vals: [true, false], fmt: v => v ? 'ON' : 'OFF' },
+  { key: 'jitter', label: 'VERTEX JITTER', vals: [0, 1, 2], fmt: v => ['OFF', 'PSX', 'HEAVY'][v] },
+  { key: 'affine', label: 'AFFINE TEXTURES', vals: [true, false], fmt: v => v ? 'ON' : 'OFF' },
+  { key: 'res', label: 'INTERNAL RES', vals: [0, 1, 2], fmt: v => RES_TABLE[v].join('x') },
+];
+class OptionsScene {
+  constructor() { this.sel = 0; this.t = 0; }
+  enter() { }
+  update(ev) {
+    this.t += 1 / 60;
+    const n = OPTION_ROWS.length + 1;
+    const r = UI.list(ev, n, this.sel, i => [120, 58 + i * 23, 400, 20]);
+    this.sel = r.sel;
+    if (r.back || UI.backButton(R.fgCtx, ev) || (r.act && this.sel === n - 1)) { SFX.play('cancel'); saveOptions(); Game.go(new MainMenuScene(5)); return; }
+    const row = OPTION_ROWS[this.sel];
+    if (row && (ev.any.left || ev.any.right || r.act)) {
+      const d = ev.any.left ? -1 : 1, i = row.vals.indexOf(Options[row.key]);
+      Options[row.key] = row.vals[((i < 0 ? 0 : i) + d + row.vals.length) % row.vals.length];
+      SFX.play('move'); this.apply();
+    }
+  }
+  apply() { R.setRes(Options.res); R.applySnap(); PSXU.uAffine.value = Options.affine ? 1 : 0; AudioSys.setVolumes(); saveOptions(); }
+  render(time) {
+    const S = menuShowcase(); S.update(Game.t);
+    R.bgCtx.clearRect(0, 0, UI_W, UI_H);
+    const ctx = R.fgCtx; ctx.clearRect(0, 0, UI_W, UI_H);
+    ctx.fillStyle = 'rgba(8,4,12,0.72)'; ctx.fillRect(0, 0, UI_W, UI_H);
+    drawGraffiti(ctx, 'OPTIONS', UI_W / 2, 28, 30, { fill: ['#ffffff', '#5affff'], drips: false });
+    OPTION_ROWS.concat([{ label: 'BACK' }]).forEach((o, i) => {
+      const y = 58 + i * 23, sel = i === this.sel;
+      UI.plate(ctx, 120, y, 400, 20, sel ? '#2a5aff' : 'rgba(30,24,44,0.85)', { slant: 6 });
+      inkText(ctx, o.label, 136, y + 10, 11, '#ffffff', 'left', { lw: 2 });
+      if (o.key) { const v = Options[o.key]; inkText(ctx, '◀ ' + (o.fmt ? o.fmt(v) : String(v)) + ' ▶', 506, y + 10, 11, sel ? '#ffd23a' : '#c8c8d8', 'right', { lw: 2 }); }
+    });
+    UI.backButton(ctx, null);
+    S.render(time);
+  }
+}
+
+/* ------------------------------------------------------------ how to play + remap */
+const KEY_ACTIONS = ['up', 'down', 'left', 'right', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'SP', 'START'];
+const HOWTO_PAGES = [
+  { title: 'CONTROLS', lines: [
+    'P1 keyboard:  WASD move  •  U I O = Light / Medium / Heavy PUNCH  •  J K L = Light / Medium / Heavy KICK',
+    '              SPACE = SP (modern special button)  •  ENTER = start / pause',
+    'P2 keyboard:  ARROWS move  •  Numpad 7 8 9 punches  •  Numpad 4 5 6 kicks  •  Numpad 0 = SP',
+    '              (no numpad? Insert/Home/PageUp punches, Delete/End/PageDown kicks)',
+    'Gamepad:  X Y RB = punches  •  A B RT = kicks  •  LB = SP  •  START = pause',
+    'Menus: arrows/WASD + U/Enter to confirm, I/Esc to go back, or use the mouse.',
+    'Press HP in this screen to REMAP keys for P1, HK for P2.' ] },
+  { title: 'FUNDAMENTALS', lines: [
+    'Hold BACK to block high and mid attacks. Hold DOWN-BACK to block lows. Overheads and jump-ins must be blocked standing.',
+    'Double-tap forward / back to dash / backdash.  LP+LK together = throw (hold back for a back throw).',
+    'Grabbed? Press LP+LK within 10 frames to TECH the throw.',
+    'Chains: Light attacks chain into Light or Medium, Mediums into Heavies (L > M > H).',
+    'Cancel a connecting normal into a special, and a special into a Super Art.',
+    'Big hits cause hitstop, screen shake and knockdowns. Too much damage at once fills the STUN bar.',
+    'Damage scales down the longer a combo runs - watch the live hit counter.' ] },
+  { title: 'PARRY', lines: [
+    'The heart of the game. Tap FORWARD just before a high/mid attack lands to PARRY it (blue flash).',
+    'Tap DOWN just before a LOW attack lands to parry low.  Tap forward in the air to AIR PARRY.',
+    'A parry takes no damage, freezes the attacker and leaves YOU free to act first: punish!',
+    'Parry while blocking (a tighter 3-frame window) for a RED PARRY.',
+    'Every hit of a multi-hit super can be parried, one tap per hit.',
+    'Missing a parry locks you out of parrying for a moment - don\'t mash forward.' ] },
+  { title: 'METER: EX, SUPER, ULTIMATE', lines: [
+    'The 3-bar gauge fills by attacking, getting hit and parrying.',
+    'EX SPECIAL (half bar): do a special with TWO punches or TWO kicks - faster, more hits, often invincible.',
+    'SUPER ART (1 bar):  ↓↘→↓↘→ + P.  Stage darkens, portrait cut-in, big multi-hit damage.',
+    'ULTIMATE (3 bars):  ↓↘→↓↘→ + K.  If it connects it becomes a full cinematic sequence.',
+    'MODERN CONTROLS: SP alone / →+SP / ←+SP / ↓+SP perform specials (15% less damage).',
+    'Modern: SP+HP = Super Art, SP+HK = Ultimate, SP + two buttons = EX.' ] },
+  { title: 'BATTLE DAMAGE & MODES', lines: [
+    'Fighters wear the fight: sweat and dust under 65% health, bruises, cuts and torn clothes under 30%.',
+    'Lose a round and the damage carries into the next one - on the 3D model AND the HUD portrait.',
+    'ARCADE: 5 fights and the final boss, Vanta the Black Sun. Continues are unlimited.',
+    'TRAINING: pause (Enter/Esc) for hitbox display, frame data, dummy guard / parry / CPU settings.',
+    'CREATE-A-FIGHTER: design a fighter, pick a style, specials, Super and Ultimate, edit combo routes,',
+    'then test it immediately in Training or Versus. Customs appear in every character select.' ] },
+];
+class HowToScene {
+  constructor() { this.page = 0; this.t = 0; this.remap = null; }
+  update(ev) {
+    this.t += 1 / 60;
+    if (this.remap) {
+      const code = Keys.lastCode;
+      if (code === 'Escape') { this.remap = null; SFX.play('cancel'); return; }
+      if (code && this.wait > 6) {
+        Options.keys[this.remap.p][KEY_ACTIONS[this.remap.i]] = code; SFX.play('confirm');
+        this.remap.i++; this.wait = 0;
+        if (this.remap.i >= KEY_ACTIONS.length) { this.remap = null; saveOptions(); refreshGameKeys(); }
+      }
+      this.wait++;
+      return;
+    }
+    if (ev.any.left) { this.page = (this.page + HOWTO_PAGES.length - 1) % HOWTO_PAGES.length; SFX.play('move'); }
+    if (ev.any.right || (ev.any.confirm && !ev.mouse.click)) { this.page = (this.page + 1) % HOWTO_PAGES.length; SFX.play('move'); }
+    if (ev.mouse.click) { if (ev.mouse.x > UI_W / 2) this.page = (this.page + 1) % HOWTO_PAGES.length; else if (ev.mouse.y < UI_H - 30) this.page = (this.page + HOWTO_PAGES.length - 1) % HOWTO_PAGES.length; SFX.play('move'); }
+    if (this.page === 0 && ev.p1.alt) { this.remap = { p: 'p1', i: 0 }; this.wait = 0; SFX.play('confirm'); }
+    if (this.page === 0 && ev.p1.alt2) { this.remap = { p: 'p2', i: 0 }; this.wait = 0; SFX.play('confirm'); }
+    if (ev.any.cancel || UI.backButton(R.fgCtx, ev)) { SFX.play('cancel'); Game.go(new MainMenuScene(6)); }
+  }
+  render(time) {
+    const ctx = R.fgCtx; ctx.clearRect(0, 0, UI_W, UI_H);
+    drawWallBG(R.bgCtx, this.t, 'rgba(10,6,16,0.72)');
+    const pg = HOWTO_PAGES[this.page];
+    drawGraffiti(ctx, pg.title, UI_W / 2, 30, 26, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], drips: false });
+    ctx.fillStyle = 'rgba(11,7,16,0.85)'; ctx.fillRect(20, 58, 600, 250);
+    ctx.fillStyle = '#ffffff'; ctx.font = '700 10px Verdana, sans-serif'; ctx.textBaseline = 'middle';
+    let y = 76;
+    for (const l of pg.lines) { ctx.fillStyle = l.startsWith(' ') ? '#c0c0d0' : '#ffffff'; wrapText(ctx, l, 34, y, 572, 13); y += ctx.measureText(l).width > 572 ? 30 : 22; }
+    if (this.page === 0) {
+      const k1 = Options.keys.p1, k2 = Options.keys.p2;
+      ctx.font = '700 8px monospace'; ctx.fillStyle = '#9ff0ff';
+      ctx.fillText('P1: ' + KEY_ACTIONS.map(a => a + '=' + (k1[a] || '').replace('Key', '').replace('Numpad', 'Num')).join(' '), 34, 278);
+      ctx.fillStyle = '#ff9adf';
+      ctx.fillText('P2: ' + KEY_ACTIONS.map(a => a + '=' + (k2[a] || '').replace('Key', '').replace('Numpad', 'Num').replace('Arrow', '')).join(' '), 34, 292);
+    }
+    if (this.remap) {
+      ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillRect(140, 120, 360, 90);
+      inkText(ctx, 'REMAP ' + this.remap.p.toUpperCase(), UI_W / 2, 142, 16, '#ffd23a', 'center', { lw: 3 });
+      inkText(ctx, 'Press a key for:  ' + KEY_ACTIONS[this.remap.i], UI_W / 2, 172, 14, '#ffffff', 'center', { lw: 3 });
+      inkText(ctx, 'ESC cancels', UI_W / 2, 196, 9, '#c0c0d0', 'center', { lw: 2 });
+    }
+    inkText(ctx, '◀ ' + (this.page + 1) + ' / ' + HOWTO_PAGES.length + ' ▶', UI_W / 2, 326, 12, '#ffffff', 'center', { lw: 3 });
+    UI.backButton(ctx, null);
+    R.frame(null, null, time);
+  }
+}

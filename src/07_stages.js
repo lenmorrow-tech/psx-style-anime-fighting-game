@@ -1,0 +1,576 @@
+/* =============================================================================
+   07_stages.js : procedural low-poly urban stages. Gritty concrete, graffiti,
+   animated crowds, flickering neon and per-stage vertex lighting rigs.
+   Fight plane is z = 0; the camera sits at +z looking down -z.
+   ========================================================================== */
+
+const STAGE_W = 6.4;           // half width of the playable floor
+const _texCache = new Map();
+function cachedTex(key, w, h, paint, opt = { repeat: true, mip: false }) {
+  let t = _texCache.get(key);
+  if (!t) {
+    const c = makeCanvas(w, h), x = c.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    paint(x, w, h, RNG(hashStr(key)));
+    t = canvasTex(c, opt);
+    _texCache.set(key, t);
+  }
+  return t;
+}
+
+/* ---------------------------------------------------------- surface painters */
+const Paint = {
+  asphalt(x, w, h, r, o = {}) {
+    x.fillStyle = o.base || '#34343c'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) { x.fillStyle = rgba(r() < 0.5 ? '#000000' : '#ffffff', 0.04 + r() * 0.05); x.fillRect(r() * w, r() * h, 6 + r() * 30, 4 + r() * 16); }
+    grit(x, 0, 0, w, h, r, 0.35, 'rgba(0,0,0,0.35)', 'rgba(255,255,255,0.12)');
+    x.strokeStyle = 'rgba(10,8,12,0.8)'; x.lineWidth = 1;
+    for (let i = 0; i < 7; i++) { x.beginPath(); let px = r() * w, py = r() * h; x.moveTo(px, py); for (let k = 0; k < 7; k++) { px += r.range(-10, 10); py += r.range(-10, 10); x.lineTo(px, py); } x.stroke(); }
+    if (o.line) { x.fillStyle = o.line; for (let i = 0; i < w; i += 32) x.fillRect(i, h * 0.72, 18, 4); }
+    if (o.puddle) for (let i = 0; i < 3; i++) { x.fillStyle = rgba(o.puddle, 0.16); x.beginPath(); x.ellipse(r() * w, r() * h, 10 + r() * 20, 4 + r() * 8, 0, 0, TAU); x.fill(); }
+    for (let i = 0; i < 4; i++) { x.fillStyle = 'rgba(10,10,14,0.35)'; x.beginPath(); x.ellipse(r() * w, r() * h, 6 + r() * 12, 3 + r() * 6, r() * 3, 0, TAU); x.fill(); }
+  },
+  brick(x, w, h, r, o = {}) {
+    const base = o.base || '#7a3a2c';
+    x.fillStyle = o.mortar || '#2a2024'; x.fillRect(0, 0, w, h);
+    const bh = 8, bw = 16;
+    for (let row = 0; row < h / bh; row++) for (let col = -1; col < w / bw + 1; col++) {
+      const ox = row % 2 ? bw / 2 : 0;
+      x.fillStyle = shade(base, r.range(-0.25, 0.12));
+      x.fillRect(col * bw + ox + 1, row * bh + 1, bw - 2, bh - 2);
+      x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(col * bw + ox + 1, row * bh + 1, bw - 2, 1);
+    }
+    const g = x.createLinearGradient(0, h * 0.5, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(10,8,10,0.6)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    grit(x, 0, 0, w, h, r, 0.12);
+  },
+  concrete(x, w, h, r, o = {}) {
+    x.fillStyle = o.base || '#6a6a70'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 30; i++) { x.fillStyle = rgba('#000000', 0.03 + r() * 0.06); x.fillRect(r() * w, r() * h, 8 + r() * 40, 8 + r() * 30); }
+    x.fillStyle = 'rgba(0,0,0,0.35)'; for (let i = 0; i < w; i += 64) x.fillRect(i, 0, 2, h);
+    for (let i = 0; i < h; i += 64) x.fillRect(0, i, w, 2);
+    for (let i = 0; i < 10; i++) { x.fillStyle = 'rgba(30,20,10,0.18)'; const sx = r() * w; x.fillRect(sx, r() * h * 0.3, 2 + r() * 4, 20 + r() * 60); }
+    grit(x, 0, 0, w, h, r, 0.25);
+  },
+  tiles(x, w, h, r, o = {}) {
+    x.fillStyle = '#2a2a2a'; x.fillRect(0, 0, w, h);
+    const t = 16;
+    for (let yy = 0; yy < h; yy += t / 2) for (let xx = 0; xx < w; xx += t) { x.fillStyle = shade(o.base || '#d8d4c4', r.range(-0.12, 0.05)); x.fillRect(xx + 1, yy + 1, t - 2, t / 2 - 2); }
+    if (o.stripe) { x.fillStyle = o.stripe; x.fillRect(0, h * 0.42, w, 12); x.fillStyle = shade(o.stripe, -0.3); x.fillRect(0, h * 0.42 + 10, w, 2); }
+    const g = x.createLinearGradient(0, h * 0.6, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(30,26,20,0.6)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    grit(x, 0, 0, w, h, r, 0.1);
+  },
+  corrugated(x, w, h, r, o = {}) {
+    const base = o.base || '#2a6aa0';
+    x.fillStyle = base; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < w; i += 6) { x.fillStyle = shade(base, -0.3); x.fillRect(i, 0, 2, h); x.fillStyle = shade(base, 0.15); x.fillRect(i + 3, 0, 1, h); }
+    for (let i = 0; i < 6; i++) { x.fillStyle = rgba('#7a3a14', 0.5); x.beginPath(); x.ellipse(r() * w, r() * h, 4 + r() * 14, 2 + r() * 20, 0, 0, TAU); x.fill(); }
+    if (o.text) { x.fillStyle = 'rgba(255,255,255,0.85)'; x.font = 'bold 18px Impact, sans-serif'; x.fillText(o.text, 12, h * 0.4); }
+    x.strokeStyle = shade(base, -0.5); x.lineWidth = 3; x.strokeRect(1, 1, w - 2, h - 2);
+    grit(x, 0, 0, w, h, r, 0.15);
+  },
+  wood(x, w, h, r, o = {}) {
+    const base = o.base || '#6a4a2e';
+    for (let i = 0; i < h; i += 12) { x.fillStyle = shade(base, r.range(-0.2, 0.1)); x.fillRect(0, i, w, 11); x.fillStyle = '#1a120c'; x.fillRect(0, i + 11, w, 1);
+      for (let k = 0; k < 6; k++) { x.fillStyle = rgba('#000', 0.15); x.fillRect(r() * w, i + 2 + r() * 8, 10 + r() * 30, 1); } }
+    grit(x, 0, 0, w, h, r, 0.15);
+  },
+  windows(x, w, h, r, o = {}) {
+    x.fillStyle = o.base || '#3a3040'; x.fillRect(0, 0, w, h);
+    grit(x, 0, 0, w, h, r, 0.2);
+    const cols = o.cols || 4, rows = o.rows || 8, ww = w / cols, wh = h / rows;
+    for (let yy = 0; yy < rows; yy++) for (let xx = 0; xx < cols; xx++) {
+      const lit = r() < (o.lit != null ? o.lit : 0.35);
+      x.fillStyle = '#120e16'; x.fillRect(xx * ww + 3, yy * wh + 4, ww - 6, wh - 8);
+      x.fillStyle = lit ? (o.litCol || '#ffd27a') : '#1e2234'; x.fillRect(xx * ww + 4, yy * wh + 5, ww - 8, wh - 10);
+      if (lit) { x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(xx * ww + 4, yy * wh + 5 + (wh - 10) * 0.5, ww - 8, 1); }
+      x.fillStyle = shade(o.base || '#3a3040', 0.15); x.fillRect(xx * ww + 2, yy * wh + wh - 4, ww - 4, 2);
+    }
+  },
+  skyline(x, w, h, r, o) {
+    const g = x.createLinearGradient(0, 0, 0, h);
+    o.sky.forEach((c, i) => g.addColorStop(i / (o.sky.length - 1), c));
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    if (o.stars) for (let i = 0; i < 80; i++) { x.fillStyle = rgba('#ffffff', 0.3 + r() * 0.7); x.fillRect(r() * w, r() * h * 0.5, 1, 1); }
+    if (o.moon) { x.fillStyle = o.moon; x.beginPath(); x.arc(w * 0.72, h * 0.22, 18, 0, TAU); x.fill(); x.fillStyle = rgba('#000000', 0.12); x.beginPath(); x.arc(w * 0.72 + 5, h * 0.22 - 3, 6, 0, TAU); x.fill(); }
+    if (o.sun) { const sg = x.createRadialGradient(w * 0.3, h * 0.62, 0, w * 0.3, h * 0.62, 60); sg.addColorStop(0, o.sun); sg.addColorStop(1, rgba(o.sun, 0)); x.fillStyle = sg; x.fillRect(0, 0, w, h); x.fillStyle = shade(o.sun, 0.3); x.beginPath(); x.arc(w * 0.3, h * 0.62, 22, 0, TAU); x.fill(); }
+    for (let layer = 0; layer < 2; layer++) {
+      const bc = layer ? o.bld : mixHex(o.bld, o.sky[o.sky.length - 1], 0.3);
+      let px = 0;
+      while (px < w) {
+        const bw = 14 + r() * 34, bh = h * (0.18 + r() * (layer ? 0.3 : 0.42));
+        x.fillStyle = bc; x.fillRect(px, h - bh, bw, bh);
+        if (r() < 0.3) { x.fillRect(px + bw * 0.4, h - bh - 10, 2, 10); }
+        for (let yy = h - bh + 4; yy < h - 4; yy += 6) for (let xx = px + 3; xx < px + bw - 3; xx += 5) if (r() < (layer ? 0.18 : 0.08)) { x.fillStyle = rgba(o.win || '#ffd27a', 0.6 + r() * 0.4); x.fillRect(xx, yy, 2, 2); }
+        px += bw + (layer ? 0 : r() * 6);
+      }
+    }
+  },
+  chain(x, w, h, r) {
+    x.clearRect(0, 0, w, h);
+    x.strokeStyle = '#8a8a90'; x.lineWidth = 1;
+    for (let i = -h; i < w + h; i += 8) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + h, h); x.stroke(); x.beginPath(); x.moveTo(i + h, 0); x.lineTo(i, h); x.stroke(); }
+    x.fillStyle = '#5a5a60'; x.fillRect(0, 0, w, 3);
+  },
+  neon(x, w, h, r, o) {
+    x.fillStyle = '#0c0a10'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = shade(o.col, -0.4); x.lineWidth = 2; x.strokeRect(2, 2, w - 4, h - 4);
+    x.font = `bold ${o.size || 18}px "Arial Black", Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.shadowColor = o.col; x.shadowBlur = 8; x.fillStyle = o.col; x.fillText(o.text, w / 2, h / 2 + 1);
+    x.shadowBlur = 0; x.fillStyle = shade(o.col, 0.7); x.fillText(o.text, w / 2, h / 2 + 1);
+  },
+  billboard(x, w, h, r, o) {
+    x.fillStyle = o.bg; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5; i++) { x.fillStyle = rgba('#ffffff', 0.08); x.beginPath(); x.arc(r() * w, r() * h, 10 + r() * 30, 0, TAU); x.fill(); }
+    graffitiText(x, o.text, w * 0.5, h * 0.42, o.size || 30, { fill: o.fill || ['#ffffff', '#ffe04a'], drips: false, skew: -0.1 });
+    x.fillStyle = '#fff'; x.font = 'bold 10px sans-serif'; x.textAlign = 'center'; x.fillText(o.sub || '', w * 0.5, h * 0.82);
+    x.strokeStyle = '#111'; x.lineWidth = 4; x.strokeRect(2, 2, w - 4, h - 4);
+    grit(x, 0, 0, w, h, r, 0.08);
+  },
+};
+function graffitiWallTex(key, baseFn, baseOpt, pal) {
+  return cachedTex('gw' + key, 256, 128, (x, w, h, r) => { Paint[baseFn](x, w, h, r, baseOpt); paintGraffiti(x, 0, 8, w, h - 30, r, pal); });
+}
+
+/* ---------------------------------------------------------- crowd sprites */
+function crowdTexture(seed, palette) {
+  return cachedTex('crowd' + seed + palette[0], 64, 64, (x, w, h, r) => {
+    // two 32x64 frames side by side: idle | cheering (arms up). Inked silhouettes.
+    const skin = r.pick(SKIN_TONES.slice(0, NATURAL_SKIN)), shirt = r.pick(palette), pants = r.pick(['#1a1a24', '#2a3a5a', '#4a3a2a', '#3a3a3a']);
+    const hairC = r.pick(['#120e10', '#3a2216', '#d8c060', '#c02a6a', '#e8e8e8']), cap = r() < 0.3, wide = r() < 0.35 ? 1 : 0, fem = r() < 0.4;
+    const ink = '#0b0710';
+    for (let f = 0; f < 2; f++) {
+      const ox = f * 32 + 16, sw = 6 + wide * 2;
+      const blob = (fill, path) => { x.fillStyle = ink; x.beginPath(); path(1); x.fill(); x.fillStyle = fill; x.beginPath(); path(0); x.fill(); };
+      // legs
+      blob(pants, k => { x.moveTo(ox - 5 - k, 40); x.lineTo(ox + 5 + k, 40); x.lineTo(ox + 4 + k, 64); x.lineTo(ox + 0.5, 64); x.lineTo(ox, 48); x.lineTo(ox - 0.5, 64); x.lineTo(ox - 4 - k, 64); });
+      // arms (behind torso when up)
+      const arm = (side) => {
+        const sx = ox + side * (sw - 1);
+        blob(shirt, k => { if (f) { x.moveTo(sx - 2 - k, 26); x.lineTo(sx + side * 4 - 2 - k, 6); x.lineTo(sx + side * 4 + 2 + k, 6); x.lineTo(sx + 2 + k, 26); } else { x.moveTo(sx - 2 - k, 24); x.lineTo(sx + side * 2 - 2 - k, 42); x.lineTo(sx + side * 2 + 2 + k, 42); x.lineTo(sx + 2 + k, 24); } });
+        x.fillStyle = skin; if (f) x.fillRect(sx + side * 4 - 2, 4, 4, 4); else x.fillRect(sx + side * 2 - 1.5, 40, 3, 4);
+      };
+      arm(-1); arm(1);
+      // torso
+      blob(shirt, k => { x.moveTo(ox - sw - k, 22 - k); x.quadraticCurveTo(ox, 19 - k, ox + sw + k, 22 - k); x.lineTo(ox + sw - 1 + k, 42 + k); x.lineTo(ox - sw + 1 - k, 42 + k); });
+      x.fillStyle = shade(shirt, -0.35); x.fillRect(ox - sw + 1, 23, 3, 18);
+      if (r() < 0.5 || f) { x.fillStyle = shade(shirt, 0.35); x.fillRect(ox - 2, 28, 5, 3); }
+      // neck + head
+      x.fillStyle = skin; x.fillRect(ox - 1.5, 17, 3, 4);
+      blob(skin, k => { x.ellipse(ox, 13, 4.5 + k, 5.5 + k, 0, 0, TAU); });
+      x.fillStyle = shade(skin, -0.25); x.fillRect(ox - 4, 13, 2, 4);
+      x.fillStyle = hairC; x.beginPath(); x.ellipse(ox, 10, 5, 4, 0, Math.PI, TAU); x.fill(); x.fillRect(ox - 5, 9, 2, fem ? 12 : 5);
+      if (fem) x.fillRect(ox + 3, 9, 2, 10);
+      if (cap) { x.fillStyle = r.pick(palette); x.fillRect(ox - 5, 6, 10, 4); x.fillRect(ox + 2, 9, 6, 2); }
+      x.fillStyle = ink; x.fillRect(ox + 1, 13, 1, 2); x.fillRect(ox - 2, 13, 1, 2);
+      if (f) x.fillRect(ox - 1, 16, 3, 2);
+    }
+  }, { repeat: false });
+}
+
+/* ---------------------------------------------------------- stage builder */
+class StageBuilder {
+  constructor(def) {
+    this.def = def; this.group = new THREE.Group(); this.updaters = []; this.people = []; this.rng = RNG(hashStr(def.id));
+  }
+  mat(tex, o = {}) { return psxMat(Object.assign({ map: tex, toon: 0.2 }, o)); }
+  floor(tex, rep = [8, 3], o = {}) {
+    const g = new THREE.PlaneGeometry(48, 16, 24, 8);
+    const m = new THREE.Mesh(g, this.mat(tex, Object.assign({ rep }, o)));
+    m.rotation.x = -Math.PI / 2; m.position.set(0, 0, -2);
+    this.group.add(m); return m;
+  }
+  /** Textured box; uv repeat scaled to size when tex repeats */
+  box(w, h, d, tex, x, y, z, o = {}) {
+    const g = new THREE.BoxGeometry(w, h, d, o.segs || 1, o.segs || 1, 1);
+    if (o.uvScale) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * o.uvScale[0], uv.getY(i) * o.uvScale[1]); }
+    const m = new THREE.Mesh(g, o.material || this.mat(tex, o));
+    m.position.set(x, y, z); if (o.rotY) m.rotation.y = o.rotY; if (o.rotX) m.rotation.x = o.rotX;
+    this.group.add(m); return m;
+  }
+  plane(w, h, tex, x, y, z, o = {}) {
+    const g = new THREE.PlaneGeometry(w, h, o.segs || 4, o.segs || 2);
+    const m = new THREE.Mesh(g, o.material || this.mat(tex, Object.assign({ side: o.double ? THREE.DoubleSide : THREE.FrontSide }, o)));
+    m.position.set(x, y, z); if (o.rotY) m.rotation.y = o.rotY; if (o.rotX) m.rotation.x = o.rotX;
+    this.group.add(m); return m;
+  }
+  cyl(rt, rb, h, tex, x, y, z, o = {}) {
+    const g = new THREE.CylinderGeometry(rt, rb, h, o.segs || 8, 1, !!o.open);
+    const m = new THREE.Mesh(g, o.material || this.mat(tex, o));
+    m.position.set(x, y, z); this.group.add(m); return m;
+  }
+  sky(o) {
+    const t = cachedTex('sky' + this.def.id, 512, 256, (x, w, h, r) => Paint.skyline(x, w, h, r, o), { repeat: false });
+    const m = this.plane(96, 40, t, 0, 15, -38, { unlit: true, fog: 0, segs: 1 });
+    return m;
+  }
+  /** Building facade wall made of several textured boxes */
+  facade(x, z, w, h, tex, o = {}) { return this.box(w, h, o.d || 1, tex, x, h / 2, z, Object.assign({ uvScale: o.uvScale || [Math.max(1, Math.round(w / 3)), Math.max(1, Math.round(h / 3))] }, o)); }
+  glowSprite(color, x, y, z, s, o = {}) {
+    const sp = makeStripSprite(FXTex.ball, 4, { color, additive: true, depthTest: true });
+    sp.scale.set(s, s, 1); sp.position.set(x, y, z); sp.material.opacity = o.opacity || 0.8;
+    this.group.add(sp);
+    if (o.flicker) this.updaters.push(t => { sp.material.opacity = (o.opacity || 0.8) * (0.75 + 0.25 * Math.sin(t * 9 + x * 3) * (Math.random() < 0.97 ? 1 : 0)); });
+    return sp;
+  }
+  fire(x, y, z, s = 0.6, color = 0xffa040) {
+    const sp = makeStripSprite(FXTex.flame, 4, { color, additive: true, depthTest: true, rows: 1 });
+    sp.scale.set(s * 0.7, s * 1.4, 1); sp.position.set(x, y + s * 0.6, z);
+    this.group.add(sp);
+    this.updaters.push(t => { sp.setFrame((t * 12 + x * 7) % 4); });
+    this.glowSprite('#ff8a30', x, y + s * 0.5, z + 0.05, s * 2.2, { opacity: 0.35, flicker: true });
+    return sp;
+  }
+  crowd(n, x0, x1, z0, z1, palette, o = {}) {
+    for (let i = 0; i < n; i++) {
+      const t = crowdTexture(hashStr(this.def.id) % 1000 + i, palette).clone();
+      t.needsUpdate = true; t.repeat.set(0.5, 1);
+      const m = new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: 0.5, color: o.tint || 0xb8b0c0 });
+      const sp = new THREE.Sprite(m);
+      const s = (o.scale || 1.75) * (0.88 + this.rng() * 0.2);
+      sp.scale.set(s * 0.5, s, 1);
+      sp.center.set(0.5, 0);
+      sp.position.set(lerp(x0, x1, (i + this.rng() * 0.6) / n), o.y || 0, lerp(z0, z1, this.rng()));
+      this.group.add(sp);
+      this.people.push({ sp, t, phase: this.rng() * TAU, speed: 0.8 + this.rng() * 0.8, base: sp.position.y, excite: 0 });
+    }
+  }
+  /** chain-link fence along x */
+  fence(x0, x1, z, h) {
+    const t = cachedTex('chain', 64, 64, Paint.chain, { repeat: true });
+    const m = this.plane(x1 - x0, h, t, (x0 + x1) / 2, h / 2, z, { rep: [(x1 - x0) / 1.0, h / 1.0], alphaTest: 0.5, double: true });
+    for (let px = x0; px <= x1; px += 3) this.cyl(0.04, 0.04, h + 0.1, null, px, h / 2, z, { tint: '#6a6a70', segs: 5 });
+    return m;
+  }
+  lamp(x, z, h, col = '#ffe0a0') {
+    this.cyl(0.05, 0.07, h, null, x, h / 2, z, { tint: '#2a2a30', segs: 6 });
+    this.box(0.5, 0.06, 0.12, null, x + 0.22, h, z, { tint: '#2a2a30' });
+    this.box(0.24, 0.08, 0.16, null, x + 0.42, h - 0.05, z, { tint: col, unlit: true });
+    this.glowSprite(col, x + 0.42, h - 0.12, z + 0.1, 1.6, { opacity: 0.45, flicker: true });
+  }
+  update(t) {
+    for (const u of this.updaters) u(t);
+    for (const c of this.people) {
+      c.excite = Math.max(0, c.excite - 0.01);
+      const b = Math.abs(Math.sin(t * c.speed * 3 + c.phase)) * (0.03 + c.excite * 0.12);
+      c.sp.position.y = c.base + b;
+      const up = c.excite > 0.2 ? (Math.sin(t * 8 + c.phase) > -0.2) : (Math.sin(t * c.speed + c.phase) > 0.92);
+      c.t.offset.x = up ? 0.5 : 0;
+    }
+  }
+  hype(amount = 1) { for (const c of this.people) c.excite = Math.min(1, c.excite + amount * (0.5 + Math.random() * 0.5)); }
+}
+
+const CROWD_PAL = ['#d02a2a', '#2a5aff', '#ffd23a', '#3ad870', '#f0f0f0', '#ff3fa4', '#7a3aff', '#ff8a2a', '#1a1a1a', '#5affff'];
+
+const STAGES = {
+  alley: {
+    id: 'alley', name: 'BACK ALLEY 9', sub: 'Osaka • 11:42 PM', music: 'hayato',
+    light: { dir: [0.5, 0.8, 0.45], col: '#a8a0c8', amb: '#4a3a5a', rim: '#ff6a4a', fog: '#1a1426', near: 10, far: 48 },
+    build(S) {
+      S.sky({ sky: ['#0a0614', '#241838', '#4a2440'], bld: '#120c18', stars: true, moon: '#f0e8d0', win: '#ff9a5a' });
+      S.floor(cachedTex('asphalt1', 128, 128, (x, w, h, r) => Paint.asphalt(x, w, h, r, { puddle: '#6a5a9a' })), [10, 4]);
+      const brick = cachedTex('brick1', 128, 128, (x, w, h, r) => Paint.brick(x, w, h, r));
+      const gw1 = graffitiWallTex('alley1', 'brick', {}, null), gw2 = graffitiWallTex('alley2', 'concrete', { base: '#5a5a66' }, null);
+      S.facade(-9, -6, 8, 9, brick, { d: 1 });
+      S.plane(8, 4, gw1, -9, 2, -5.48, { segs: 6 });
+      S.facade(0, -7.5, 9, 11, cachedTex('win1', 128, 256, (x, w, h, r) => Paint.windows(x, w, h, r, { base: '#3a3048', lit: 0.4 })), { d: 1, uvScale: [2, 2] });
+      S.plane(9, 3.5, gw2, 0, 1.75, -6.98, { segs: 6 });
+      S.facade(9.5, -6, 9, 10, brick, { d: 1 });
+      S.plane(8, 4, graffitiWallTex('alley3', 'brick', { base: '#5a3a5a' }, null), 9.2, 2, -5.48, { segs: 6 });
+      // fire escape
+      const metal = null;
+      for (let lv = 0; lv < 3; lv++) { S.box(3, 0.06, 0.9, metal, 8, 3.2 + lv * 2.2, -5, { tint: '#2a2a32' }); S.box(3, 0.6, 0.04, metal, 8, 3.5 + lv * 2.2, -4.56, { tint: '#1a1a22' }); }
+      // props
+      S.box(1.6, 1.1, 0.9, cachedTex('dump', 64, 64, (x, w, h, r) => Paint.corrugated(x, w, h, r, { base: '#2a5a3a' })), -5.6, 0.55, -3.6);
+      S.cyl(0.32, 0.3, 0.9, cachedTex('barrel', 64, 64, (x, w, h, r) => Paint.corrugated(x, w, h, r, { base: '#6a3a2a' })), 4.6, 0.45, -3.4);
+      S.fire(4.6, 0.9, -3.4, 0.7);
+      S.cyl(0.25, 0.22, 0.7, null, 6.0, 0.35, -3.2, { tint: '#5a5a62' });
+      S.lamp(-2.5, -4.2, 4.2, '#ffb070');
+      const neon = cachedTex('neonA', 128, 32, (x, w, h, r) => Paint.neon(x, w, h, r, { text: 'RAMEN 24H', col: '#ff3f7a' }), { repeat: false });
+      S.plane(2.4, 0.6, neon, -4, 4.2, -5.45, { unlit: true, fog: 0.3 });
+      S.glowSprite('#ff3f7a', -4, 4.2, -5.3, 3, { opacity: 0.35, flicker: true });
+      S.fence(-3, 3, -4.6, 2.2);
+      S.crowd(10, -6, 6, -3.9, -4.4, CROWD_PAL);
+    }
+  },
+  subway: {
+    id: 'subway', name: 'LINE 3 TERMINAL', sub: 'Bronx • Last Train', music: 'volt',
+    light: { dir: [0.1, 1, 0.3], col: '#c8e0d0', amb: '#3a4a48', rim: '#5affc0', fog: '#0e1416', near: 9, far: 40 },
+    build(S) {
+      S.floor(cachedTex('platform', 128, 128, (x, w, h, r) => Paint.concrete(x, w, h, r, { base: '#5a5a5a' })), [10, 4]);
+      const tiles = cachedTex('tiles1', 128, 128, (x, w, h, r) => Paint.tiles(x, w, h, r, { stripe: '#2a8a4a' }));
+      S.facade(0, -9, 30, 7, tiles, { uvScale: [10, 2] });
+      S.box(30, 0.5, 6, null, 0, 6.5, -4, { tint: '#2a2a30' });
+      // tracks pit + train
+      S.box(30, 0.4, 2.2, null, 0, -0.2, -5.2, { tint: '#141414' });
+      const trainTex = cachedTex('train', 256, 128, (x, w, h, r) => { Paint.corrugated(x, w, h, r, { base: '#8a8a96' }); paintGraffiti(x, 0, 30, w, h - 30, r); x.fillStyle = '#1a1a24'; for (let i = 0; i < 4; i++) x.fillRect(16 + i * 60, 8, 40, 26); });
+      const train = S.box(14, 2.6, 2, trainTex, -2, 1.3, -5.2, { uvScale: [2, 1] });
+      S.updaters.push(t => { const cyc = (t * 0.6) % 40; train.position.x = cyc < 20 ? -40 + cyc * 4 : (cyc < 30 ? 2 : 2 + (cyc - 30) * 5); });
+      // pillars
+      for (const px of [-7, -3.5, 3.5, 7]) S.box(0.6, 6.5, 0.6, cachedTex('pillar', 64, 128, (x, w, h, r) => Paint.tiles(x, w, h, r, { base: '#c8b890', stripe: '#d0a020' })), px, 3.25, -3.6, { uvScale: [1, 3] });
+      for (let i = -3; i <= 3; i++) { S.box(1.6, 0.06, 0.2, null, i * 4, 6.15, -2.5, { tint: '#f0fff8', unlit: true }); S.glowSprite('#d0fff0', i * 4, 6.05, -2.4, 2.5, { opacity: 0.25, flicker: i === 1 }); }
+      const sign = cachedTex('signSub', 128, 32, (x, w, h, r) => Paint.neon(x, w, h, r, { text: '3 • UPTOWN', col: '#5affc0', size: 16 }), { repeat: false });
+      S.plane(3, 0.75, sign, 0, 4.6, -8.45, { unlit: true });
+      S.box(1, 1.8, 0.7, cachedTex('vend', 64, 128, (x, w, h, r) => Paint.billboard(x, w, h, r, { bg: '#c02030', text: 'KAIJU', sub: 'COLA', size: 14 }), { repeat: false }), 5.4, 0.9, -7.9);
+      S.crowd(9, -6, 6, -3.2, -3.8, CROWD_PAL);
+    }
+  },
+  docks: {
+    id: 'docks', name: 'PIER 41', sub: 'Murmansk Harbor • Dawn', music: 'grimm',
+    light: { dir: [-0.5, 0.7, 0.5], col: '#d8c8b0', amb: '#4a5a6a', rim: '#ffb070', fog: '#7a8a98', near: 10, far: 55 },
+    build(S) {
+      S.sky({ sky: ['#5a7a9a', '#9ab0c0', '#e8c8a0'], bld: '#3a4a5a', sun: '#ffd8a0', win: '#ffe0b0' });
+      S.floor(cachedTex('planks', 128, 128, (x, w, h, r) => Paint.wood(x, w, h, r)), [12, 4]);
+      const water = cachedTex('water', 64, 64, (x, w, h, r) => { x.fillStyle = '#2a4a5a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { x.fillStyle = rgba('#a0d0e0', 0.3 + r() * 0.3); x.fillRect(r() * w, r() * h, 4 + r() * 8, 1); } });
+      S.plane(90, 30, water, 0, -0.3, -24, { rotX: -Math.PI / 2, scroll: [0.02, 0.01], segs: 8, rep: [30, 10] });
+      const cont = ['#a03a2a', '#2a6aa0', '#3a8a4a', '#c08a2a'];
+      cont.forEach((c, i) => S.box(2.4, 2.6, 6, cachedTex('cont' + i, 128, 64, (x, w, h, r) => Paint.corrugated(x, w, h, r, { base: c, text: ['KRAKEN', 'NORD', 'HAYAI', 'BOLT'][i] })), -9 + i * 2.5 + (i > 1 ? 13 : 0), 1.3, -6.5, { rotY: Math.PI / 2 }));
+      S.box(2.4, 2.6, 6, cachedTex('cont0', 128, 64, () => {}), -7.8, 3.9, -6.5, { rotY: Math.PI / 2 });
+      // crane
+      for (const px of [3, 6]) S.box(0.3, 9, 0.3, null, px, 4.5, -12, { tint: '#d08a2a' });
+      S.box(10, 0.5, 0.5, null, 6, 9, -12, { tint: '#d08a2a' });
+      S.box(0.1, 4, 0.1, null, 9, 7, -12, { tint: '#222' });
+      // bollards & crates
+      S.cyl(0.18, 0.22, 0.5, null, -3, 0.25, -3.4, { tint: '#2a2a2a' });
+      S.box(1, 1, 1, cachedTex('crate', 64, 64, (x, w, h, r) => { Paint.wood(x, w, h, r, { base: '#8a6a3a' }); x.strokeStyle = '#2a1a0a'; x.lineWidth = 4; x.strokeRect(2, 2, w - 4, h - 4); x.beginPath(); x.moveTo(0, 0); x.lineTo(w, h); x.stroke(); }), 5.2, 0.5, -3.6, { rotY: 0.3 });
+      S.box(0.8, 0.8, 0.8, cachedTex('crate', 64, 64, () => {}), 5.3, 1.4, -3.7, { rotY: -0.2 });
+      S.plane(8, 4, graffitiWallTex('docks', 'corrugated', { base: '#4a4a52' }, null), -1, 2.0, -9, { segs: 6 });
+      S.crowd(8, -6.5, 6.5, -3.8, -4.4, ['#3a4a5a', '#d08a2a', '#2a2a2a', '#f0f0f0', '#a03a2a', '#2a6aa0']);
+    }
+  },
+  market: {
+    id: 'market', name: 'YAOWARAT NIGHT MARKET', sub: 'Bangkok • Festival Night', music: 'pim',
+    light: { dir: [0.3, 0.9, 0.4], col: '#ffc890', amb: '#5a3a4a', rim: '#ff5a8a', fog: '#2a1420', near: 10, far: 45 },
+    build(S) {
+      S.sky({ sky: ['#140818', '#3a1438', '#7a2a4a'], bld: '#1a0e1a', stars: false, win: '#ff9a5a' });
+      S.floor(cachedTex('asphalt2', 128, 128, (x, w, h, r) => Paint.asphalt(x, w, h, r, { base: '#3a3036', puddle: '#ff6a8a' })), [10, 4]);
+      const win = cachedTex('win2', 128, 256, (x, w, h, r) => Paint.windows(x, w, h, r, { base: '#4a3038', lit: 0.45, litCol: '#ffb06a', cols: 5, rows: 10 }));
+      S.facade(-8, -8, 7, 10, win, { uvScale: [2, 3] }); S.facade(0, -9.5, 8, 13, win, { uvScale: [2, 3], tint: '#c0a0b0' }); S.facade(8, -8, 7, 10, win, { uvScale: [2, 3] });
+      const signs = [['GOLD 99', '#ffd23a'], ['NOODLE', '#ff3f7a'], ['MASSAGE', '#5affff'], ['MUAY THAI', '#3ad870']];
+      signs.forEach((s, i) => { const t = cachedTex('neonM' + i, 128, 32, (x, w, h, r) => Paint.neon(x, w, h, r, { text: s[0], col: s[1], size: 16 }), { repeat: false }); S.plane(2.6, 0.65, t, -7 + i * 4.6, 4 + (i % 2) * 1.6, -7.4, { unlit: true, fog: 0.2 }); S.glowSprite(s[1], -7 + i * 4.6, 4 + (i % 2) * 1.6, -7.2, 2.6, { opacity: 0.3, flicker: i === 2 }); });
+      // stalls with awnings
+      for (const px of [-6, -2, 2.5, 6.5]) {
+        const aw = cachedTex('awn' + px, 64, 32, (x, w, h, r) => { for (let i = 0; i < w; i += 8) { x.fillStyle = (i / 8) % 2 ? '#f0f0f0' : r.pick(['#d02a2a', '#2a6aff', '#3ad870']); x.fillRect(i, 0, 8, h); } });
+        S.box(2.6, 0.08, 1.4, aw, px, 2.3, -4.4, { rotX: 0.2 });
+        S.box(2.4, 0.9, 1.0, cachedTex('stall', 64, 32, (x, w, h, r) => Paint.wood(x, w, h, r, { base: '#7a4a2a' })), px, 0.45, -4.6);
+        S.cyl(0.03, 0.03, 2.3, null, px - 1.2, 1.15, -3.8, { tint: '#3a3a3a', segs: 4 }); S.cyl(0.03, 0.03, 2.3, null, px + 1.2, 1.15, -3.8, { tint: '#3a3a3a', segs: 4 });
+      }
+      // lantern strings
+      for (let i = 0; i < 14; i++) {
+        const lx = -9 + i * 1.4, ly = 4.6 + Math.sin(i * 0.9) * 0.2;
+        const l = S.cyl(0.14, 0.14, 0.26, null, lx, ly, -3.2, { tint: '#ff3a2a', unlit: true, segs: 6 });
+        S.glowSprite('#ff5a3a', lx, ly, -3.1, 0.8, { opacity: 0.4 });
+        S.updaters.push(t => { l.rotation.z = Math.sin(t * 1.5 + i) * 0.1; });
+      }
+      S.crowd(11, -6.5, 6.5, -3.5, -4.0, CROWD_PAL);
+    }
+  },
+  underpass: {
+    id: 'underpass', name: 'MOONLIT UNDERPASS', sub: 'Shrine District • 3:33 AM', music: 'shiki',
+    light: { dir: [-0.3, 0.6, 0.7], col: '#8a9ad8', amb: '#2a2440', rim: '#b070ff', fog: '#0e0c1a', near: 8, far: 36 },
+    build(S) {
+      S.sky({ sky: ['#04040c', '#10102a', '#1a1a3a'], bld: '#08080e', stars: true, moon: '#e8e8ff' });
+      S.floor(cachedTex('asphalt3', 128, 128, (x, w, h, r) => Paint.asphalt(x, w, h, r, { base: '#2a2a32', puddle: '#8a9ad8' })), [10, 4]);
+      const conc = cachedTex('conc2', 128, 128, (x, w, h, r) => Paint.concrete(x, w, h, r, { base: '#4a4a56' }));
+      // overpass deck
+      S.box(30, 1.2, 4, conc, 0, 6.2, -5, { uvScale: [8, 1] });
+      for (const px of [-8, 8]) S.box(1.2, 6, 1.2, conc, px, 3, -5, { uvScale: [1, 2] });
+      S.plane(11, 4, graffitiWallTex('under1', 'concrete', { base: '#3a3a46' }, ['#b04dff', '#5affff', '#ff3f7a', '#ffffff']), -2, 2, -7, { segs: 6 });
+      S.facade(0, -7.6, 30, 6, conc, { uvScale: [8, 2] });
+      // shrine gate remnants & candles
+      S.box(0.3, 3.4, 0.3, null, 3, 1.7, -4.4, { tint: '#a02020' }); S.box(0.3, 3.4, 0.3, null, 5.6, 1.7, -4.4, { tint: '#a02020' });
+      S.box(3.6, 0.3, 0.4, null, 4.3, 3.5, -4.4, { tint: '#a02020' }); S.box(3.0, 0.2, 0.3, null, 4.3, 3.0, -4.4, { tint: '#801818' });
+      for (let i = 0; i < 6; i++) { S.cyl(0.04, 0.04, 0.2, null, -5 + i * 0.3, 0.1, -3.4 - (i % 2) * 0.2, { tint: '#f0e8d0', segs: 5 }); S.fire(-5 + i * 0.3, 0.2, -3.4 - (i % 2) * 0.2, 0.12, 0xffd080); }
+      // rain streaks
+      const rain = [];
+      for (let i = 0; i < 40; i++) { const sp = makeStripSprite(FXTex.streak, 1, { color: '#8a9ad8', depthTest: true }); sp.material.rotation = Math.PI / 2 + 0.2; sp.scale.set(0.6, 0.04, 1); sp.position.set(-10 + Math.random() * 20, Math.random() * 7, -1.5 - Math.random() * 6); S.group.add(sp); rain.push(sp); }
+      S.updaters.push(() => { for (const r of rain) { r.position.y -= 0.22; r.position.x -= 0.04; if (r.position.y < 0) { r.position.y = 7; r.position.x = -10 + Math.random() * 20; } } });
+      S.lamp(6.5, -3.8, 4, '#b0c0ff');
+      S.crowd(6, -6.5, 6.5, -3.9, -4.3, ['#2a2a3a', '#4a3a5a', '#6a6a8a', '#1a1a2a'], { tint: 0x9090c0 });
+    }
+  },
+  rooftop: {
+    id: 'rooftop', name: 'SKYLINE ROOFTOP', sub: 'Atlanta • Golden Hour', music: 'deuce',
+    light: { dir: [-0.6, 0.6, 0.5], col: '#ffc890', amb: '#5a4a6a', rim: '#ffb060', fog: '#c08a7a', near: 14, far: 80 },
+    build(S) {
+      S.sky({ sky: ['#3a3a8a', '#c06a7a', '#ffb070', '#ffd8a0'], bld: '#3a2a4a', sun: '#fff0c0', win: '#ffe0a0' });
+      S.floor(cachedTex('roof', 128, 128, (x, w, h, r) => Paint.concrete(x, w, h, r, { base: '#7a6a6a' })), [10, 4]);
+      // parapet
+      S.box(30, 0.7, 0.4, cachedTex('parapet', 64, 64, (x, w, h, r) => Paint.brick(x, w, h, r, { base: '#8a5a4a' })), 0, 0.35, -5, { uvScale: [12, 1] });
+      // water tower
+      S.cyl(1.1, 1.1, 1.8, cachedTex('wood2', 64, 64, (x, w, h, r) => Paint.wood(x, w, h, r, { base: '#7a5a3a' })), -6.5, 4.0, -7.5, { segs: 10 });
+      S.cyl(0.05, 1.25, 0.8, null, -6.5, 5.3, -7.5, { tint: '#4a3a3a', segs: 10 });
+      for (const [dx, dz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) S.box(0.1, 3.1, 0.1, null, -6.5 + dx, 1.55, -7.5 + dz, { tint: '#3a2a2a' });
+      // billboard
+      const bb = cachedTex('bbRoof', 256, 128, (x, w, h, r) => Paint.billboard(x, w, h, r, { bg: '#2a2a6a', text: 'NEO-RAMEN', sub: 'TASTE THE IMPACT', size: 34, fill: ['#ffe04a', '#ff6a2a'] }), { repeat: false });
+      S.plane(6, 3, bb, 4.5, 4.4, -8.4, { segs: 4 });
+      S.box(0.15, 3, 0.15, null, 2.5, 1.5, -8.5, { tint: '#3a3a3a' }); S.box(0.15, 3, 0.15, null, 6.5, 1.5, -8.5, { tint: '#3a3a3a' });
+      // AC units, vents, speakers (DJ setup)
+      S.box(1.4, 0.9, 1, null, -3.5, 0.45, -3.8, { tint: '#9a9aa0' }); S.cyl(0.3, 0.3, 0.12, null, -3.5, 0.95, -3.8, { tint: '#3a3a40' });
+      S.box(0.7, 1.2, 0.6, cachedTex('speaker', 32, 64, (x, w, h) => { x.fillStyle = '#1a1a1a'; x.fillRect(0, 0, w, h); x.fillStyle = '#3a3a3a'; x.beginPath(); x.arc(16, 20, 11, 0, TAU); x.fill(); x.beginPath(); x.arc(16, 48, 8, 0, TAU); x.fill(); }, { repeat: false }), 3.6, 0.6, -3.7);
+      S.box(1.2, 0.8, 0.6, null, 4.6, 0.4, -3.8, { tint: '#2a2a2a' });
+      S.plane(6, 2.5, graffitiWallTex('roof1', 'brick', { base: '#6a4a3a' }, null), -1.5, 1.6, -8.9, { segs: 4 });
+      S.facade(-1.5, -9.5, 8, 3, cachedTex('brick2', 128, 128, (x, w, h, r) => Paint.brick(x, w, h, r, { base: '#6a4a3a' })), { d: 1 });
+      S.crowd(9, -6.5, 6.5, -3.4, -4.4, CROWD_PAL);
+    }
+  },
+  court: {
+    id: 'court', name: 'CAGE COURT', sub: 'South London • Floodlights On', music: 'nova',
+    light: { dir: [0.2, 1, 0.5], col: '#e8f0ff', amb: '#3a3a5a', rim: '#5affff', fog: '#141628', near: 12, far: 50 },
+    build(S) {
+      S.sky({ sky: ['#06060e', '#141632', '#2a2a4a'], bld: '#0e0e18', stars: false, win: '#ffd27a' });
+      // painted basketball court
+      S.floor(cachedTex('court', 256, 128, (x, w, h, r) => {
+        Paint.asphalt(x, w, h, r, { base: '#2a4a6a' });
+        x.fillStyle = 'rgba(200,60,60,0.55)'; x.fillRect(0, h * 0.18, w, h * 0.64);
+        x.strokeStyle = 'rgba(240,240,240,0.85)'; x.lineWidth = 3;
+        x.strokeRect(4, h * 0.18, w - 8, h * 0.64);
+        x.beginPath(); x.moveTo(w / 2, h * 0.18); x.lineTo(w / 2, h * 0.82); x.stroke();
+        x.beginPath(); x.arc(w / 2, h / 2, 22, 0, TAU); x.stroke();
+        for (const sx of [4, w - 4]) { x.beginPath(); x.arc(sx, h / 2, 56, sx < w / 2 ? -Math.PI / 2 : Math.PI / 2, sx < w / 2 ? Math.PI / 2 : Math.PI * 1.5); x.stroke(); x.strokeRect(sx < w / 2 ? 4 : w - 44, h / 2 - 14, 40, 28); }
+        grit(x, 0, 0, w, h, r, 0.2);
+      }), [3, 2]);
+      // council estate towers
+      const tower = cachedTex('tower', 128, 256, (x, w, h, r) => Paint.windows(x, w, h, r, { base: '#4a4a56', lit: 0.3, litCol: '#ffd890', cols: 6, rows: 14 }));
+      S.facade(-9, -14, 7, 20, tower, { uvScale: [2, 4] }); S.facade(9, -15, 8, 24, tower, { uvScale: [2, 5], tint: '#b8b8c8' }); S.facade(0, -18, 10, 16, tower, { uvScale: [3, 3], tint: '#9a9ab0' });
+      // chain-link cage + hoops
+      S.fence(-12, 12, -5.2, 3.6);
+      for (const side of [-1, 1]) {
+        const hx = side * 8.2;
+        S.cyl(0.08, 0.1, 3.2, null, hx + side * 0.6, 1.6, -4.6, { tint: '#3a3a44', segs: 6 });
+        S.box(0.6, 0.08, 0.08, null, hx + side * 0.3, 3.1, -4.6, { tint: '#3a3a44' });
+        S.box(1.4, 0.9, 0.06, cachedTex('board', 64, 48, (x, w, h) => { x.fillStyle = '#f0f0f0'; x.fillRect(0, 0, w, h); x.strokeStyle = '#d02a2a'; x.lineWidth = 3; x.strokeRect(3, 3, w - 6, h - 6); x.strokeRect(w / 2 - 10, h / 2 - 2, 20, 16); }, { repeat: false }), hx, 3.3, -4.6, { rotY: -side * Math.PI / 2 * 0 });
+        S.cyl(0.22, 0.22, 0.04, null, hx - side * 0.0, 2.95, -4.25, { tint: '#ff6a2a', segs: 10, open: true });
+      }
+      // floodlights
+      for (const fx of [-11, 11]) {
+        S.cyl(0.1, 0.14, 8, null, fx, 4, -6.5, { tint: '#2a2a30', segs: 6 });
+        S.box(1.2, 0.5, 0.3, null, fx, 8, -6.3, { tint: '#f0f8ff', unlit: true });
+        S.glowSprite('#e8f4ff', fx, 8, -6.0, 5, { opacity: 0.55, flicker: fx > 0 });
+      }
+      S.plane(10, 3.2, graffitiWallTex('court1', 'brick', { base: '#5a4a4a' }, ['#5affff', '#ff3fa4', '#ffd23a', '#ffffff']), 0, 1.6, -7.2, { segs: 6 });
+      S.facade(0, -7.8, 12, 3.4, cachedTex('brick3', 128, 128, (x, w, h, r) => Paint.brick(x, w, h, r, { base: '#6a4a44' })), { d: 1 });
+      // boombox + benches + ball
+      S.box(0.8, 0.42, 0.3, cachedTex('boombox', 64, 32, (x, w, h) => { x.fillStyle = '#1a1a1a'; x.fillRect(0, 0, w, h); x.fillStyle = '#5a5a5a'; for (const cx of [14, 50]) { x.beginPath(); x.arc(cx, 18, 10, 0, TAU); x.fill(); } x.fillStyle = '#5affff'; x.fillRect(26, 6, 12, 4); }, { repeat: false }), 3.2, 0.21, -4.0);
+      const box = S.group.children[S.group.children.length - 1];
+      S.updaters.push(t => { box.scale.y = 1 + Math.abs(Math.sin(t * 7.2)) * 0.06; });
+      S.box(2.4, 0.4, 0.5, null, -4.5, 0.2, -4.3, { tint: '#5a4a3a' });
+      S.cyl(0.12, 0.12, 0.24, null, 5.2, 0.12, -3.6, { tint: '#ff7a2a', segs: 8 });
+      S.crowd(11, -7, 7, -3.9, -4.6, CROWD_PAL);
+    }
+  },
+  kowloon: {
+    id: 'kowloon', name: 'KOWLOON ROOFTOPS', sub: 'Hong Kong • Typhoon Signal 3', music: 'bao',
+    light: { dir: [-0.3, 0.8, 0.5], col: '#b0e0d0', amb: '#2a3a44', rim: '#3affa0', fog: '#0c1a1c', near: 10, far: 46 },
+    build(S) {
+      S.sky({ sky: ['#04080c', '#0c1c24', '#1a3438'], bld: '#0a1014', stars: false, win: '#9affd0' });
+      S.floor(cachedTex('roofwet', 128, 128, (x, w, h, r) => { Paint.concrete(x, w, h, r, { base: '#3a4446' }); for (let i = 0; i < 6; i++) { x.fillStyle = rgba(['#3affa0', '#ff3f7a', '#ffd23a'][i % 3], 0.12); x.beginPath(); x.ellipse(r() * w, r() * h, 12 + r() * 18, 4 + r() * 6, 0, 0, TAU); x.fill(); } }), [10, 4]);
+      // dense towers
+      const win = cachedTex('winK', 128, 256, (x, w, h, r) => Paint.windows(x, w, h, r, { base: '#2a3438', lit: 0.5, litCol: '#d8ffe8', cols: 7, rows: 16 }));
+      for (const [px, pz, ww, hh] of [[-10, -12, 6, 18], [-4, -15, 5, 24], [3, -13, 6, 20], [10, -14, 7, 22]]) S.facade(px, pz, ww, hh, win, { uvScale: [2, 5] });
+      // neon signs hanging over the street
+      const signs = [['JADE TEA', '#3affa0'], ['NOODLE KING', '#ff3f7a'], ['MAHJONG', '#ffd23a'], ['KUNG FU', '#5affff'], ['PAWN 24H', '#ff8a2a']];
+      signs.forEach((sg, i) => { const t = cachedTex('neonK' + i, 128, 32, (x, w, h, r) => Paint.neon(x, w, h, r, { text: sg[0], col: sg[1], size: 15 }), { repeat: false });
+        const px = -9 + i * 4.4, py = 3.6 + (i % 2) * 1.8;
+        S.plane(2.8, 0.7, t, px, py, -8.2, { unlit: true, fog: 0.15 }); S.glowSprite(sg[1], px, py, -8.0, 2.8, { opacity: 0.32, flicker: i === 3 }); });
+      // rooftop clutter: water tanks, antennas, laundry, parapet
+      S.box(30, 0.6, 0.35, cachedTex('parapK', 64, 64, (x, w, h, r) => Paint.concrete(x, w, h, r, { base: '#5a6464' })), 0, 0.3, -5.4, { uvScale: [12, 1] });
+      for (const [tx, tz] of [[-6.5, -6.8], [6.8, -7.2]]) { S.cyl(0.9, 0.9, 1.6, cachedTex('tankK', 64, 64, (x, w, h, r) => Paint.corrugated(x, w, h, r, { base: '#6a8a8a' })), tx, 1.6, tz, { segs: 10 }); S.box(1.6, 0.8, 1.6, null, tx, 0.4, tz, { tint: '#2a2a2a' }); }
+      for (const ax of [-2.5, 1.5, 4.2]) { S.cyl(0.02, 0.02, 2.6, null, ax, 1.9, -6.2, { tint: '#2a2a2a', segs: 4 }); S.box(0.9, 0.03, 0.03, null, ax, 2.8, -6.2, { tint: '#2a2a2a' }); S.box(0.6, 0.03, 0.03, null, ax, 2.5, -6.2, { tint: '#2a2a2a' }); }
+      const cloth = ['#d02a2a', '#f0f0f0', '#2a5aff', '#ffd23a', '#3ad870'];
+      for (let i = 0; i < 7; i++) { const c = S.plane(0.5, 0.7, null, -5 + i * 0.9, 2.0, -5.9, { tint: cloth[i % 5], double: true, segs: 1 }); S.updaters.push(t => { c.rotation.x = Math.sin(t * 2.2 + i) * 0.25; }); }
+      S.box(7, 0.02, 0.02, null, -2.3, 2.35, -5.9, { tint: '#1a1a1a' });
+      S.plane(8, 3.4, graffitiWallTex('kow1', 'concrete', { base: '#3a4a4a' }, ['#3affa0', '#ff3f7a', '#ffffff', '#ffd23a']), 0, 1.7, -9.3, { segs: 6 });
+      S.facade(0, -9.9, 12, 4, cachedTex('concK', 128, 128, (x, w, h, r) => Paint.concrete(x, w, h, r, { base: '#4a5454' })), { d: 1 });
+      // rain
+      const rain = [];
+      for (let i = 0; i < 46; i++) { const sp = makeStripSprite(FXTex.streak, 1, { color: '#9affd0', depthTest: true }); sp.material.rotation = Math.PI / 2 + 0.15; sp.scale.set(0.55, 0.035, 1); sp.position.set(-10 + Math.random() * 20, Math.random() * 7, -1.2 - Math.random() * 7); S.group.add(sp); rain.push(sp); }
+      S.updaters.push(() => { for (const r of rain) { r.position.y -= 0.24; r.position.x -= 0.03; if (r.position.y < 0) { r.position.y = 7; r.position.x = -10 + Math.random() * 20; } } });
+      S.lamp(-8, -4.8, 3.6, '#9affd0');
+      S.crowd(8, -6.5, 6.5, -4.0, -4.8, ['#2a3a3a', '#d02a2a', '#f0f0f0', '#1a1a1a', '#3a6a5a', '#ffd23a'], { tint: 0xa0c0b8 });
+    }
+  },
+  arena: {
+    id: 'arena', name: 'ARENA REYES', sub: 'Mexico City • Sold Out', music: 'rook',
+    light: { dir: [0, 1, 0.35], col: '#fff0d8', amb: '#4a2a3a', rim: '#ff3fa4', fog: '#1a0a14', near: 11, far: 44 },
+    build(S) {
+      // ring canvas
+      S.floor(cachedTex('canvas', 128, 128, (x, w, h, r) => { x.fillStyle = '#2a4a9a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 50; i++) { x.fillStyle = rgba('#000000', 0.05 + r() * 0.08); x.fillRect(r() * w, r() * h, 8 + r() * 26, 6 + r() * 18); } grit(x, 0, 0, w, h, r, 0.15); x.strokeStyle = 'rgba(255,255,255,0.25)'; x.lineWidth = 2; x.strokeRect(1, 1, w - 2, h - 2); }), [4, 2]);
+      const apron = cachedTex('apron', 256, 32, (x, w, h, r) => { x.fillStyle = '#c4202c'; x.fillRect(0, 0, w, h); graffitiText(x, 'LUCHA NOCHE', w * 0.5, h * 0.55, 20, { fill: ['#ffffff', '#ffd23a'], drips: false }); });
+      S.box(24, 0.9, 0.2, apron, 0, -0.35, -4.3, { uvScale: [3, 1] });
+      // ring posts + ropes behind the fighters
+      for (const px of [-7.6, 7.6]) {
+        S.cyl(0.13, 0.13, 2.0, null, px, 1.0, -3.9, { tint: '#d8d8e0', segs: 8 });
+        for (const ry of [0.62, 1.12, 1.62]) S.box(0.36, 0.22, 0.3, null, px, ry, -3.85, { tint: '#ff3fa4' });
+      }
+      const ropeCols = ['#ff2a3a', '#f0f0f0', '#2a5aff'];
+      ropeCols.forEach((c, i) => { const rp = S.cyl(0.035, 0.035, 15.2, null, 0, 0.62 + i * 0.5, -3.9, { tint: c, segs: 6 }); rp.rotation.z = Math.PI / 2; S.updaters.push(t => { rp.position.y = 0.62 + i * 0.5 + Math.sin(t * 3 + i) * 0.006; }); });
+      // tiered stands
+      for (let row = 0; row < 3; row++) S.box(30, 0.8, 1.4, null, 0, 0.4 + row * 0.8, -6.2 - row * 1.4, { tint: ['#2a1a2a', '#241624', '#1e121e'][row] });
+      S.crowd(12, -8, 8, -5.6, -5.9, CROWD_PAL, { y: 0.8 });
+      S.crowd(12, -8.5, 8.5, -7.0, -7.3, CROWD_PAL, { y: 1.6, tint: 0xa090a0 });
+      S.crowd(12, -9, 9, -8.4, -8.7, CROWD_PAL, { y: 2.4, tint: 0x806878 });
+      // banner + papel picado strings
+      const bb = cachedTex('bbArena', 256, 96, (x, w, h, r) => Paint.billboard(x, w, h, r, { bg: '#1a1a3a', text: 'REYES', sub: 'TRES GENERACIONES • UNA CORONA', size: 40, fill: ['#ff3fa4', '#ffd23a'] }), { repeat: false });
+      S.plane(8, 3, bb, 0, 6.6, -11.5, { segs: 4, unlit: true, fog: 0.2 });
+      S.facade(0, -12.4, 30, 10, cachedTex('arenaWall', 64, 64, (x, w, h, r) => Paint.concrete(x, w, h, r, { base: '#2a1a24' })), { uvScale: [8, 3] });
+      const pic = ['#ff3fa4', '#ffd23a', '#3ad870', '#5affff', '#ff8a2a', '#b34dff'];
+      for (let line = 0; line < 3; line++) for (let i = 0; i < 16; i++) {
+        const fx = -10 + i * 1.3 + line * 0.4, fy = 4.6 + line * 0.7 - Math.sin(i / 15 * Math.PI) * 0.5, fz = -4.8 - line * 2.2;
+        const f = S.plane(0.55, 0.5, null, fx, fy, fz, { tint: pic[(i + line) % pic.length], double: true, segs: 1 });
+        S.updaters.push(t => { f.rotation.x = Math.sin(t * 2 + i * 0.7 + line) * 0.3; });
+      }
+      // sweeping spotlights
+      const spots = [];
+      for (const sx of [-5, 5]) { const sp = S.glowSprite(sx < 0 ? '#ff3fa4' : '#5affff', sx, 7.5, -6, 6, { opacity: 0.4 }); spots.push([sp, sx]); }
+      S.updaters.push(t => { for (const [sp, sx] of spots) { sp.position.x = sx + Math.sin(t * 0.8 + sx) * 3; } });
+      S.glowSprite('#fff0d8', 0, 9, -4, 9, { opacity: 0.25 });
+    }
+  },
+  eclipse: {
+    id: 'eclipse', name: 'THE BLACK SUN', sub: 'Throne of the Underground', music: 'boss',
+    light: { dir: [0.2, 0.7, 0.6], col: '#d07080', amb: '#2a0a1a', rim: '#ff2a4a', fog: '#1a040c', near: 9, far: 50 },
+    build(S) {
+      S.sky({ sky: ['#0a0004', '#3a0410', '#8a1420', '#ff5a2a'], bld: '#0a0206', win: '#ff3a2a' });
+      // eclipse
+      const ecl = cachedTex('eclipse', 128, 128, (x, w, h) => { const g = x.createRadialGradient(64, 64, 20, 64, 64, 64); g.addColorStop(0, '#000'); g.addColorStop(0.42, '#000'); g.addColorStop(0.47, '#fff0d0'); g.addColorStop(0.55, 'rgba(255,90,40,0.8)'); g.addColorStop(1, 'rgba(255,40,40,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }, { repeat: false });
+      const e = S.plane(14, 14, ecl, 0, 11, -30, { unlit: true, fog: 0, transparent: true, alphaTest: 0.02 });
+      S.updaters.push(t => { e.rotation.z = t * 0.05; e.scale.setScalar(1 + Math.sin(t * 1.5) * 0.02); });
+      S.floor(cachedTex('obsid', 128, 128, (x, w, h, r) => { Paint.concrete(x, w, h, r, { base: '#2a1a22' }); x.strokeStyle = '#ff3a2a'; x.lineWidth = 1; for (let i = 0; i < 6; i++) { x.beginPath(); let px = r() * w, py = r() * h; x.moveTo(px, py); for (let k = 0; k < 6; k++) { px += r.range(-12, 12); py += r.range(-12, 12); x.lineTo(px, py); } x.stroke(); } }), [10, 4]);
+      // ruined pillars & floating rocks
+      const stone = cachedTex('stone', 64, 64, (x, w, h, r) => Paint.concrete(x, w, h, r, { base: '#3a2a30' }));
+      for (const [px, ph] of [[-7, 5], [-4.5, 3], [5, 6], [7.5, 2.4]]) S.box(0.9, ph, 0.9, stone, px, ph / 2, -6, { uvScale: [1, 2] });
+      const rocks = [];
+      for (let i = 0; i < 9; i++) { const r = S.box(0.5 + Math.random(), 0.4 + Math.random() * 0.6, 0.6 + Math.random(), stone, -10 + i * 2.5, 4 + Math.random() * 4, -10 - Math.random() * 6); r.rotation.set(Math.random(), Math.random(), Math.random()); rocks.push([r, r.position.y, Math.random() * 6]); }
+      S.updaters.push(t => { for (const [r, y, p] of rocks) { r.position.y = y + Math.sin(t + p) * 0.3; r.rotation.y += 0.004; } });
+      // throne silhouette
+      S.box(1.8, 2.2, 0.8, stone, 0, 1.5, -10, { tint: '#6a3040' }); S.box(3.6, 0.4, 2, stone, 0, 0.2, -10, { tint: '#6a3040' }); S.box(2.6, 0.4, 1.4, stone, 0, 0.6, -10, { tint: '#6a3040' });
+      S.box(0.4, 3.0, 0.4, stone, -1.1, 1.9, -10, { tint: '#6a3040' }); S.box(0.4, 3.0, 0.4, stone, 1.1, 1.9, -10, { tint: '#6a3040' });
+      S.glowSprite('#ff2a4a', 0, 2, -9.5, 4, { opacity: 0.35, flicker: true });
+      for (let i = 0; i < 6; i++) S.fire(-8 + i * 3.2, 0, -5.5, 0.8, 0xff5030);
+      // embers
+      const emb = [];
+      for (let i = 0; i < 30; i++) { const sp = makeStripSprite(FXTex.ball, 4, { color: '#ff6a2a', additive: true, depthTest: true }); sp.scale.set(0.08, 0.08, 1); sp.position.set(-9 + Math.random() * 18, Math.random() * 6, -2 - Math.random() * 6); S.group.add(sp); emb.push(sp); }
+      S.updaters.push(t => { for (const s of emb) { s.position.y += 0.012; s.position.x += Math.sin(t * 2 + s.position.z) * 0.005; if (s.position.y > 7) s.position.y = 0; } });
+      S.crowd(8, -7, 7, -4.2, -4.8, ['#2a0a1a', '#3a1a2a', '#1a0a10'], { tint: 0x804050 });
+    }
+  },
+};
+const STAGE_LIST = ['alley', 'subway', 'docks', 'market', 'underpass', 'rooftop', 'court', 'kowloon', 'arena', 'eclipse'];
+
+function buildStage(id) {
+  const def = STAGES[id] || STAGES.alley;
+  const S = new StageBuilder(def);
+  def.build(S);
+  return S;
+}
+function applyStageLight(def) {
+  const L = def.light;
+  PSXU.uLightDir.value.set(...L.dir).normalize();
+  PSXU.uLightCol.value.set(L.col);
+  PSXU.uAmbient.value.set(L.amb);
+  PSXU.uRimCol.value.set(L.rim).multiplyScalar(0.55);
+  PSXU.uFogColor.value.set(L.fog);
+  PSXU.uFogNear.value = L.near; PSXU.uFogFar.value = L.far;
+}

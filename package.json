@@ -1,0 +1,12 @@
+{
+  "name": "concrete-kings",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Concrete Kings: a PS1-style low-poly 3D anime street fighter in a single HTML file.",
+  "scripts": {
+    "build": "python3 tools/build.py"
+  },
+  "devDependencies": {
+    "three": "0.159.0"
+  }
+}

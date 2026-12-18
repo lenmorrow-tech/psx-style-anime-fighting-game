@@ -1,0 +1,465 @@
+/* =============================================================================
+   03_anim.js : pose arrays, leg IK, fighting stances, idle personalities,
+   reaction poses and the attack pose library used to build move clips.
+   Conventions (degrees, Euler 'YXZ', model faces +Z, L = lead/far side = +X):
+     arms   X- = swing forward   Z = raise sideways (L +, R -)   Y = yaw
+     fore   X- = bend elbow      thigh X- = lift leg forward      shin X+ = bend knee
+     spine/chest/hips X+ = bend forward, Y- = turn lead shoulder toward opponent
+   ========================================================================== */
+
+const P_ROOT = JOINTS.length * 3;      // 51: root offset xyz
+const P_IKL = P_ROOT + 3, P_IKR = P_ROOT + 6, P_IKW = P_ROOT + 9;
+const POSE_N = P_ROOT + 11;
+
+const Pose = {
+  make() { return new Float32Array(POSE_N); },
+  copy(out, a) { out.set(a); return out; },
+  lerp(out, a, b, t) { for (let i = 0; i < POSE_N; i++) out[i] = a[i] + (b[i] - a[i]) * t; return out; },
+  /** Build pose from authoring object over an optional base */
+  from(obj, base) {
+    const P = base ? Float32Array.from(base) : Pose.make();
+    for (const k in obj) {
+      const v = obj[k];
+      if (k in JI) { const i = JI[k] * 3; P[i] = v[0]; P[i + 1] = v[1]; P[i + 2] = v[2]; }
+      else if (k === 'root') { P[P_ROOT] = v[0]; P[P_ROOT + 1] = v[1]; P[P_ROOT + 2] = v[2]; }
+      else if (k === 'ikL') { P[P_IKL] = v[0]; P[P_IKL + 1] = v[1]; P[P_IKL + 2] = v[2]; P[P_IKW] = 1; }
+      else if (k === 'ikR') { P[P_IKR] = v[0]; P[P_IKR + 1] = v[1]; P[P_IKR + 2] = v[2]; P[P_IKW + 1] = 1; }
+    }
+    if (obj.fk) { if (obj.fk.includes('l')) P[P_IKW] = 0; if (obj.fk.includes('r')) P[P_IKW + 1] = 0; }
+    return P;
+  },
+  add(P, joint, x, y, z) { const i = JI[joint] * 3; P[i] += x; P[i + 1] += y; P[i + 2] += z; },
+  set(P, joint, x, y, z) { const i = JI[joint] * 3; P[i] = x; P[i + 1] = y; P[i + 2] = z; },
+  root(P, x, y, z) { P[P_ROOT] += x; P[P_ROOT + 1] += y; P[P_ROOT + 2] += z; },
+};
+const over = (base, partial) => Pose.from(partial, base);
+
+/* ------------------------------------------------------------- leg IK */
+const _eul = new THREE.Euler(0, 0, 0, 'YXZ'), _mat = new THREE.Matrix4(), _hv = new THREE.Vector3(), _tv = new THREE.Vector3();
+function solveLegIK(P, D) {
+  const wl = P[P_IKW], wr = P[P_IKW + 1];
+  if (wl <= 0 && wr <= 0) return;
+  const hi = JI.hips * 3;
+  _eul.set(P[hi] * DEG, P[hi + 1] * DEG, P[hi + 2] * DEG, 'YXZ');
+  _mat.makeRotationFromEuler(_eul);
+  const ls = D.thigh / 0.43;
+  const a = D.thigh, b = D.shin;
+  for (const side of [0, 1]) {
+    const w = side ? wr : wl;
+    if (w <= 0) continue;
+    const s = side ? -1 : 1, ik = side ? P_IKR : P_IKL;
+    // hip joint in model space
+    _hv.set(s * D.hipW, -0.045, 0).applyMatrix4(_mat);
+    _hv.x += P[P_ROOT]; _hv.y += D.hipY + P[P_ROOT + 1]; _hv.z += P[P_ROOT + 2];
+    // target ankle in model space -> hips local
+    _tv.set(P[ik] * ls, P[ik + 1] + D.ankle, P[ik + 2] * ls).sub(_hv);
+    _tv.applyMatrix4(_mat.clone().transpose());
+    let d = _tv.length();
+    d = clamp(d, 0.12, a + b - 0.002);
+    const zA = Math.asin(clamp(_tv.x / d, -1, 1));
+    const phi = Math.atan2(_tv.z, -_tv.y);
+    const knee = Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
+    const alpha = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
+    const thX = -(phi + alpha) / DEG, shX = knee / DEG, thZ = zA / DEG;
+    const ti = JI[side ? 'rThigh' : 'lThigh'] * 3, si = JI[side ? 'rShin' : 'lShin'] * 3, fi = JI[side ? 'rFoot' : 'lFoot'] * 3;
+    P[ti] = lerp(P[ti], thX, w); P[ti + 2] = lerp(P[ti + 2], thZ, w);
+    P[si] = lerp(P[si], shX, w);
+    const footFlat = -(thX + shX) - P[hi];
+    P[fi] = lerp(P[fi], footFlat + P[fi], w);
+  }
+}
+
+/* ------------------------------------------------------------- styles */
+/* Each style: stance (authoring obj), idle(P,t) personality, walk params, extras. */
+const STYLES = {
+  shoto: {
+    stance: { root: [0, -0.07, 0], hips: [0, -28, 0], spine: [4, 0, 0], chest: [4, -6, 0], neck: [0, 8, 0], head: [-4, 24, 0],
+      lArm: [-48, 34, 16], lFore: [-88, 0, 0], lHand: [8, 0, 0], rArm: [-24, 26, -20], rFore: [-122, 0, 0], rHand: [10, 0, 0],
+      ikL: [0.11, 0, 0.23], ikR: [-0.12, 0, -0.25], lFoot: [0, 25, 0], rFoot: [0, 55, 0] },
+    idle(P, t) { const b = Math.sin(t * TAU / 90); Pose.add(P, 'chest', b * 2.2, 0, 0); Pose.root(P, 0, b * 0.008, 0); Pose.add(P, 'lArm', b * 2, 0, 0); Pose.add(P, 'rArm', -b * 1.5, 0, 0); },
+    walk: { period: 30, stride: 0.09, lift: 0.04 }, crouchK: 1, jumpFlip: false,
+  },
+  brawler: {
+    stance: { root: [0, -0.085, 0], hips: [8, -24, 0], spine: [6, 0, 0], chest: [8, -6, 0], neck: [4, 6, 0], head: [-14, 22, 0],
+      lArm: [-62, 30, 24], lFore: [-104, 0, 0], rArm: [-42, 22, -24], rFore: [-128, 0, 0],
+      ikL: [0.08, 0, 0.2], ikR: [-0.1, 0.02, -0.2], lFoot: [0, 20, 0], rFoot: [0, 40, 0] },
+    idle(P, t) { const ph = t * TAU / 36, b = Math.abs(Math.sin(ph)); Pose.root(P, Math.sin(ph) * 0.012, b * 0.022, 0); Pose.add(P, 'hips', 0, 0, Math.sin(ph) * 3); Pose.add(P, 'head', 0, Math.sin(ph) * 4, 0); Pose.add(P, 'lArm', Math.sin(ph * 2) * 3, 0, 0); },
+    walk: { period: 22, stride: 0.08, lift: 0.05 }, jumpFlip: true,
+  },
+  grappler: {
+    stance: { root: [0, -0.1, 0], hips: [10, -18, 0], spine: [10, 0, 0], chest: [8, -6, 0], neck: [6, 4, 0], head: [-20, 16, 0],
+      lArm: [-42, 20, 34], lFore: [-62, 0, 0], lHand: [0, 0, 0], rArm: [-30, 10, -34], rFore: [-70, 0, 0],
+      ikL: [0.19, 0, 0.18], ikR: [-0.19, 0, -0.19], lFoot: [0, 25, 0], rFoot: [0, 30, 0] },
+    idle(P, t) { const b = Math.sin(t * TAU / 70); Pose.add(P, 'chest', b * 3.5, 0, 0); Pose.add(P, 'lArm', 0, 0, b * 4); Pose.add(P, 'rArm', 0, 0, -b * 4); Pose.root(P, 0, b * 0.012, 0); Pose.add(P, 'head', -b * 2, 0, 0); },
+    walk: { period: 40, stride: 0.1, lift: 0.03 }, jumpFlip: false,
+  },
+  kickbox: {
+    stance: { root: [0, -0.045, 0], hips: [0, -20, 0], spine: [0, 0, 0], chest: [0, -12, 0], neck: [0, 8, 0], head: [-6, 26, 0],
+      lArm: [-72, 30, 14], lFore: [-112, 0, 0], rArm: [-58, 26, -14], rFore: [-132, 0, 0],
+      ikL: [0.08, 0.03, 0.2], ikR: [-0.1, 0, -0.22], lFoot: [18, 15, 0], rFoot: [0, 45, 0] },
+    idle(P, t) { const ph = t * TAU / 26, b = Math.abs(Math.sin(ph)); Pose.root(P, 0, b * 0.03, 0); P[P_IKL + 1] += b * 0.03; P[P_IKR + 1] += b * 0.025; Pose.add(P, 'lArm', Math.sin(ph) * 3, 0, 0); Pose.add(P, 'rArm', -Math.sin(ph) * 3, 0, 0); },
+    walk: { period: 24, stride: 0.08, lift: 0.06 }, jumpFlip: true,
+  },
+  mystic: {
+    stance: { root: [0, -0.01, 0], hips: [0, -34, 0], spine: [-2, 0, 0], chest: [-4, -6, 0], neck: [0, 10, 0], head: [2, 28, 0],
+      lArm: [-72, 30, 10], lFore: [-34, 0, 0], lHand: [-50, 0, 0], rArm: [18, 10, -24], rFore: [-78, 0, 0], rHand: [0, 0, 0],
+      ikL: [0.07, 0.03, 0.16], ikR: [-0.06, 0.0, -0.12], lFoot: [20, 20, 0], rFoot: [0, 40, 0] },
+    idle(P, t) { const b = Math.sin(t * TAU / 80); Pose.root(P, 0, 0.035 + b * 0.02, 0); P[P_IKL + 1] += 0.035 + b * 0.02; P[P_IKR + 1] += 0.035 + b * 0.02; Pose.add(P, 'lArm', b * 4, 0, 0); Pose.add(P, 'lHand', b * 8, 0, 0); Pose.add(P, 'head', 0, b * 3, 0); },
+    walk: { period: 36, stride: 0.07, lift: 0.02 }, jumpFlip: false, float: true,
+  },
+  boxer: {
+    stance: { root: [0, -0.07, 0], hips: [6, -24, 0], spine: [6, 0, 0], chest: [10, -6, 0], neck: [4, 6, 0], head: [-12, 20, 0],
+      lArm: [-56, 40, 18], lFore: [-118, 0, 0], rArm: [-46, 32, -14], rFore: [-134, 0, 0],
+      ikL: [0.1, 0, 0.17], ikR: [-0.09, 0.02, -0.21], lFoot: [0, 15, 0], rFoot: [6, 40, 0] },
+    idle(P, t) { const ph = t * TAU / 22, b = Math.abs(Math.sin(ph)); Pose.root(P, 0, b * 0.026, 0); Pose.add(P, 'hips', 0, Math.sin(ph * 0.5) * 6, 0); Pose.add(P, 'head', Math.sin(ph * 0.5) * 3, 0, Math.sin(ph * 0.5) * 5); P[P_IKL + 1] += b * 0.02; P[P_IKR + 1] += b * 0.02; },
+    walk: { period: 20, stride: 0.07, lift: 0.05 }, jumpFlip: false,
+  },
+  breaker: {
+    stance: { root: [0, -0.11, 0], hips: [10, -30, 0], spine: [8, 0, 0], chest: [6, -10, 0], neck: [2, 6, 0], head: [-10, 28, 0],
+      lArm: [-36, 30, 34], lFore: [-84, 0, 0], lHand: [0, 0, 0], rArm: [-18, 16, -34], rFore: [-100, 0, 0], rHand: [0, 0, 0],
+      ikL: [0.15, 0, 0.19], ikR: [-0.15, 0, -0.2], lFoot: [0, 25, 0], rFoot: [0, 45, 0] },
+    idle(P, t) { const ph = t * TAU / 40, s = Math.sin(ph), b = Math.abs(Math.cos(ph)); Pose.root(P, s * 0.03, b * 0.03, 0); P[P_IKL + 2] += Math.max(0, s) * 0.08; P[P_IKL + 1] += Math.max(0, s) * 0.05; P[P_IKR + 2] -= Math.max(0, -s) * 0.06; P[P_IKR + 1] += Math.max(0, -s) * 0.04; Pose.add(P, 'chest', 0, s * 10, 0); Pose.add(P, 'lArm', s * 12, 0, 0); Pose.add(P, 'rArm', -s * 12, 0, 0); Pose.add(P, 'head', b * 4, 0, 0); },
+    walk: { period: 20, stride: 0.09, lift: 0.06 }, jumpFlip: true,
+  },
+  kungfu: {
+    stance: { root: [0, -0.12, 0], hips: [4, -40, 0], spine: [2, 0, 0], chest: [0, -10, 0], neck: [0, 8, 0], head: [-4, 36, 0],
+      lArm: [-74, 44, 6], lFore: [-26, 0, 0], lHand: [-64, 0, 0], rArm: [-40, 6, -16], rFore: [-128, 0, 0], rHand: [-50, 0, 0],
+      ikL: [0.17, 0, 0.27], ikR: [-0.17, 0, -0.24], lFoot: [0, 15, 0], rFoot: [0, 50, 0] },
+    idle(P, t) { const b = Math.sin(t * TAU / 110), c = Math.cos(t * TAU / 110); Pose.add(P, 'chest', b * 2, 0, 0); Pose.root(P, 0, b * 0.01, 0); Pose.add(P, 'lArm', c * 5, b * 5, 0); Pose.add(P, 'lHand', b * 10, 0, 0); Pose.add(P, 'rArm', -c * 4, 0, 0); },
+    walk: { period: 34, stride: 0.08, lift: 0.03 }, jumpFlip: false,
+  },
+  lucha: {
+    stance: { root: [0, -0.08, 0], hips: [10, -18, 0], spine: [8, 0, 0], chest: [8, -6, 0], neck: [4, 4, 0], head: [-16, 18, 0],
+      lArm: [-44, 14, 44], lFore: [-74, 0, 0], lHand: [-10, 0, 0], rArm: [-34, 0, -44], rFore: [-78, 0, 0], rHand: [-10, 0, 0],
+      ikL: [0.16, 0, 0.16], ikR: [-0.16, 0, -0.16], lFoot: [0, 20, 0], rFoot: [0, 30, 0] },
+    idle(P, t) { const ph = t * TAU / 28, b = Math.abs(Math.sin(ph)); Pose.root(P, Math.sin(ph * 0.5) * 0.02, b * 0.04, 0); P[P_IKL + 1] += b * 0.035; P[P_IKR + 1] += b * 0.035; Pose.add(P, 'lArm', 0, 0, Math.sin(ph) * 5); Pose.add(P, 'rArm', 0, 0, -Math.sin(ph) * 5); Pose.add(P, 'head', 0, Math.sin(ph * 0.5) * 6, 0); },
+    walk: { period: 24, stride: 0.09, lift: 0.05 }, jumpFlip: true,
+  },
+  boss: {
+    stance: { root: [0, -0.03, 0], hips: [0, -18, 0], spine: [4, 0, 0], chest: [6, -4, 0], neck: [4, 6, 0], head: [-10, 18, 0],
+      lArm: [-22, 14, 26], lFore: [-44, 0, 0], rArm: [-12, 4, -26], rFore: [-34, 0, 0],
+      ikL: [0.15, 0, 0.2], ikR: [-0.15, 0, -0.18], lFoot: [0, 20, 0], rFoot: [0, 30, 0] },
+    idle(P, t) { const b = Math.sin(t * TAU / 100); Pose.add(P, 'chest', b * 3, 0, 0); Pose.add(P, 'lArm', 0, 0, b * 3); Pose.add(P, 'rArm', 0, 0, -b * 3); Pose.add(P, 'lFore', b * 6, 0, 0); Pose.root(P, 0, b * 0.01, 0); },
+    walk: { period: 44, stride: 0.09, lift: 0.02 }, jumpFlip: false, float: false,
+  },
+};
+const STYLE_LIST = ['shoto', 'brawler', 'grappler', 'kickbox', 'mystic', 'boxer', 'breaker', 'kungfu', 'lucha', 'boss'];
+const STYLE_NAMES = { shoto: 'Karate Shoto', brawler: 'Street Brawler', grappler: 'Wrestler', kickbox: 'Muay Thai', mystic: 'Shadow Arts', boxer: 'Street Boxer', breaker: 'B-Girl Breaking', kungfu: 'Iron Crane Kung Fu', lucha: 'Lucha Libre', boss: 'Black Sun' };
+
+const _stanceCache = new Map();
+function stanceBase(style) {
+  let P = _stanceCache.get(style);
+  if (!P) { P = Pose.from(STYLES[style].stance); _stanceCache.set(style, P); }
+  return P;
+}
+
+/* ---------------------------------------------------- generic state poses */
+const GEN = {
+  crouch: s => over(stanceBase(s), { root: [0, -0.34, 0.0], hips: [18, -28, 0], spine: [12, 0, 0], chest: [8, -4, 0], head: [-22, 24, 0],
+    lArm: [-58, 30, 22], lFore: [-110, 0, 0], rArm: [-36, 24, -22], rFore: [-128, 0, 0], ikL: [0.13, 0, 0.2], ikR: [-0.13, 0, -0.22] }),
+  prejump: s => over(stanceBase(s), { root: [0, -0.16, 0], hips: [12, -20, 0], chest: [10, 0, 0], ikL: [0.1, 0, 0.12], ikR: [-0.1, 0, -0.12] }),
+  jumpUp: s => over(stanceBase(s), { root: [0, 0.02, 0], hips: [-4, -20, 0], spine: [0, 0, 0], chest: [0, 0, 0], head: [-6, 20, 0],
+    lThigh: [-70, 0, 8], lShin: [95, 0, 0], lFoot: [30, 0, 0], rThigh: [-35, 0, -8], rShin: [110, 0, 0], rFoot: [40, 0, 0], fk: 'lr',
+    lArm: [-70, 30, 30], lFore: [-90, 0, 0], rArm: [-50, 20, -30], rFore: [-110, 0, 0] }),
+  jumpTuck: s => over(stanceBase(s), { root: [0, 0.12, 0], hips: [10, -20, 0], chest: [14, 0, 0], head: [-10, 20, 0],
+    lThigh: [-105, 0, 10], lShin: [130, 0, 0], lFoot: [30, 0, 0], rThigh: [-95, 0, -10], rShin: [135, 0, 0], rFoot: [30, 0, 0], fk: 'lr',
+    lArm: [-60, 20, 30], lFore: [-110, 0, 0], rArm: [-50, 20, -30], rFore: [-110, 0, 0] }),
+  jumpFall: s => over(stanceBase(s), { root: [0, -0.02, 0], hips: [0, -22, 0], chest: [4, 0, 0], head: [-6, 22, 0],
+    lThigh: [-40, 0, 8], lShin: [50, 0, 0], lFoot: [20, 0, 0], rThigh: [-10, 0, -8], rShin: [55, 0, 0], rFoot: [25, 0, 0], fk: 'lr',
+    lArm: [-50, 30, 35], lFore: [-80, 0, 0], rArm: [-30, 20, -35], rFore: [-90, 0, 0] }),
+  land: s => over(stanceBase(s), { root: [0, -0.18, 0], hips: [14, -24, 0], chest: [10, 0, 0] }),
+  dashF: s => over(stanceBase(s), { root: [0, -0.1, 0.05], hips: [22, -20, 0], chest: [12, 0, 0], head: [-26, 20, 0],
+    lArm: [-20, 20, 30], lFore: [-90, 0, 0], rArm: [30, 10, -20], rFore: [-90, 0, 0], ikL: [0.08, 0.04, 0.3], ikR: [-0.1, 0.06, -0.32] }),
+  dashB: s => over(stanceBase(s), { root: [0, -0.02, -0.05], hips: [-14, -24, 0], chest: [-10, 0, 0], head: [6, 24, 0],
+    lArm: [-70, 30, 30], lFore: [-100, 0, 0], rArm: [-50, 20, -30], rFore: [-110, 0, 0],
+    lThigh: [-50, 0, 6], lShin: [70, 0, 0], rThigh: [-10, 0, -6], rShin: [60, 0, 0], fk: 'lr' }),
+  block: s => over(stanceBase(s), { root: [0, -0.1, -0.03], hips: [6, -20, 0], chest: [10, -10, 0], neck: [10, 0, 0], head: [6, 24, 0],
+    lArm: [-80, 44, 30], lFore: [-128, 0, 0], lHand: [0, 0, 0], rArm: [-70, 20, -20], rFore: [-134, 0, 0] }),
+  blockLow: s => over(GEN.crouch(s), { chest: [14, -10, 0], head: [-4, 24, 0], lArm: [-76, 44, 30], lFore: [-128, 0, 0], rArm: [-64, 20, -20], rFore: [-134, 0, 0] }),
+  hitHigh: s => over(stanceBase(s), { root: [0, -0.06, -0.06], hips: [-8, -22, 0], spine: [-12, 0, 0], chest: [-14, 6, 0], neck: [-12, 0, 0], head: [-24, 30, 10],
+    lArm: [-10, 20, 40], lFore: [-40, 0, 0], rArm: [10, 0, -36], rFore: [-50, 0, 0] }),
+  hitMid: s => over(stanceBase(s), { root: [0, -0.1, -0.05], hips: [14, -18, 0], spine: [18, 0, 0], chest: [20, 4, 0], neck: [14, 0, 0], head: [6, 20, 0],
+    lArm: [-36, 30, 8], lFore: [-70, 0, 0], rArm: [-30, -10, -8], rFore: [-74, 0, 0] }),
+  hitCrouch: s => over(GEN.crouch(s), { chest: [-16, 8, 0], head: [-26, 30, 0], lArm: [-20, 20, 40], lFore: [-40, 0, 0], rArm: [0, 0, -40], rFore: [-50, 0, 0] }),
+  airHit: s => over(stanceBase(s), { root: [0, 0, 0], hips: [-26, -22, 0], spine: [-14, 0, 0], chest: [-14, 0, 0], neck: [-10, 0, 0], head: [-20, 20, 0],
+    lArm: [20, 10, 60], lFore: [-30, 0, 0], rArm: [30, 0, -60], rFore: [-40, 0, 0],
+    lThigh: [-40, 0, 10], lShin: [60, 0, 0], rThigh: [-10, 0, -10], rShin: [40, 0, 0], lFoot: [30, 0, 0], rFoot: [30, 0, 0], fk: 'lr' }),
+  lie: (s, D) => Pose.from({ root: [0, -(D.hipY - 0.1), -0.1], hips: [-90, 0, 0], spine: [-4, 0, 0], chest: [0, 0, 0], neck: [6, 0, 0], head: [8, 30, 0],
+    lArm: [10, 0, 70], lFore: [-20, 0, 0], rArm: [20, 0, -64], rFore: [-30, 0, 0], lThigh: [-8, 0, 10], lShin: [12, 0, 0], lFoot: [30, 0, 0],
+    rThigh: [-2, 0, -8], rShin: [24, 0, 0], rFoot: [20, 0, 0] }),
+  sit: (s, D) => Pose.from({ root: [0, -(D.hipY - 0.13), -0.05], hips: [-20, -10, 0], spine: [20, 0, 0], chest: [10, 0, 0], head: [-10, 20, 0],
+    lArm: [20, 10, 20], lFore: [-20, 0, 0], rArm: [30, 0, -20], rFore: [-20, 0, 0], lThigh: [-60, 0, 10], lShin: [100, 0, 0], lFoot: [-20, 0, 0],
+    rThigh: [-80, 0, -10], rShin: [60, 0, 0], rFoot: [0, 0, 0] }),
+  parryHigh: s => over(stanceBase(s), { root: [0, -0.06, 0.04], hips: [0, -40, 0], chest: [-4, -10, 0], head: [-6, 34, 0],
+    lArm: [-104, 46, 4], lFore: [-52, 0, 0], lHand: [-50, 0, 0], rArm: [-30, 20, -24], rFore: [-124, 0, 0] }),
+  parryLow: s => over(GEN.crouch(s), { lArm: [-38, 40, 18], lFore: [-12, 0, 0], lHand: [-40, 0, 0], ikL: [0.1, 0.06, 0.25] }),
+  parryAir: s => over(GEN.jumpFall(s), { lArm: [-104, 46, 4], lFore: [-52, 0, 0], lHand: [-50, 0, 0] }),
+  thrown: s => over(stanceBase(s), { root: [0, 0, 0], hips: [-30, 0, 0], chest: [-20, 0, 0], head: [-20, 0, 0],
+    lArm: [-150, 0, 40], lFore: [-20, 0, 0], rArm: [-150, 0, -40], rFore: [-20, 0, 0],
+    lThigh: [-30, 0, 10], lShin: [50, 0, 0], rThigh: [-50, 0, -10], rShin: [40, 0, 0], fk: 'lr' }),
+  grabbed: s => over(stanceBase(s), { root: [0, -0.05, -0.02], hips: [-6, -10, 0], chest: [-14, 0, 0], head: [-14, 10, 0],
+    lArm: [-40, 20, 30], lFore: [-80, 0, 0], rArm: [-40, -10, -30], rFore: [-80, 0, 0] }),
+  dizzy: s => over(stanceBase(s), { root: [0, -0.12, 0], hips: [10, -10, 0], chest: [14, 0, 6], head: [16, 0, 14], lArm: [10, 0, 14], lFore: [-20, 0, 0], rArm: [10, 0, -14], rFore: [-20, 0, 0] }),
+  taunt: s => over(stanceBase(s), { root: [0, -0.02, 0], hips: [0, -10, 0], chest: [-6, 10, 0], head: [-14, 10, 0], lArm: [-100, 40, 40], lFore: [-60, 0, 0], lHand: [-60, 0, 0], rArm: [0, 0, -15], rFore: [-20, 0, 0] }),
+};
+const _genCache = new Map();
+function genPose(name, style, D) {
+  const k = name + style + (D ? D.hipY.toFixed(3) : '');
+  let P = _genCache.get(k);
+  if (!P) { P = GEN[name](style, D); _genCache.set(k, P); }
+  return P;
+}
+
+/* ------------------------------------------------------- win / intro */
+const WIN_POSES = {
+  shoto: [{ root: [0, -0.02, 0], hips: [0, -10, 0], chest: [0, -5, 0], head: [-6, 15, 0], lArm: [-30, 20, 12], lFore: [-100, 0, 0], rArm: [-100, -30, -8], rFore: [-5, 0, 0], ikL: [0.1, 0, 0.1], ikR: [-0.1, 0, -0.1] }],
+  brawler: [{ root: [0, 0, 0], hips: [0, -10, 0], chest: [-6, 10, 0], head: [-14, 10, 0], lArm: [-160, 10, 20], lFore: [-30, 0, 0], rArm: [0, 0, -20], rFore: [-60, 0, 0], ikL: [0.08, 0, 0.08], ikR: [-0.12, 0, -0.1] }],
+  grappler: [{ root: [0, -0.02, 0], hips: [0, 0, 0], chest: [-8, 0, 0], head: [-16, 0, 0], lArm: [0, 0, 85], lFore: [-110, 0, 0], rArm: [0, 0, -85], rFore: [-110, 0, 0], ikL: [0.18, 0, 0.02], ikR: [-0.18, 0, -0.02] }],
+  kickbox: [{ root: [0, 0, 0], hips: [0, -50, 0], chest: [-8, 0, 0], head: [-8, 40, 0], lArm: [-80, 30, 20], lFore: [-120, 0, 0], rArm: [-60, 20, -20], rFore: [-130, 0, 0], lThigh: [0, 0, 95], lShin: [0, 0, 0], lFoot: [30, 0, 0], ikR: [-0.04, 0, -0.04], fk: 'l' }],
+  mystic: [{ root: [0, 0.12, 0], hips: [0, 0, 0], chest: [-4, 0, 0], head: [-6, 0, 0], lArm: [-70, -70, 20], lFore: [-120, 0, 0], rArm: [-70, 70, -20], rFore: [-120, 0, 0], ikL: [0.04, 0.1, 0.04], ikR: [-0.04, 0.12, -0.04], lFoot: [40, 0, 0], rFoot: [40, 0, 0] }],
+  boxer: [{ root: [0, 0, 0], hips: [0, -10, 0], chest: [-10, 0, 0], head: [-20, 0, 0], lArm: [-170, 0, 30], lFore: [-20, 0, 0], rArm: [-170, 0, -30], rFore: [-20, 0, 0], ikL: [0.1, 0, 0.06], ikR: [-0.1, 0, -0.06] }],
+  breaker: [{ root: [0, -0.6, 0], hips: [-30, -20, 20], spine: [10, 0, 0], chest: [20, 0, -10], head: [-30, 20, 0], lArm: [40, 0, 30], lFore: [-4, 0, 0], lHand: [-60, 0, 0], rArm: [-60, -20, -60], rFore: [-90, 0, 0], lThigh: [-120, 0, 30], lShin: [130, 0, 0], rThigh: [-80, 0, -40], rShin: [20, 0, 0], fk: 'lr' }],
+  kungfu: [{ root: [0, -0.02, 0], hips: [0, -6, 0], chest: [8, 0, 0], head: [6, 6, 0], lArm: [-64, -44, 10], lFore: [-96, 0, 0], lHand: [-10, 0, 0], rArm: [-62, 40, -12], rFore: [-100, 0, 0], ikL: [0.08, 0, 0.04], ikR: [-0.08, 0, -0.02] }],
+  lucha: [{ root: [0, 0, 0], hips: [0, -14, 0], chest: [-10, 10, 0], head: [-20, 0, 0], lArm: [-176, 0, 14], lFore: [-12, 0, 0], rArm: [10, 30, -30], rFore: [-100, 0, 0], rHand: [0, 0, 0], ikL: [0.14, 0, 0.06], ikR: [-0.14, 0, -0.04] }],
+  boss: [{ root: [0, 0.04, 0], hips: [0, 0, 0], chest: [-14, 0, 0], head: [-26, 0, 0], lArm: [-30, 0, 70], lFore: [-30, 0, 0], rArm: [-30, 0, -70], rFore: [-30, 0, 0], ikL: [0.16, 0, 0.06], ikR: [-0.16, 0, -0.06] }],
+};
+const INTRO_POSES = {
+  shoto: [{ root: [0, 0, 0], hips: [0, 0, 0], chest: [10, 0, 0], head: [10, 0, 0], lArm: [-40, -20, 20], lFore: [-90, 0, 0], rArm: [-40, 20, -20], rFore: [-90, 0, 0], ikL: [0.08, 0, 0], ikR: [-0.08, 0, 0] }],    // bow-ish
+  brawler: [{ root: [0, 0, 0], hips: [0, 0, 0], chest: [0, 20, 0], head: [-10, 0, 0], lArm: [-90, -40, 10], lFore: [-90, 0, 0], rArm: [-90, 40, -10], rFore: [-90, 0, 0], ikL: [0.1, 0, 0.05], ikR: [-0.1, 0, -0.05] }], // knuckle crack
+  grappler: [{ root: [0, 0, 0], hips: [0, 0, 0], chest: [-10, 0, 0], head: [-20, 0, 0], lArm: [-90, 0, 80], lFore: [-90, 0, 0], rArm: [-90, 0, -80], rFore: [-90, 0, 0], ikL: [0.18, 0, 0], ikR: [-0.18, 0, 0] }],
+  kickbox: [{ root: [0, -0.1, 0], hips: [20, 0, 0], chest: [30, 0, 0], head: [20, 0, 0], lArm: [-90, -10, 0], lFore: [-120, 0, 0], rArm: [-90, 10, 0], rFore: [-120, 0, 0], ikL: [0.1, 0, 0.1], ikR: [-0.1, 0, -0.1] }], // wai kru bow
+  mystic: [{ root: [0, 0.18, 0], hips: [0, 0, 0], chest: [0, 0, 0], head: [10, 0, 0], lArm: [-90, -60, 0], lFore: [-90, 0, 0], rArm: [-90, 60, 0], rFore: [-90, 0, 0], ikL: [0.03, 0.15, 0.02], ikR: [-0.03, 0.17, -0.02] }],
+  boxer: [{ root: [0, 0, 0], hips: [0, 0, 0], chest: [0, 0, 0], head: [-6, 0, 0], lArm: [-80, -30, 10], lFore: [-110, 0, 0], rArm: [-80, 30, -10], rFore: [-110, 0, 0], ikL: [0.1, 0, 0.05], ikR: [-0.1, 0, -0.05] }], // glove tap
+  breaker: [{ root: [0, -0.02, 0], hips: [0, -20, 0], chest: [-6, 14, 0], head: [-6, -10, 10], lArm: [-80, -54, 10], lFore: [-112, 0, 0], rArm: [-76, 52, -10], rFore: [-110, 0, 0], ikL: [0.16, 0, 0.06], ikR: [-0.16, 0, -0.06] }], // arms crossed
+  kungfu: [{ root: [0, -0.02, 0], hips: [0, -20, 0], chest: [-4, 0, 0], head: [-6, 20, 0], lArm: [-30, 0, 100], lFore: [-20, 0, 0], lHand: [60, 0, 0], rArm: [-30, 0, -100], rFore: [-20, 0, 0], rHand: [60, 0, 0], lThigh: [-90, 0, 4], lShin: [100, 0, 0], lFoot: [30, 0, 0], ikR: [-0.04, 0, -0.04], fk: 'l' }], // crane
+  lucha: [{ root: [0, 0, 0], hips: [0, 0, 0], chest: [-14, 0, 0], head: [-22, 0, 0], lArm: [-40, 0, 110], lFore: [-20, 0, 0], rArm: [-40, 0, -110], rFore: [-20, 0, 0], ikL: [0.16, 0, 0.02], ikR: [-0.16, 0, -0.02] }], // crowd pop
+  boss: [{ root: [0, 0.02, 0], hips: [0, 0, 0], chest: [-10, 0, 0], head: [-20, 0, 0], lArm: [-60, 0, 60], lFore: [-90, 0, 0], rArm: [-60, 0, -60], rFore: [-90, 0, 0], ikL: [0.15, 0, 0.05], ikR: [-0.15, 0, -0.05] }],
+};
+
+/* ---------------------------------------------- per-frame pose functions */
+function poseIdle(out, style, t) {
+  Pose.copy(out, stanceBase(style));
+  STYLES[style].idle(out, t);
+  return out;
+}
+function poseWalk(out, style, t, dir) {
+  Pose.copy(out, stanceBase(style));
+  const w = STYLES[style].walk;
+  const ph = t * TAU / w.period * (dir >= 0 ? 1 : -1);
+  const sL = Math.sin(ph), sR = Math.sin(ph + Math.PI);
+  out[P_IKL + 2] += sL * w.stride; out[P_IKL + 1] += Math.max(0, Math.cos(ph)) * w.lift;
+  out[P_IKR + 2] += sR * w.stride; out[P_IKR + 1] += Math.max(0, Math.cos(ph + Math.PI)) * w.lift;
+  Pose.root(out, 0, Math.abs(Math.sin(ph)) * 0.015 - 0.005, dir * 0.02);
+  Pose.add(out, 'chest', dir * 3, Math.sin(ph) * 3, 0);
+  Pose.add(out, 'hips', 0, Math.sin(ph) * 4, 0);
+  if (STYLES[style].float) Pose.root(out, 0, 0.04, 0);
+  return out;
+}
+
+/* ============================================================ ATTACK LIBRARY
+   Each entry: base ('stand'|'crouch'|'air'), w = windup partial, s = strike partial,
+   optional keys = [[timeToken, partial], ...] for multi-phase moves,
+   optional proc(P, f, move) for procedural spin/oscillation.
+   Time tokens: 'w' windup, 's' startup, 'a' active end, 'e' end, or number (frame).
+   ------------------------------------------------------------------------ */
+const ATK = {
+  /* ---- standing punches */
+  jab: { w: { lArm: [-58, 34, 22], lFore: [-118, 0, 0] },
+    s: { root: [0, -0.07, 0.04], hips: [0, -40, 0], chest: [0, -10, 0], head: [-4, 34, 0], lArm: [-90, 48, 2], lFore: [-4, 0, 0], lHand: [0, 0, 0], rArm: [-30, 26, -22], rFore: [-126, 0, 0] } },
+  straight: { w: { hips: [0, -40, 0], chest: [0, -10, 0], rArm: [-20, 26, -26], rFore: [-130, 0, 0] },
+    s: { root: [0, -0.09, 0.09], hips: [6, 8, 0], spine: [6, 6, 0], chest: [6, 6, 0], head: [-8, 2, 0], rArm: [-90, -22, -2], rFore: [-3, 0, 0], lArm: [-40, 30, 26], lFore: [-124, 0, 0], ikL: [0.1, 0, 0.27], ikR: [-0.1, 0.03, -0.24] } },
+  hook: { w: { hips: [0, -46, 0], chest: [0, -12, 0], rArm: [-30, 40, -70], rFore: [-100, 0, 0] },
+    s: { root: [0, -0.09, 0.06], hips: [4, 22, 0], spine: [6, 10, 0], chest: [6, 14, 0], head: [-6, -6, 0], rArm: [-20, -44, -84], rFore: [-96, 0, 0], lArm: [-46, 30, 26], lFore: [-120, 0, 0] } },
+  uppercut: { w: { root: [0, -0.18, 0.02], hips: [16, -30, 0], chest: [14, -10, 0], rArm: [20, 10, -26], rFore: [-104, 0, 0] },
+    s: { root: [0, -0.02, 0.06], hips: [-6, 14, 0], spine: [-6, 10, 0], chest: [-10, 6, 0], head: [-16, 6, 0], rArm: [-158, -16, -10], rFore: [-46, 0, 0], lArm: [-40, 30, 26], lFore: [-120, 0, 0], ikR: [-0.1, 0.06, -0.2] } },
+  elbow: { w: { hips: [0, -44, 0], rArm: [-40, 30, -40], rFore: [-150, 0, 0] },
+    s: { root: [0, -0.09, 0.08], hips: [6, 26, 0], chest: [8, 14, 0], head: [-10, -4, 0], rArm: [-84, -30, -64], rFore: [-152, 0, 0], lArm: [-40, 30, 26], lFore: [-120, 0, 0] } },
+  palm: { w: { hips: [0, -40, 0], rArm: [-10, 20, -24], rFore: [-120, 0, 0], rHand: [-50, 0, 0] },
+    s: { root: [0, -0.1, 0.1], hips: [4, 10, 0], chest: [4, 8, 0], head: [-4, 2, 0], rArm: [-88, -20, -4], rFore: [-6, 0, 0], rHand: [-80, 0, 0], lArm: [-20, 20, 30], lFore: [-90, 0, 0], ikL: [0.1, 0, 0.29] } },
+  backfist: { w: { lArm: [-70, -10, 60], lFore: [-140, 0, 0], chest: [0, 6, 0] },
+    s: { root: [0, -0.07, 0.05], hips: [0, -48, 0], chest: [0, -14, 0], head: [-4, 36, 0], lArm: [-88, 70, 6], lFore: [-8, 0, 0], lHand: [0, 0, 30], rArm: [-30, 26, -22], rFore: [-126, 0, 0] } },
+  hammer: { w: { root: [0, -0.04, 0], chest: [-12, 10, 0], rArm: [-176, 10, -12], rFore: [-50, 0, 0], lArm: [-60, 20, 30], lFore: [-90, 0, 0] },
+    s: { root: [0, -0.14, 0.08], hips: [16, 10, 0], spine: [10, 4, 0], chest: [16, 8, 0], head: [-4, 4, 0], rArm: [-58, -20, -8], rFore: [-14, 0, 0], lArm: [-20, 20, 30], lFore: [-90, 0, 0] } },
+  bodyblow: { w: { root: [0, -0.14, 0], hips: [10, -40, 0], lArm: [-40, 30, 26], lFore: [-110, 0, 0] },
+    s: { root: [0, -0.16, 0.08], hips: [16, -44, 0], spine: [8, 0, 0], chest: [10, -10, 0], head: [-14, 34, 0], lArm: [-70, 44, 4], lFore: [-20, 0, 0], rArm: [-40, 26, -22], rFore: [-128, 0, 0] } },
+  headbutt: { w: { chest: [-14, 0, 0], neck: [-14, 0, 0], head: [-14, 10, 0], lArm: [-70, 30, 30], lFore: [-60, 0, 0], rArm: [-70, -20, -30], rFore: [-60, 0, 0] },
+    s: { root: [0, -0.1, 0.1], hips: [18, -10, 0], spine: [12, 0, 0], chest: [20, 0, 0], neck: [16, 0, 0], head: [10, 10, 0], lArm: [-80, 30, 20], lFore: [-40, 0, 0], rArm: [-80, -20, -20], rFore: [-40, 0, 0] } },
+  chop: { w: { root: [0, -0.04, 0], chest: [-8, 10, 0], rArm: [-160, 30, -30], rFore: [-70, 0, 0], rHand: [0, 0, 0] },
+    s: { root: [0, -0.12, 0.07], hips: [12, 14, 0], chest: [14, 10, 0], rArm: [-74, -26, -10], rFore: [-10, 0, 0], rHand: [0, 0, -20], lArm: [-30, 20, 30], lFore: [-100, 0, 0] } },
+  lariatArm: { w: { hips: [0, -50, 0], rArm: [-40, 40, -60], rFore: [-30, 0, 0] },
+    s: { root: [0, -0.06, 0.12], hips: [6, 30, 0], chest: [4, 20, 0], head: [-6, -10, 0], rArm: [-30, -60, -82], rFore: [-6, 0, 0], lArm: [-30, 20, 40], lFore: [-90, 0, 0], ikL: [0.1, 0, 0.32] } },
+  /* ---- standing kicks */
+  frontKick: { w: { root: [0, -0.04, -0.02], chest: [-6, 0, 0], lThigh: [-86, 26, 6], lShin: [118, 0, 0], lFoot: [30, 0, 0], fk: 'l' },
+    s: { root: [0, -0.02, 0.02], hips: [-6, -22, 0], chest: [-12, -4, 0], head: [-2, 24, 0], lThigh: [-86, 26, 2], lShin: [6, 0, 0], lFoot: [-20, 0, 0], fk: 'l', ikR: [-0.08, 0, -0.16],
+      lArm: [-40, 30, 30], lFore: [-110, 0, 0], rArm: [-10, 20, -30], rFore: [-110, 0, 0] } },
+  pushKick: { w: { root: [0, -0.04, -0.03], chest: [-8, 0, 0], lThigh: [-96, 26, 6], lShin: [130, 0, 0], lFoot: [-10, 0, 0], fk: 'l' },
+    s: { root: [0, 0, 0.04], hips: [-12, -22, 0], chest: [-16, -4, 0], head: [2, 24, 0], lThigh: [-92, 26, 0], lShin: [2, 0, 0], lFoot: [-50, 0, 0], fk: 'l', ikR: [-0.08, 0, -0.16],
+      lArm: [-50, 30, 30], lFore: [-110, 0, 0], rArm: [-20, 20, -30], rFore: [-110, 0, 0] } },
+  lowKick: { w: { hips: [0, -40, 0], rThigh: [-20, 30, -20], rShin: [60, 0, 0], fk: 'r' },
+    s: { root: [0, -0.06, 0.04], hips: [-2, 44, -6], chest: [-4, -40, 0], head: [-6, -10, 0], rThigh: [-50, -30, -10], rShin: [6, 0, 0], rFoot: [20, 0, 0], fk: 'r', ikL: [0.06, 0, 0.12],
+      lArm: [-60, 30, 30], lFore: [-110, 0, 0], rArm: [10, 10, -30], rFore: [-80, 0, 0] } },
+  roundhouse: { w: { hips: [0, -40, 0], rThigh: [-60, 30, -40], rShin: [110, 0, 0], fk: 'r' },
+    s: { root: [0, -0.03, 0.04], hips: [-6, 60, -14], spine: [-4, 0, 10], chest: [-10, -46, 10], head: [-6, -16, 0], rThigh: [-84, -36, -30], rShin: [8, 0, 0], rFoot: [30, 0, 0], fk: 'r', ikL: [0.04, 0.03, 0.08],
+      lArm: [-60, 30, 30], lFore: [-110, 0, 0], rArm: [30, 0, -40], rFore: [-50, 0, 0] } },
+  highKick: { w: { hips: [0, -40, 0], rThigh: [-90, 30, -40], rShin: [120, 0, 0], fk: 'r' },
+    s: { root: [0, 0, 0.03], hips: [-12, 66, -22], spine: [-8, 0, 14], chest: [-14, -48, 14], head: [-6, -18, 0], rThigh: [-118, -38, -30], rShin: [6, 0, 0], rFoot: [30, 0, 0], fk: 'r', ikL: [0.04, 0.04, 0.06],
+      lArm: [-60, 30, 40], lFore: [-110, 0, 0], rArm: [40, 0, -50], rFore: [-40, 0, 0] } },
+  sideKick: { w: { hips: [0, -70, 0], chest: [0, 0, -10], lThigh: [-20, 0, 60], lShin: [120, 0, 0], fk: 'l' },
+    s: { root: [0, -0.02, 0.0], hips: [0, -84, 0], spine: [0, 0, -14], chest: [0, 10, -16], head: [0, 70, 14], lThigh: [6, 0, 88], lShin: [4, 0, 0], lFoot: [0, 0, 0], fk: 'l', ikR: [-0.18, 0, -0.06],
+      lArm: [-40, 30, 30], lFore: [-110, 0, 0], rArm: [-20, -10, -40], rFore: [-80, 0, 0] } },
+  knee: { w: { hips: [0, -30, 0], rThigh: [-30, 0, -6], rShin: [90, 0, 0], fk: 'r', lArm: [-90, 30, 20], lFore: [-60, 0, 0], rArm: [-90, -10, -20], rFore: [-60, 0, 0] },
+    s: { root: [0, 0.02, 0.06], hips: [-10, 12, 0], chest: [-6, 0, 0], head: [-6, 10, 0], rThigh: [-108, -10, -4], rShin: [130, 0, 0], rFoot: [40, 0, 0], fk: 'r', ikL: [0.05, 0.04, 0.02],
+      lArm: [-96, 20, 10], lFore: [-80, 0, 0], rArm: [-96, -10, -10], rFore: [-80, 0, 0] } },
+  axeKick: { w: { root: [0, 0, 0], hips: [-10, -26, 0], chest: [-14, 0, 0], lThigh: [-150, 20, 14], lShin: [10, 0, 0], lFoot: [-10, 0, 0], fk: 'l', ikR: [-0.06, 0.04, -0.1] },
+    s: { root: [0, -0.05, 0.06], hips: [6, -26, 0], chest: [6, 0, 0], head: [-10, 24, 0], lThigh: [-62, 20, 4], lShin: [4, 0, 0], lFoot: [10, 0, 0], fk: 'l', ikR: [-0.08, 0, -0.14],
+      lArm: [-30, 30, 30], lFore: [-110, 0, 0], rArm: [-20, 20, -30], rFore: [-110, 0, 0] } },
+  spinKick: {
+    keys: [['w', { hips: [0, 40, 0], chest: [0, 30, 0], head: [0, -10, 0], rThigh: [-20, 0, -10], rShin: [60, 0, 0], fk: 'r' }],
+      ['s', { root: [0, -0.02, 0.05], hips: [0, 150, -10], chest: [-6, 30, 0], head: [0, -40, 0], rThigh: [-10, 0, -84], rShin: [4, 0, 0], rFoot: [0, 0, 0], fk: 'r', ikL: [0.02, 0.04, 0.04], lArm: [-40, 30, 40], lFore: [-100, 0, 0], rArm: [-20, 0, -40], rFore: [-90, 0, 0] }]] },
+  /* ---- crouching */
+  cJab: { base: 'crouch', w: { lArm: [-58, 30, 22], lFore: [-120, 0, 0] },
+    s: { hips: [16, -40, 0], chest: [8, -10, 0], head: [-18, 34, 0], lArm: [-88, 46, 4], lFore: [-4, 0, 0] } },
+  cPunch: { base: 'crouch', w: { rArm: [-20, 26, -26], rFore: [-128, 0, 0] },
+    s: { hips: [16, 6, 0], spine: [8, 8, 0], chest: [6, 6, 0], head: [-18, 4, 0], rArm: [-88, -22, -2], rFore: [-4, 0, 0], lArm: [-40, 30, 26], lFore: [-124, 0, 0], root: [0, -0.32, 0.05] } },
+  cUpper: { base: 'crouch', w: { root: [0, -0.38, 0], rArm: [20, 10, -26], rFore: [-104, 0, 0] },
+    s: { root: [0, -0.12, 0.05], hips: [0, 14, 0], spine: [-6, 10, 0], chest: [-10, 6, 0], head: [-20, 6, 0], rArm: [-164, -14, -8], rFore: [-30, 0, 0], lArm: [-40, 30, 26], lFore: [-120, 0, 0] } },
+  cShort: { base: 'crouch', w: { lThigh: [-60, 20, 10], lShin: [100, 0, 0], fk: 'l' },
+    s: { root: [0, -0.33, -0.02], hips: [8, -28, 0], chest: [4, -4, 0], lThigh: [-70, 26, 4], lShin: [10, 0, 0], lFoot: [10, 0, 0], fk: 'l', ikR: [-0.12, 0, -0.18] } },
+  cForward: { base: 'crouch', w: { hips: [10, -40, 0], rThigh: [-30, 20, -10], rShin: [90, 0, 0], fk: 'r' },
+    s: { root: [0, -0.36, 0.04], hips: [6, 30, 0], chest: [10, -30, 0], head: [-20, -6, 0], rThigh: [-78, -20, -6], rShin: [6, 0, 0], rFoot: [0, 0, 0], fk: 'r', ikL: [0.06, 0, 0.1], lArm: [-40, 20, 30], lFore: [-30, 0, 0] } },
+  sweep: { base: 'crouch',
+    keys: [['w', { root: [0, -0.42, 0], hips: [20, 40, 0], chest: [20, 0, 0], lArm: [-40, 20, 20], lFore: [-20, 0, 0], rThigh: [-50, 0, -20], rShin: [60, 0, 0], fk: 'r' }],
+      ['s', { root: [0, -0.46, 0.0], hips: [24, 160, 0], spine: [6, 0, 0], chest: [10, 20, 0], head: [-30, -60, 0], lArm: [-60, 20, 30], lFore: [-10, 0, 0], rArm: [-50, 0, -30], rFore: [-10, 0, 0],
+        rThigh: [-70, 0, -20], rShin: [4, 0, 0], rFoot: [20, 0, 0], fk: 'r', ikL: [0.04, 0, 0.04] }]] },
+  /* ---- air */
+  jJab: { base: 'air', w: { lArm: [-60, 30, 22], lFore: [-120, 0, 0] }, s: { chest: [10, -10, 0], lArm: [-110, 46, 4], lFore: [-6, 0, 0], head: [-6, 30, 0] } },
+  jPunch: { base: 'air', w: { rArm: [-30, 26, -26], rFore: [-130, 0, 0], chest: [0, -20, 0] },
+    s: { hips: [10, 10, 0], chest: [16, 10, 0], head: [-6, 0, 0], rArm: [-120, -20, -4], rFore: [-6, 0, 0], lArm: [-30, 20, 30], lFore: [-120, 0, 0] } },
+  jHammer: { base: 'air', w: { chest: [-16, 0, 0], lArm: [-170, 0, 12], lFore: [-40, 0, 0], rArm: [-170, 0, -12], rFore: [-40, 0, 0] },
+    s: { chest: [24, 0, 0], hips: [16, -10, 0], head: [6, 14, 0], lArm: [-80, 20, 6], lFore: [-20, 0, 0], rArm: [-80, -20, -6], rFore: [-20, 0, 0] } },
+  jKnee: { base: 'air', w: { rThigh: [-40, 0, -6], rShin: [100, 0, 0] }, s: { hips: [-10, 0, 0], rThigh: [-110, 0, -4], rShin: [140, 0, 0], lThigh: [-20, 0, 10], lShin: [60, 0, 0], chest: [6, 0, 0] } },
+  jKick: { base: 'air', w: { lThigh: [-90, 20, 10], lShin: [120, 0, 0] },
+    s: { hips: [-14, -30, 0], chest: [-6, 0, 0], lThigh: [-62, 24, 6], lShin: [4, 0, 0], lFoot: [0, 0, 0], rThigh: [-80, 0, -10], rShin: [130, 0, 0] } },
+  jRound: { base: 'air', w: { hips: [0, -40, 0], rThigh: [-60, 30, -40], rShin: [110, 0, 0] },
+    s: { hips: [-10, 50, -10], chest: [-6, -30, 0], rThigh: [-90, -36, -30], rShin: [6, 0, 0], rFoot: [30, 0, 0], lThigh: [-70, 0, 10], lShin: [120, 0, 0] } },
+  jDive: { base: 'air', w: { lThigh: [-100, 20, 10], lShin: [130, 0, 0] },
+    s: { hips: [-26, -26, 0], chest: [-10, 0, 0], head: [10, 26, 0], lThigh: [-26, 20, 6], lShin: [4, 0, 0], lFoot: [30, 0, 0], rThigh: [-90, 0, -10], rShin: [130, 0, 0], lArm: [-30, 20, 50], rArm: [-30, 0, -50] } },
+  /* ---- specials */
+  blast: { w: { root: [0, -0.1, -0.04], hips: [6, 10, 0], chest: [4, 26, 0], head: [-6, 10, 0], lArm: [10, -10, 26], lFore: [-120, 0, 0], lHand: [-40, 0, 0], rArm: [20, 0, -30], rFore: [-110, 0, 0], rHand: [-40, 0, 0], ikL: [0.12, 0, 0.27], ikR: [-0.12, 0, -0.27] },
+    s: { root: [0, -0.12, 0.1], hips: [8, -26, 0], spine: [4, 0, 0], chest: [6, -4, 0], head: [-4, 28, 0], lArm: [-86, 40, 4], lFore: [-6, 0, 0], lHand: [-76, 0, 0], rArm: [-84, 4, -4], rFore: [-8, 0, 0], rHand: [-76, 0, 0], ikL: [0.12, 0, 0.33], ikR: [-0.12, 0, -0.27] } },
+  orb: { w: { root: [0, -0.04, -0.02], chest: [0, 30, 0], rArm: [30, 20, -40], rFore: [-90, 0, 0], rHand: [-40, 0, 0] },
+    s: { root: [0, -0.07, 0.07], hips: [0, 0, 0], chest: [0, 6, 0], head: [0, 10, 0], rArm: [-92, -14, -4], rFore: [-6, 0, 0], rHand: [-80, 0, 0], lArm: [10, 20, 30], lFore: [-80, 0, 0] } },
+  risingUpper: { w: { root: [0, -0.22, 0.02], hips: [16, -30, 0], chest: [16, -10, 0], rArm: [26, 10, -26], rFore: [-110, 0, 0] },
+    s: { root: [0, 0.02, 0.05], hips: [-10, 20, 0], spine: [-6, 10, 0], chest: [-14, 10, 0], head: [-20, 0, 0], rArm: [-172, -10, -6], rFore: [-14, 0, 0], lArm: [-30, 20, 30], lFore: [-110, 0, 0],
+      lThigh: [-90, 10, 10], lShin: [100, 0, 0], rThigh: [-10, 0, -10], rShin: [60, 0, 0], rFoot: [40, 0, 0], fk: 'lr' } },
+  spinAir: { s: { root: [0, 0.05, 0], hips: [0, 0, 0], chest: [-4, 0, 0], head: [0, 0, 0], lArm: [-60, 0, 70], lFore: [-60, 0, 0], rArm: [-60, 0, -70], rFore: [-60, 0, 0],
+      lThigh: [-8, 0, 88], lShin: [4, 0, 0], lFoot: [0, 0, 0], rThigh: [-80, 0, -10], rShin: [120, 0, 0], fk: 'lr' },
+    proc(P, f) { Pose.add(P, 'hips', 0, -f * 28, 0); } },
+  rush: { w: { root: [0, -0.12, -0.04], hips: [10, -40, 0], chest: [8, -10, 0], rArm: [-10, 26, -26], rFore: [-130, 0, 0] },
+    s: { root: [0, -0.14, 0.12], hips: [20, 10, 0], spine: [10, 6, 0], chest: [10, 6, 0], head: [-20, 2, 0], rArm: [-96, -20, -2], rFore: [-3, 0, 0], lArm: [-10, 30, 30], lFore: [-100, 0, 0], ikL: [0.1, 0, 0.36], ikR: [-0.1, 0.05, -0.3] } },
+  grab: { w: { root: [0, -0.08, -0.03], chest: [6, 0, 0], lArm: [-50, 10, 50], lFore: [-30, 0, 0], rArm: [-50, -10, -50], rFore: [-30, 0, 0] },
+    s: { root: [0, -0.1, 0.1], hips: [14, -10, 0], chest: [10, 0, 0], head: [-14, 10, 0], lArm: [-84, 46, 10], lFore: [-34, 0, 0], rArm: [-84, -30, -10], rFore: [-34, 0, 0], ikL: [0.12, 0, 0.3] } },
+  lariat: { s: { root: [0, -0.02, 0.0], hips: [0, 0, 0], chest: [0, 0, 0], head: [-10, 0, 0], lArm: [-10, 0, 88], lFore: [-4, 0, 0], rArm: [-10, 0, -88], rFore: [-4, 0, 0] },
+    proc(P, f) { Pose.add(P, 'hips', 0, -f * 24, 0); } },
+  flipKick: { w: { root: [0, -0.2, 0], hips: [16, -20, 0], chest: [10, 0, 0] },
+    s: { root: [0, 0.1, 0], hips: [-40, -20, 0], chest: [-10, 0, 0], head: [-20, 20, 0], lThigh: [-150, 10, 6], lShin: [4, 0, 0], lFoot: [10, 0, 0], rThigh: [-10, 0, -6], rShin: [80, 0, 0], fk: 'lr', lArm: [20, 0, 50], rArm: [20, 0, -50] },
+    proc(P, f, m) { if (f > m.startup) Pose.add(P, 'hips', -Math.min(360, (f - m.startup) * 22), 0, 0); } },
+  slide: { w: { root: [0, -0.2, 0], hips: [-10, -30, 0], chest: [10, 0, 0] },
+    s: { root: [0, -0.66, 0.1], hips: [-62, -20, 0], spine: [20, 0, 0], chest: [24, 0, 0], head: [20, 20, 0], lThigh: [-30, 20, 6], lShin: [4, 0, 0], lFoot: [10, 0, 0], rThigh: [-10, 0, -8], rShin: [100, 0, 0], fk: 'lr',
+      lArm: [-10, 20, 50], lFore: [-20, 0, 0], rArm: [40, 0, -30], rFore: [-20, 0, 0] } },
+  dive: { base: 'air', w: { lThigh: [-110, 20, 10], lShin: [130, 0, 0] },
+    s: { hips: [-30, -26, 0], chest: [-12, 0, 0], head: [10, 26, 0], lThigh: [-22, 20, 6], lShin: [2, 0, 0], lFoot: [36, 0, 0], rThigh: [-100, 0, -10], rShin: [130, 0, 0], lArm: [-30, 20, 60], rArm: [-30, 0, -60] } },
+  counter: { s: { root: [0, -0.1, -0.02], hips: [0, -50, 0], chest: [0, -20, 0], head: [0, 40, 0], lArm: [-96, 50, 0], lFore: [-30, 0, 0], lHand: [-70, 0, 0], rArm: [-20, 20, -30], rFore: [-110, 0, 0], rHand: [-50, 0, 0] } },
+  bash: { w: { root: [0, -0.12, -0.04], hips: [10, -60, 0], chest: [6, -20, 0], lArm: [-20, 20, 10], lFore: [-110, 0, 0] },
+    s: { root: [0, -0.14, 0.14], hips: [18, -84, 0], spine: [10, 0, 0], chest: [10, -10, 0], head: [-20, 80, 0], lArm: [-40, 20, 20], lFore: [-120, 0, 0], rArm: [-30, 10, -20], rFore: [-110, 0, 0], ikL: [0.14, 0, 0.32], ikR: [-0.12, 0.04, -0.3] } },
+  rapid: { w: { lThigh: [-80, 26, 6], lShin: [100, 0, 0], fk: 'l' },
+    s: { root: [0, -0.02, 0.02], hips: [-8, -26, 0], chest: [-12, -4, 0], lThigh: [-96, 26, 2], lShin: [8, 0, 0], lFoot: [-10, 0, 0], fk: 'l', ikR: [-0.08, 0, -0.16], lArm: [-40, 30, 30], lFore: [-110, 0, 0], rArm: [-10, 20, -30], rFore: [-110, 0, 0] },
+    proc(P, f, m) { if (f >= m.startup) { const k = Math.abs(Math.sin((f - m.startup) * 0.9)); Pose.add(P, 'lThigh', (1 - k) * 30 - 14, 0, 0); Pose.add(P, 'lShin', (1 - k) * 90, 0, 0); } } },
+  hammerDrop: { w: { root: [0, -0.14, 0], chest: [10, 0, 0], lArm: [-170, 0, 12], lFore: [-40, 0, 0], rArm: [-170, 0, -12], rFore: [-40, 0, 0] },
+    s: { root: [0, -0.1, 0.08], hips: [14, -20, 0], chest: [26, 0, 0], head: [0, 16, 0], lArm: [-70, 20, 6], lFore: [-10, 0, 0], rArm: [-70, -20, -6], rFore: [-10, 0, 0] } },
+  /* ---- breaking / kung fu / lucha */
+  windmill: { w: { root: [0, -0.4, 0], hips: [24, -30, 0], chest: [24, 0, 0], head: [-20, 10, 0], lArm: [-40, 20, 30], lFore: [-30, 0, 0], rArm: [-30, -10, -30], rFore: [-30, 0, 0], ikL: [0.2, 0, 0.18], ikR: [-0.2, 0, -0.18] },
+    s: { root: [0, -0.62, 0], hips: [-78, 0, 0], spine: [-6, 0, 0], chest: [-6, 0, 0], neck: [10, 0, 0], head: [16, 0, 0], lArm: [-10, 0, 60], lFore: [-20, 0, 0], rArm: [-10, 0, -60], rFore: [-20, 0, 0],
+      lThigh: [-36, 0, 44], lShin: [6, 0, 0], lFoot: [30, 0, 0], rThigh: [-36, 0, -44], rShin: [6, 0, 0], rFoot: [30, 0, 0], fk: 'lr' },
+    proc(P, f, m) { if (f >= m.startup) { const k = f - m.startup; Pose.add(P, 'hips', Math.sin(k * 0.55) * 10, -k * 34, 0); Pose.add(P, 'lThigh', 0, 0, Math.sin(k * 0.55) * 14); Pose.add(P, 'rThigh', 0, 0, -Math.sin(k * 0.55) * 14); } } },
+  flare: { w: { root: [0, -0.3, 0], hips: [20, -20, 0], chest: [20, 0, 0], head: [-20, 10, 0], lArm: [-20, 0, 30], lFore: [-20, 0, 0], rArm: [-20, 0, -30], rFore: [-20, 0, 0] },
+    s: { root: [0, 0.08, 0], hips: [-40, 0, 0], spine: [-6, 0, 0], chest: [-4, 0, 0], head: [-10, 0, 0], lArm: [30, 0, 70], lFore: [-10, 0, 0], rArm: [30, 0, -70], rFore: [-10, 0, 0],
+      lThigh: [-150, 0, 30], lShin: [4, 0, 0], lFoot: [20, 0, 0], rThigh: [-110, 0, -40], rShin: [8, 0, 0], rFoot: [20, 0, 0], fk: 'lr' },
+    proc(P, f, m) { if (f > m.startup) Pose.add(P, 'hips', 0, -(f - m.startup) * 30, 0); } },
+  freeze: { s: { root: [0, -0.5, 0.02], hips: [40, -30, 30], spine: [14, 0, 0], chest: [24, 0, 10], neck: [-10, 0, 0], head: [-40, 30, 0], lArm: [4, 10, 24], lFore: [-12, 0, 0], lHand: [-80, 0, 0], rArm: [-50, 0, -50], rFore: [-110, 0, 0],
+      lThigh: [-120, 0, 20], lShin: [140, 0, 0], lFoot: [30, 0, 0], rThigh: [-100, 0, -30], rShin: [120, 0, 0], rFoot: [30, 0, 0], fk: 'lr' } },
+  handKick: { keys: [['w', { root: [0, -0.34, 0.04], hips: [40, -20, 0], spine: [20, 0, 0], chest: [30, 0, 0], head: [-50, 0, 0], lArm: [-80, 0, 20], lFore: [-10, 0, 0], rArm: [-80, 0, -20], rFore: [-10, 0, 0], ikL: [0.1, 0.04, 0.0], ikR: [-0.1, 0.04, -0.1] }],
+      ['s', { root: [0, -0.2, 0.1], hips: [150, 0, 0], spine: [16, 0, 0], chest: [10, 0, 0], neck: [-20, 0, 0], head: [-50, 0, 0], lArm: [-170, 0, 18], lFore: [-4, 0, 0], lHand: [-80, 0, 0], rArm: [-170, 0, -18], rFore: [-4, 0, 0], rHand: [-80, 0, 0],
+        lThigh: [-70, 0, 10], lShin: [8, 0, 0], lFoot: [20, 0, 0], rThigh: [10, 0, -16], rShin: [30, 0, 0], rFoot: [20, 0, 0], fk: 'lr' }]] },
+  twinPalm: { w: { root: [0, -0.14, -0.04], hips: [0, -10, 0], chest: [-6, 0, 0], lArm: [30, 10, 20], lFore: [-120, 0, 0], lHand: [-30, 0, 0], rArm: [30, -10, -20], rFore: [-120, 0, 0], rHand: [-30, 0, 0], ikL: [0.2, 0, 0.18], ikR: [-0.2, 0, -0.2] },
+    s: { root: [0, -0.2, 0.1], hips: [6, -6, 0], spine: [4, 0, 0], chest: [6, 0, 0], head: [-6, 6, 0], lArm: [-84, -10, 10], lFore: [-6, 0, 0], lHand: [-84, 0, 0], rArm: [-84, 10, -10], rFore: [-6, 0, 0], rHand: [-84, 0, 0], ikL: [0.22, 0, 0.3], ikR: [-0.2, 0, -0.22] } },
+  claw: { w: { root: [0, -0.12, -0.02], hips: [6, -30, 0], chest: [10, -10, 0], lArm: [-110, 30, 30], lFore: [-90, 0, 0], lHand: [40, 0, 0], rArm: [-40, 10, -30], rFore: [-110, 0, 0], rHand: [40, 0, 0] },
+    s: { root: [0, -0.16, 0.1], hips: [14, 0, 0], spine: [6, 0, 0], chest: [10, 0, 0], head: [-14, 0, 0], lArm: [-100, 20, 10], lFore: [-20, 0, 0], lHand: [50, 0, 0], rArm: [-60, -10, -10], rFore: [-30, 0, 0], rHand: [50, 0, 0], ikL: [0.12, 0, 0.3], ikR: [-0.12, 0.04, -0.26] },
+    proc(P, f, m) { if (f >= m.startup) { const k = Math.sin((f - m.startup) * 0.8); Pose.add(P, 'lArm', k * 26, 0, 0); Pose.add(P, 'rArm', -k * 26, 0, 0); Pose.add(P, 'hips', 0, k * 14, 0); } } },
+  craneKick: { w: { root: [0, 0.02, 0], hips: [-4, -20, 0], chest: [-8, 0, 0], head: [-6, 20, 0], lArm: [-20, 0, 110], lFore: [-20, 0, 0], lHand: [60, 0, 0], rArm: [-20, 0, -110], rFore: [-20, 0, 0], rHand: [60, 0, 0], lThigh: [-100, 0, 6], lShin: [110, 0, 0], lFoot: [40, 0, 0], fk: 'l', ikR: [-0.04, 0, -0.04] },
+    s: { root: [0, 0.04, 0.04], hips: [-14, -20, 0], chest: [-6, 0, 0], head: [-4, 20, 0], lArm: [30, 0, 70], lFore: [-20, 0, 0], lHand: [60, 0, 0], rArm: [30, 0, -70], rFore: [-20, 0, 0], rHand: [60, 0, 0], lThigh: [-64, 10, 4], lShin: [6, 0, 0], lFoot: [-30, 0, 0], rThigh: [-50, 0, -6], rShin: [110, 0, 0], rFoot: [20, 0, 0], fk: 'lr' } },
+  beak: { w: { hips: [0, -40, 0], rArm: [-130, 20, -20], rFore: [-90, 0, 0], rHand: [60, 0, 0] },
+    s: { root: [0, -0.1, 0.08], hips: [6, 10, 0], chest: [10, 6, 0], head: [-6, 4, 0], rArm: [-110, -10, -4], rFore: [-20, 0, 0], rHand: [80, 0, 0], lArm: [-20, 20, 40], lFore: [-60, 0, 0], lHand: [60, 0, 0], ikL: [0.12, 0, 0.28] } },
+  tope: { w: { root: [0, -0.2, -0.04], hips: [24, -10, 0], chest: [20, 0, 0], head: [-30, 0, 0], lArm: [40, 0, 30], lFore: [-30, 0, 0], rArm: [40, 0, -30], rFore: [-30, 0, 0] },
+    s: { root: [0, 0.22, 0.14], hips: [78, 0, 0], spine: [6, 0, 0], chest: [6, 0, 0], neck: [-30, 0, 0], head: [-40, 0, 0], lArm: [-168, 0, 26], lFore: [-6, 0, 0], rArm: [-168, 0, -26], rFore: [-6, 0, 0],
+      lThigh: [16, 0, 10], lShin: [20, 0, 0], lFoot: [40, 0, 0], rThigh: [10, 0, -10], rShin: [30, 0, 0], rFoot: [40, 0, 0], fk: 'lr' } },
+  moonsault: { w: { root: [0, -0.24, 0], hips: [20, -10, 0], chest: [16, 0, 0], head: [-20, 0, 0], lArm: [20, 0, 40], lFore: [-30, 0, 0], rArm: [20, 0, -40], rFore: [-30, 0, 0] },
+    s: { root: [0, 0.1, 0], hips: [-10, 0, 0], chest: [-6, 0, 0], head: [-20, 0, 0], lArm: [-90, 0, 90], lFore: [-10, 0, 0], rArm: [-90, 0, -90], rFore: [-10, 0, 0], lThigh: [-40, 0, 16], lShin: [60, 0, 0], rThigh: [-30, 0, -16], rShin: [50, 0, 0], fk: 'lr' },
+    proc(P, f, m) { const f0 = m.startup - 18; if (f > f0) Pose.add(P, 'hips', -Math.min(450, (f - f0) * 24), 0, 0); } },
+  dropkick: { w: { root: [0, -0.2, 0], hips: [16, -20, 0], chest: [10, 0, 0], lArm: [20, 0, 40], lFore: [-40, 0, 0], rArm: [20, 0, -40], rFore: [-40, 0, 0] },
+    s: { root: [0, 0.4, -0.02], hips: [-70, -10, 0], spine: [-6, 0, 0], chest: [-6, 0, 0], head: [20, 10, 0], lArm: [40, 0, 60], lFore: [-30, 0, 0], rArm: [40, 0, -60], rFore: [-30, 0, 0],
+      lThigh: [-30, 0, 8], lShin: [6, 0, 0], lFoot: [-30, 0, 0], rThigh: [-26, 0, -8], rShin: [8, 0, 0], rFoot: [-30, 0, 0], fk: 'lr' } },
+  taunt: { s: GEN.taunt ? null : null },
+  cast: { w: { root: [0, 0.02, 0], chest: [-10, 0, 0], head: [-10, 0, 0], lArm: [-160, 20, 20], lFore: [-20, 0, 0], rArm: [-160, -20, -20], rFore: [-20, 0, 0] },
+    s: { root: [0, -0.04, 0], chest: [10, 0, 0], head: [0, 10, 0], lArm: [-110, 40, 30], lFore: [-10, 0, 0], lHand: [-60, 0, 0], rArm: [-110, -10, -30], rFore: [-10, 0, 0], rHand: [-60, 0, 0] } },
+  vanish: { s: { root: [0, -0.04, 0], hips: [0, 0, 0], chest: [6, 0, 0], head: [10, 0, 0], lArm: [-80, -50, 10], lFore: [-110, 0, 0], rArm: [-80, 50, -10], rFore: [-110, 0, 0] } },
+  superPose: { s: { root: [0, -0.12, 0], hips: [6, -10, 0], chest: [-10, 0, 0], head: [-20, 10, 0], lArm: [-30, 0, 60], lFore: [-100, 0, 0], rArm: [-30, 0, -60], rFore: [-100, 0, 0], ikL: [0.16, 0, 0.16], ikR: [-0.16, 0, -0.18] } },
+  throwGrab: { s: { root: [0, -0.08, 0.06], hips: [8, -10, 0], chest: [8, 0, 0], head: [-10, 10, 0], lArm: [-80, 30, 20], lFore: [-50, 0, 0], rArm: [-80, -20, -20], rFore: [-50, 0, 0] } },
+  throwToss: { s: { root: [0, -0.1, 0.06], hips: [4, 70, 0], chest: [-10, 30, 0], head: [-10, -20, 0], lArm: [-150, -10, 30], lFore: [-20, 0, 0], rArm: [-150, 10, -30], rFore: [-20, 0, 0] } },
+  throwSlam: { s: { root: [0, -0.24, 0.1], hips: [30, 0, 0], chest: [30, 0, 0], head: [10, 0, 0], lArm: [-60, 20, 20], lFore: [-20, 0, 0], rArm: [-60, -20, -20], rFore: [-20, 0, 0] } },
+};
+
+/* time token -> frame */
+function atkTime(tok, m) {
+  if (typeof tok === 'number') return tok;
+  const su = m.startup, ae = m.startup + m.active;
+  if (tok === 'w') return Math.max(1, Math.round(su * 0.55));
+  if (tok === 's') return su;
+  if (tok === 'a') return ae;
+  if (tok === 'e') return m.total;
+  return 0;
+}
+
+/** Build keyframe clip for a move given the fighter's style. */
+function buildAttackClip(animId, style, m, D) {
+  const A = ATK[animId] || ATK.jab;
+  const baseName = m.posture === 'crouch' ? 'crouch' : m.posture === 'air' ? 'air' : (A.base || 'stand');
+  const base = baseName === 'crouch' ? genPose('crouch', style, D) : baseName === 'air' ? genPose('jumpFall', style, D) : stanceBase(style);
+  const keys = [{ f: 0, P: base }];
+  if (A.keys) {
+    for (const [tok, part] of A.keys) keys.push({ f: atkTime(tok, m), P: over(base, part), e: 'out' });
+    const last = keys[keys.length - 1];
+    keys.push({ f: Math.max(last.f + 1, m.startup + m.active), P: last.P });
+  } else {
+    if (A.w) keys.push({ f: atkTime('w', m), P: over(base, A.w), e: 'inout' });
+    const S = over(base, A.s || {});
+    keys.push({ f: Math.max(atkTime('w', m) + 1, m.startup), P: S, e: 'out' });
+    keys.push({ f: m.startup + m.active, P: S });
+  }
+  const endPose = m.endPose === 'crouch' ? genPose('crouch', style, D) : base;
+  keys.push({ f: Math.max(keys[keys.length - 1].f + 1, m.total), P: endPose, e: 'inout' });
+  keys.sort((a, b) => a.f - b.f);
+  return { keys, proc: A.proc || null };
+}
+const EASE = { out: easeOut, in: easeIn, inout: easeInOut, linear: t => t };
+function evalClip(clip, f, out) {
+  const k = clip.keys;
+  if (f <= k[0].f) return Pose.copy(out, k[0].P);
+  for (let i = 0; i < k.length - 1; i++) {
+    if (f < k[i + 1].f) {
+      const t = (f - k[i].f) / Math.max(1e-6, k[i + 1].f - k[i].f);
+      return Pose.lerp(out, k[i].P, k[i + 1].P, (EASE[k[i + 1].e] || easeInOut)(t));
+    }
+  }
+  return Pose.copy(out, k[k.length - 1].P);
+}
