@@ -215,6 +215,7 @@ function drawPortrait(ctx, x, y, size, look, o = {}) {
   // cel shadow: near cheek & under hair
   const shPoly = [[face[0][0] + 1, face[0][1]], [29, 46], [31, 58], [36, 66], [44, 72], [40, 62], [36, 50], [36, 36]];
   fillStroke(shPoly, skinSh, 0);
+  if (spec.face === 'warrior') { ctx.strokeStyle = rgba(skinSh, 0.95); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(38, 55); ctx.lineTo(43, 66); ctx.lineTo(47, 71); ctx.stroke(); ctx.beginPath(); ctx.moveTo(66, 54); ctx.lineTo(62, 65); ctx.stroke(); }   // hard cheek planes
   if (spec.face === 'gaunt') { ctx.strokeStyle = rgba(skinSh, 0.95); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(40, 58); ctx.quadraticCurveTo(43, 64, 44, 69); ctx.stroke(); ctx.beginPath(); ctx.moveTo(64, 57); ctx.quadraticCurveTo(62, 63, 61, 68); ctx.stroke(); }   // hollow cheeks
   tone(shPoly, rgba(celShadow(skin, 0.6), 0.35));
   fillStroke([[56, 74], [64, 66], [68, 58], [64, 66], [58, 72]], skinSh, 0);
@@ -253,6 +254,7 @@ function drawPortrait(ctx, x, y, size, look, o = {}) {
   if (spec.scar === 'cheek') { ctx.beginPath(); ctx.moveTo(34, 58); ctx.lineTo(42, 62); ctx.stroke(); }
   if (spec.scar === 'nose') { ctx.fillStyle = '#f4ece0'; ctx.fillRect(48, 54, 14, 4); ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.strokeRect(48, 54, 14, 4); }
   if (spec.scar === 'cross') { ctx.beginPath(); ctx.moveTo(32, 54); ctx.lineTo(42, 64); ctx.moveTo(42, 54); ctx.lineTo(32, 64); ctx.stroke(); }
+  if (spec.scar === 'slash') { ctx.strokeStyle = celShadow(skin, 0.62); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(32, 44); ctx.lineTo(39, 60); ctx.lineTo(44, 78); ctx.lineTo(47, 92); ctx.stroke(); ctx.strokeStyle = rgba(mixHex(skin, '#ffffff', 0.25), 0.8); ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(33.3, 44); ctx.lineTo(40.5, 60); ctx.lineTo(45.5, 78); ctx.stroke(); ctx.strokeStyle = '#b8586a'; ctx.lineWidth = 1.4; }
   if (spec.scar === 'stitches') { ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(66, 44); ctx.lineTo(64, 62); ctx.stroke(); for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(63, 46 + i * 4); ctx.lineTo(68, 47 + i * 4); ctx.stroke(); } }
   if (spec.facePaint === 'warpaint') { ctx.fillStyle = C.accent; fillStroke([[32, 56], [44, 56], [43, 59], [32, 60]], C.accent, 0); fillStroke([[56, 56], [66, 55], [66, 58], [57, 59]], C.accent, 0); }
   if (spec.facePaint === 'tiger') { ctx.strokeStyle = INK; ctx.lineWidth = 1.6; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(30, 52 + i * 5); ctx.lineTo(38, 54 + i * 5); ctx.stroke(); ctx.beginPath(); ctx.moveTo(70, 50 + i * 5); ctx.lineTo(64, 52 + i * 5); ctx.stroke(); } }
@@ -346,6 +348,7 @@ function faceOutline(shape, build) {
     gaunt: [[35, 26], [30, 38], [32, 53], [35, 66], [44, 77], [53, 81], [61, 73], [66, 61], [68, 46], [67, 30], [58, 20], [44, 19]],
     pear: [[36, 28], [31, 40], [29, 55], [30, 67], [40, 76], [54, 77], [65, 73], [71, 62], [71, 47], [67, 32], [58, 23], [45, 22]],
     boxy: [[32, 29], [27, 40], [27, 55], [29, 67], [40, 74], [56, 75], [66, 71], [72, 61], [73, 46], [71, 32], [59, 23], [44, 22]],
+    warrior: [[33, 27], [28, 39], [30, 53], [35, 65], [45, 78], [57, 80], [64, 71], [69, 58], [71, 44], [69, 30], [58, 20], [44, 19]],
   }[shape] || null;
   const f = (F || [[34, 28], [29, 40], [30, 54], [35, 65], [44, 74], [53, 77], [62, 71], [68, 60], [70, 46], [68, 32], [58, 22], [44, 21]]).map(p => p.slice());
   if (heavy) f.forEach(p => { if (p[1] > 50) p[0] += (p[0] < 50 ? -2 : 2); });
@@ -521,6 +524,12 @@ function drawHairBack(ctx, style, hair, sh, hi, curve, fillStroke, rng) {
       fillStroke(pts.map(([x, y], i) => sc(i % 2 ? [x + rng.range(-1, 1), y + rng.range(-1, 1)] : [x, y])), hair);
       for (const q of [[[18, 64], [15, 81], [12, 63], [17, 58]], [[8, 53], [-1, 47], [8, 40], [14, 46]], [[1, 6], [17, 11], [14, 20], [10, 25]]]) fillStroke(q.map(sc), sh, 0); break;
     }
+    case 'wild': { // huge spiky mop: spikes flaring up and out on every side, chunky locks behind the ears, ears left clear
+      const pts = [[28, 50], [23, 62], [25, 71], [16, 63], [11, 73], [9, 57], [0, 55], [7, 45], [-5, 35], [9, 30], [-1, 16], [15, 17], [8, 1], [24, 8], [26, -8], [38, 2], [44, -11], [52, -1], [60, -11], [65, 1], [76, -7], [76, 8], [92, 1], [86, 16], [102, 16], [90, 28], [101, 38], [87, 39], [93, 51], [80, 49], [81, 63], [74, 51]];
+      const sc = ([x, y]) => [50 + (x - 50) * 0.8, 34 + (y - 34) * 0.86];
+      fillStroke(pts.map(([x, y], i) => sc(i % 2 ? [x + rng.range(-1.2, 1.2), y + rng.range(-1.2, 1.2)] : [x, y])), hair);
+      for (const q of [[[16, 63], [11, 73], [9, 57], [17, 56]], [[7, 45], [-5, 35], [9, 30], [13, 40]], [[-1, 16], [15, 17], [13, 25]], [[8, 1], [24, 8], [20, 14]]]) fillStroke(q.map(sc), sh, 0); break;
+    }
     case 'fringe': { // compact messy dome: short spikes on top, close sides, ears showing
       const pts = [[28, 58], [25, 47], [21, 42], [23, 32], [17, 25], [26, 20], [24, 10], [34, 13], [38, 3], [46, 9], [52, 1], [58, 8], [66, 3], [68, 13], [78, 11], [75, 21], [83, 25], [77, 33], [79, 42], [75, 46], [72, 56]];
       fillStroke(pts.map(([x, y], i) => i % 2 ? [x + rng.range(-0.8, 0.8), y + rng.range(-0.8, 0.8)] : [x, y]), hair);
@@ -588,6 +597,17 @@ function drawHairFront(ctx, style, hair, sh, hi, curve, fillStroke, rng, spec) {
       ctx.strokeStyle = hi; ctx.lineWidth = 1.4; ctx.beginPath();
       [[36, 25], [39, 21.5], [41, 24.5], [44, 20.5], [46, 24], [50, 20], [52, 23], [56, 20], [58, 23], [61, 21]].forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
       strands([[44, 28, 45, 32, 43, 35], [52, 27, 53, 32, 51, 35], [60, 27, 61, 31, 59, 34]]); break;
+    }
+    case 'wild': { // spiky bangs hanging to the brows in thick points, big spikes bursting off the crown, double zig-zag shine
+      const tips = [[76, 49], [72, 36], [69, 46], [65, 34], [62, 44], [58, 32], [55, 45], [51, 32], [48, 49], [45, 33], [42, 44], [38, 33], [35, 44], [32, 36], [30, 52]];
+      fillStroke([[28, 48], [25, 29], [32, 15], [50, 9], [68, 15], [76, 28], [77, 40]].concat(tips.map(([x, y], i) => [x + (i % 2 ? 0 : rng.range(-0.8, 0.8)), y + (i % 2 ? 0 : rng.range(-1, 1))])), hair);
+      for (const [x, y, dx, dy] of [[31, 21, -12, -9], [37, 16, -8, -13], [45, 12, -3, -15], [54, 11, 3, -15], [62, 13, 8, -13], [69, 19, 13, -9]]) fillStroke([[x - 3.5, y + 2.5], [x + dx, y + dy], [x + 3.5, y + 1.5]], hair, 1.4);
+      fillStroke([[34, 22], [50, 16], [67, 22], [60, 28], [40, 28]], sh, 0);
+      for (const [pts, w, col] of [[[[34, 27], [37, 22], [40, 26], [43, 20.5], [46, 25], [50, 19], [53, 24], [57, 19], [60, 24], [63, 20], [66, 24]], 1.6, hi],
+        [[[39, 37], [42, 33], [45, 37], [48, 32.5], [51, 37], [54, 32.5], [57, 36], [60, 32]], 1, rgba(hi, 0.55)]]) {
+        ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+      }
+      strands([[42, 30, 43, 38, 41, 45], [50, 29, 51, 40, 49, 50], [58, 29, 59, 37, 57, 44], [66, 30, 68, 39, 69, 47]]); break;
     }
     case 'shaggy': { // long jagged fringe over the whole forehead to the brows, a long lock between the eyes, grey zig-zag shine
       const tips = [[77, 58], [72, 40], [70, 52], [66, 37], [63, 50], [59, 35], [56, 49], [52, 36], [50, 57], [47, 36], [44, 50], [41, 35], [38, 48], [35, 37], [32, 52]];

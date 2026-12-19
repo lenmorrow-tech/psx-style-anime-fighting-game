@@ -126,10 +126,10 @@ class IntroScene {
     this.stage = buildStage(this.stageId); this.scene.add(this.stage.group);
     this.cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 150);
     // always show the newest crew, then a shuffled pick of the rest
-    const fresh = ['sora', 'dozer', 'echo'].map(id => ROSTER_BY_ID[id]).filter(Boolean);
+    const fresh = ['braxton', 'sora', 'dozer', 'echo'].map(id => ROSTER_BY_ID[id]).filter(Boolean);
     const rest = ROSTER.filter(d => !d.boss && !fresh.includes(d));
     for (let i = rest.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [rest[i], rest[j]] = [rest[j], rest[i]]; }
-    this.cards = rest.slice(0, 5).concat(fresh);
+    this.cards = rest.slice(0, 4).concat(fresh);
     for (let i = this.cards.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]]; }
     this.models = new Map(); this.P = Pose.make(); this.cur = null;
     this.drops = Array.from({ length: 70 }, (_, i) => ({ x: Math.random() * UI_W, y: Math.random() * UI_H, v: 0.6 + Math.random() * 2, c: PAINT_COLS[i % PAINT_COLS.length], r: 1 + Math.random() * 2.5 }));
@@ -794,6 +794,10 @@ const ENDINGS = {
     'Echo records the Black Sun\'s last groan on his sampler and drops it into the mix before the crowd has even finished cheering.',
     'At the block party in Jamestown the defeat plays on a loop, remixed. By sunrise the whole city is dancing, and the old king is just a sample in somebody else\'s song.',
     '"Read the crowd. Wait for the drop. Then hit everything at once."'] },
+  braxton: { title: 'NO JUDGES NEEDED', beats: [
+    'The Black Sun hits the canvas and does not get up. Braxton stands over him for a long second, then offers a wrapped hand. The old king does not take it.',
+    'Back in Detroit the Iron Pit fills up every Friday. Kids from three neighborhoods train under Braxton for free: boxing on Mondays, Muay Thai on Wednesdays, wrestling until they can\'t stand.',
+    '"Everybody wants the belt. Nobody wants the rounds that come before it."'] },
   vanta: { title: 'THE BLACK SUN RISES', beats: [
     'The last challenger falls. The Black Sun does not even look down.',
     'The throne waits, as it always has. The underground learns its oldest lesson one more time: nobody takes the crown.',

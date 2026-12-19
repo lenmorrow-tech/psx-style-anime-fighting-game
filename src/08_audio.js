@@ -287,6 +287,10 @@ const THEMES = {
     drums: { k: 'x.....x.x.....x.', s: '....x.......x...', h: 'xxxxxxxxxxxxxxxx', gs: '..........x.....', p: 'x..x..x...x..x..' },
     bass: 'c..c..7.c...a.c.', bassKind: 'funk', comp: '..x..x....x..x..', compInst: 'rhodes', stab: 'x.........x.....', scratch: [7, 15],
     lead: ['j.m.o...m.j.h...', 'f...h.f.c.......', 'o.r.o.m.j...m.o.', 'm...j...h.f.c...'], leadKind: 'sax', arr: ['dbc', 'dbcl', 'dbcls', 'dbcl'] },
+  braxton: { bpm: 140, swing: 0.04, root: 40, prog: [[0, 'm'], [0, 'm'], [3, 'M'], [-2, 'M'], [0, 'm'], [0, 'm'], [5, 'm'], [-2, '7']],   // fight-night walkout: heavy 808s, distorted bass, war-drum stabs
+    drums: { k: 'x.....x...x.....|x.....x.x.x...x.', s: '....x.......x...|....x.......x.xx', h: 'x.x.x.x.x.x.xxx.', gs: '..x.......x.....' },
+    bass: 'c...c.7.c...c.a.', bassKind: 'dist', comp: 'x.......x.......', compInst: 'stab', stab: 'x.....x.....x...', stabLow: true,
+    lead: ['j...j.h.j...m...', 'o...m...j.......', 'j...j.h.j...m.o.', 'r...o...m...j...'], leadKind: 'square', arr: ['dbc', 'dbcl', 'dbcls', 'dbcl'] },
   custom: { bpm: 112, swing: 0.1, root: 47, prog: [[0, 'm7'], [3, 'maj7'], [5, 'm7'], [7, '7s9']],
     drums: { k: 'x.....x...x.....', s: '....x.......x...', h: 'x.x.x.x.xxx.x.x.', gs: '.......x........' },
     bass: 'c..c..7.a.c...7.', bassKind: 'funk', comp: 'x..x....x..x....', compInst: 'stab', lead: ['c...f...h...j...', 'm...j...h.......', 'c...f...h...m...', 'j.......h.......'], leadKind: 'square', arr: ['dbc', 'dbcl'] },

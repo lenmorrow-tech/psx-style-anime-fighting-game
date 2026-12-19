@@ -4,7 +4,7 @@
    orbiting camera angles, multi-hit choreography and a big finisher.
    ========================================================================== */
 
-const CINE_DMG = { flurry: 470, titan: 520, wheel: 460, eclipse: 500, knockout: 480, riot: 470, cypher: 470, crane: 480, lucha: 520, bancho: 510, roda: 480, tag: 480, skyline: 480, dohyo: 520, mixtape: 480 };
+const CINE_DMG = { flurry: 470, titan: 520, wheel: 460, eclipse: 500, knockout: 480, riot: 470, cypher: 470, crane: 480, lucha: 520, bancho: 510, roda: 480, tag: 480, skyline: 480, dohyo: 520, mixtape: 480, octagon: 490 };
 /** DOZER's overhead press: both arms locked straight up, wide base */
 const SUMO_LIFT = { root: [0, -0.1, 0], hips: [6, -40, 0], chest: [-12, 14, 0], head: [-26, 20, 0], lArm: [-172, 0, 22], lFore: [-26, 0, 0], lHand: [-30, 0, 0], rArm: [-172, 0, -22], rFore: [-26, 0, 0], rHand: [-30, 0, 0], ikL: [0.23, 0, 0.2], ikR: [-0.23, 0, -0.18] };
 const _atkPoseCache = new Map();
@@ -33,7 +33,7 @@ class Cine {
     const room = this.dir > 0 ? STAGE_HALF - 2.4 : -STAGE_HALF + 2.4;
     if ((this.dir > 0 && att.x > room) || (this.dir < 0 && att.x < room)) this.x0 = room;
     for (const p of B.projectiles) B.removeProj(p); B.projectiles.length = 0;
-    this.len = { flurry: 250, titan: 230, wheel: 230, eclipse: 260, knockout: 240, riot: 230, cypher: 235, crane: 240, lucha: 225, bancho: 235, roda: 240, tag: 245, skyline: 240, dohyo: 232, mixtape: 240 }[this.type] || 240;
+    this.len = { flurry: 250, titan: 230, wheel: 230, eclipse: 260, knockout: 240, riot: 230, cypher: 235, crane: 240, lucha: 225, bancho: 235, roda: 240, tag: 245, skyline: 240, dohyo: 232, mixtape: 240, octagon: 245 }[this.type] || 240;
     SFX.play('ultimate');
     B.stage.hype(1.5);
   }
@@ -520,6 +520,52 @@ class Cine {
       }
       if (t > 208) a.cinePose.set(Pose.from(WIN_POSES.dj[0], stanceBase(a.style)));
       this.setCam(a.x - d * 1.6, 1.0, 4.6, a.x + d * 1.5, 1.2, 0, 38, 0.12);
+    }
+  }
+  /* BRAXTON: superman punch, Thai clinch knees, a double-leg slam, ground and pound, then the finish */
+  run_octagon(t, a, v, d, S) {
+    const x0 = this.x0, JADE = '#3cff5a', N = 20;
+    if (t < 22) { // the superman punch that started it
+      a.x = lerp(a.x, x0, 0.2); v.x = a.x + d * this.gap;
+      atkPose(a, 'straight', clamp(t / 10, 0, 1), a.cinePose); a.y = t < 12 ? Math.sin(t / 12 * Math.PI) * 0.25 : 0;
+      v.cinePose.set(genPose('hitHigh', v.style, v.D));
+      if (t === 10) { this.hit(N, { col: JADE }); this.B.fx.ring(v.x, 1.3, JADE, 1.4); }
+      this.setCam(a.x - d * 1.4, 1.2, 3.4, (a.x + v.x) / 2, 1.25, 0, 34);
+    } else if (t < 96) { // plum clinch: both hands behind the head, knees driven up into the body
+      a.y = 0; v.x = lerp(v.x, a.x + d * this.gap * 0.72, 0.3);
+      const i = Math.floor((t - 22) / 9), k = ((t - 22) % 9) / 9;
+      atkPose(a, 'knee', k < 0.5 ? k * 2 : 1 - (k - 0.5) * 1.4, a.cinePose);
+      Pose.add(a.cinePose, 'lArm', -40, 0, -24); Pose.add(a.cinePose, 'rArm', -40, 0, 24); Pose.add(a.cinePose, 'lFore', -30, 0, 0); Pose.add(a.cinePose, 'rFore', -30, 0, 0);   // hands locked behind the neck
+      v.cinePose.set(genPose('hitMid', v.style, v.D)); Pose.add(v.cinePose, 'chest', 18 + Math.sin(t * 0.7) * 6, 0, 0); Pose.add(v.cinePose, 'head', 12, 0, 0);
+      if ((t - 22) % 9 === 4) { this.hit(N, { dy: -0.25, col: i % 2 ? JADE : '#ffe04a' }); if (i % 3 === 2) this.B.shake(5); }
+      const ang = (t - 22) * 0.028 * d;
+      this.setCam(a.x + d * 0.4 + Math.sin(ang) * 2.7, 1.0, Math.cos(ang) * 2.7 + 0.4, (a.x + v.x) / 2, 1.1, 0, 38, 0.12);
+    } else if (t < 122) { // shoot the double leg, lift, and drive them through the canvas
+      const k = (t - 96) / 26;
+      if (k < 0.3) { a.cinePose.set(genPose('crouch', a.style, a.D)); Pose.add(a.cinePose, 'chest', 24, 0, 0); Pose.add(a.cinePose, 'lArm', -50, 0, 0); Pose.add(a.cinePose, 'rArm', -50, 0, 0); a.x = lerp(a.x, v.x - d * 0.45 * S, 0.3); v.cinePose.set(genPose('grabbed', v.style, v.D)); }
+      else { atkPose(a, k < 0.7 ? 'throwGrab' : 'throwSlam', 1, a.cinePose); const q = (k - 0.3) / 0.7; v.x = lerp(v.x, a.x + d * 0.8 * S, 0.3); v.y = Math.sin(q * Math.PI) * 0.7 * S; v.cinePose.set(genPose('thrown', v.style, v.D)); v.cineRot = q * 90; }
+      if (t === 96) this.B.fx.dust(a.x, 0, d, 1.2);
+      this.setCam(a.x + d * 2.2, 0.45, 3.9, (a.x + v.x) / 2, 0.9, 0, 44, 0.25);
+    } else if (t < 200) { // mounted ground and pound
+      if (t === 122) { this.hit(N, { dy: -0.9, col: JADE }); this.B.fx.dust(v.x - 0.6, 0, -1, 2.4); this.B.fx.dust(v.x + 0.6, 0, 1, 2.4); this.B.shake(12); this.B.fx.pop('TAKEDOWN!', v.x, 2.2, { color: JADE, len: 50 }); }
+      v.y = 0; v.cineRot = 0; v.cinePose.set(genPose('lie', v.style, v.D));
+      a.x = lerp(a.x, v.x - d * 0.2 * S, 0.25);
+      a.cinePose.set(genPose('crouch', a.style, a.D)); Pose.add(a.cinePose, 'chest', 22, 0, 0); Pose.add(a.cinePose, 'head', 10, 0, 0);
+      const ph = (t - 122) % 7 / 7, side = Math.floor((t - 122) / 7) % 2, w = ph < 0.45 ? ph / 0.45 : 1 - (ph - 0.45) / 0.55;
+      Pose.add(a.cinePose, side ? 'rArm' : 'lArm', -150 + w * 110, 0, 0); Pose.add(a.cinePose, side ? 'rFore' : 'lFore', -120 + w * 110, 0, 0);
+      Pose.add(a.cinePose, side ? 'lArm' : 'rArm', -60, 0, 0); Pose.add(a.cinePose, side ? 'lFore' : 'rFore', -110, 0, 0);
+      Pose.add(v.cinePose, 'head', 0, Math.sin(t * 0.9) * 22, 0);
+      if (t >= 130 && (t - 122) % 7 === 3 && t < 196) { this.hit(N, { dy: -0.95, dx: d * 0.1, col: side ? JADE : '#ffe04a' }); this.B.fx.burst(v.x, 0.3, JADE, 3, 0.03); }
+      const ang = (t - 122) * 0.02 * d;
+      this.setCam(a.x + d * 0.6 + Math.sin(ang) * 2.2, 2.3, Math.cos(ang) * 2.2 + 0.8, v.x, 0.35, 0, 42, 0.12);
+      a.auraT = 20;
+    } else { // one last hammer fist from full height, then he stands and walks off
+      const k = clamp((t - 200) / 8, 0, 1);
+      if (t < 216) { a.cinePose.set(genPose('crouch', a.style, a.D)); Pose.add(a.cinePose, 'chest', 10 + k * 20, 0, 0); Pose.add(a.cinePose, 'rArm', -170 + k * 130, 0, 0); Pose.add(a.cinePose, 'rFore', -40 + k * 30, 0, 0); }
+      if (t === 207) { this.hit(N, { final: true, col: JADE, dy: -0.95 }); this.B.fx.ring(v.x, 0.2, JADE, 6); this.B.fx.burst(v.x, 0.4, '#ffffff', 22, 0.1); this.B.fx.dust(v.x, 0, d, 2.6); this.B.fx.pop('TKO!', v.x, 2.4, { color: JADE, len: 64 }); }
+      v.y = 0; v.cinePose.set(genPose('lie', v.style, v.D));
+      if (t >= 216) { a.x = lerp(a.x, v.x - d * 1.2, 0.1); a.cinePose.set(Pose.from(WIN_POSES.mma[0], stanceBase(a.style))); }
+      this.setCam(a.x - d * 1.5, 1.3, 4.6, (a.x + v.x) / 2, 0.8, 0, 38, 0.1);
     }
   }
   finish() {

@@ -249,6 +249,19 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
     const y = bottom === 'shorts' ? -0.2 : -0.1, pk = D.pantsK || 1;
     ring(J[p + 'Thigh'], [{ y: y + 0.03, rx: D.rTh * 1.08 * pk, rz: D.rTh * 1.12 * pk }, { y, rx: D.rTh * 1.16 * pk, rz: D.rTh * 1.2 * pk }, { y: y - 0.01, rx: D.rTh * 1.06 * pk, rz: D.rTh * 1.1 * pk }], REG.pelvis, 8, { vmap: v => 0.05 + v * 0.3 });
   }
+  if (bottom === 'fightshorts') for (const p of ['l', 'r']) { // loose flared fight-shorts leg ending mid-thigh over the leggings
+    const pk = D.pantsK || 1, yT = -0.16, rT = D.rTh * 0.98 * pk * 1.1, yK = -D.thigh + 0.06, rK = D.rCalf * 1.1 * Math.max(1, pk * 0.98) * 1.1;
+    const legR = y => y > yT ? lerp(D.rTh * pk, rT, clamp(y / yT, 0, 1)) : lerp(rT, rK, clamp((y - yT) / (yK - yT), 0, 1));
+    const tv = y => (y + D.thigh + 0.042) / (0.102 + D.thigh);   // joint-space y -> thigh-texture v
+    const y1 = -0.07, y2 = -D.thigh + 0.21, y3 = -D.thigh + 0.17;
+    ring(J[p + 'Thigh'], [{ y: y1, rx: legR(y1) + 0.004, rz: legR(y1) * 1.04 + 0.004 }, { y: y2, rx: legR(y2) + 0.022, rz: legR(y2) * 1.04 + 0.024 }, { y: y3, rx: legR(y2) + 0.028, rz: legR(y2) * 1.04 + 0.03 }],
+      REG.thigh, 12, { vmap: v => tv(lerp(y3, y1, v)), ...(p === 'r' ? { u0: 1, u1: 0 } : {}) });
+  }
+  if (['shorts', 'trunks', 'tattered', 'fightshorts', 'skirt', 'plaidskirt'].includes(bottom) && (feet === 'shinwraps')) for (const p of ['l', 'r']) { // the bulk of the shin wraps over a bare calf
+    const rc = D.rCalf, yA = -D.shin * 0.55, yB = -D.shin + 0.01, tv = y => (y + D.shin + 0.032) / (D.shin + 0.074);
+    ring(J[p + 'Shin'], [{ y: yA, rx: rc * 0.93, rz: rc * 0.9, rzb: rc * 1.06 }, { y: -D.shin + 0.075, rx: rc * 0.7, rz: rc * 0.67 }, { y: yB, rx: rc * 0.68, rz: rc * 0.63 }],
+      REG.calf, 8, { vmap: v => tv(lerp(yB, yA, v)), ...(p === 'r' ? { u0: 1, u1: 0 } : {}) });
+  }
   if (bottom === 'tattered') for (const p of ['l', 'r']) { // loose cut-off leg ending just above the knee in a torn, uneven edge
     const pk = D.pantsK || 1, yT = -0.16, rT = D.rTh * 0.98 * pk * 1.1, yK = -D.thigh + 0.06, rK = D.rCalf * 1.1 * Math.max(1, pk * 0.98) * 1.1;
     const legR = y => lerp(rT, rK, clamp((y - yT) / (yK - yT), 0, 1));

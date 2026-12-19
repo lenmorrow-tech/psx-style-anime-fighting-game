@@ -22,6 +22,7 @@ const STYLE_STATS = {
   taekwondo: { hp: 950, walkF: 0.048, walkB: 0.04, dashF: 15, dashFv: 0.115, dashB: 16, dashBv: 0.085, jvy: 0.184, jvx: 0.058, grav: 0.0093, def: 1.03, pw: 0.98 },
   sumo: { hp: 1180, walkF: 0.032, walkB: 0.026, dashF: 20, dashFv: 0.085, dashB: 24, dashBv: 0.05, jvy: 0.158, jvx: 0.042, grav: 0.0086, def: 0.9, pw: 1.1 },
   dj: { hp: 990, walkF: 0.045, walkB: 0.037, dashF: 16, dashFv: 0.105, dashB: 18, dashBv: 0.078, jvy: 0.174, jvx: 0.052, grav: 0.009, def: 1.01, pw: 1 },
+  mma: { hp: 1060, walkF: 0.044, walkB: 0.035, dashF: 17, dashFv: 0.1, dashB: 19, dashBv: 0.074, jvy: 0.17, jvx: 0.05, grav: 0.0091, def: 0.96, pw: 1.06 },
   boss: { hp: 1400, walkF: 0.04, walkB: 0.034, dashF: 18, dashFv: 0.1, dashB: 18, dashBv: 0.08, jvy: 0.17, jvx: 0.05, grav: 0.0086, def: 0.85, pw: 1.12 },
 };
 
@@ -269,6 +270,25 @@ const ROSTER = [
     normals: {}, cmd: [{ input: '6HP', id: 'hammerOH' }],
     specials: [{ id: 'bassDrop', input: '236P', modern: 'N' }, { id: 'hypeUpper', input: '623P', modern: 'D' }, { id: 'crossfade', input: '214K', modern: 'B' }, { id: 'rewind', input: '214P', modern: 'F' }],
     super: 'dropTheBass', ultimate: 'finalMix', theme: 'echo', stage: 'soundclash',
+  },
+  {
+    id: 'braxton', name: 'BRAXTON', full: "Braxton 'The Jade Titan' Kane", title: 'Jade Titan', style: 'mma', origin: 'Detroit, USA', color: '#3cff5a',
+    bio: 'Seven feet tall and green as jade. Braxton learned to box in a Detroit basement gym, learned Muay Thai and kickboxing in a Bangkok camp, then took all of it into cages nobody filmed. The scar from his temple to his chest is from the only fight he ever lost.',
+    quotes: ['Tap or nap. Your call.', 'Eight limbs. You blocked two.', 'You hit like a warm-up round.'],
+    spec: { body: { build: 'giant', height: 1.07, arms: 1.04 }, face: 'warrior', eyes: 'fierce', brows: 'thick', mouth: 'frown', scar: 'slash', hair: 'wild', headwear: 'none',
+      top: 'none', outer: 'none', bottom: 'fightshorts', belt: 'none', hands: 'wraps', feet: 'shinwraps', acc1: 'none' },
+    colors: { skin: '#4cc42a', hair: '#121218', eye: '#2fd04a', primary: '#16161c', secondary: '#16161c', accent: '#2fb83a', outer: '#16161c', wrap: '#18181e', metal: '#c8c8d0', glow: '#3cff5a' },
+    costumes: [{ name: 'Fight Night' },
+      { name: 'Thai Camp', spec: { bottom: 'trunks', headwear: 'headband', acc1: 'armband' }, colors: { secondary: '#c4202c', accent: '#ffd23a', wrap: '#f2efe6' } },
+      { name: 'Walkout', spec: { top: 'hoodie', bottom: 'sweats', feet: 'hightops' }, colors: { primary: '#16161c', secondary: '#16161c', accent: '#3cff5a' } }],
+    palettes: [{}, { secondary: '#c4202c', accent: '#ffd23a', wrap: '#c4202c', glow: '#ff3a3a' }, { secondary: '#0047ab', accent: '#f2efe6', wrap: '#f2efe6', glow: '#00c8ff' },
+      { secondary: '#f2efe6', accent: '#16a030', wrap: '#f2efe6', hair: '#2a2a30' }, { secondary: '#ffd23a', accent: '#14141c', wrap: '#14141c', glow: '#ffd23a' },
+      { secondary: '#6a0ad0', accent: '#3cff5a', wrap: '#6a0ad0', glow: '#c040ff' }, { secondary: '#14141c', accent: '#ff5a00', wrap: '#14141c', glow: '#ff8a1a', skin: '#2e9a3a' },
+      { secondary: '#14141c', accent: '#00e8d0', wrap: '#14141c', glow: '#00e8d0', skin: '#1f8a6a', eye: '#00e8d0' }, { secondary: '#a80c1e', accent: '#14141c', wrap: '#14141c', skin: '#9ae000', glow: '#9ae000' },
+      { secondary: '#14141c', accent: '#d0d0d8', wrap: '#14141c', skin: '#b07247', eye: '#3a2418', glow: '#ffffff' }],
+    normals: {}, cmd: [{ input: '6MK', id: 'kneeH' }, { input: '4HK', id: 'spinBack' }, { input: '6HP', id: 'overhand' }],
+    specials: [{ id: 'supermanPunch', input: '236P', modern: 'F' }, { id: 'titanUpper', input: '623P', modern: 'D' }, { id: 'clinchKnees', input: '236K', modern: 'N' }, { id: 'doubleLeg', input: '63214P', modern: 'B' }],
+    super: 'eightLimbs', ultimate: 'octagonFinish', theme: 'braxton', stage: 'pit',
   },
   {
     id: 'vanta', name: 'VANTA', full: 'Vanta, the Black Sun', title: 'Final Boss', style: 'boss', origin: 'The Eclipse', color: '#ff2a4a', boss: true,

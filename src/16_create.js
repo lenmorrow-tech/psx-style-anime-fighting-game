@@ -53,8 +53,8 @@ const SPECIAL_INPUTS = ['236P', '236K', '214P', '214K', '623P', '623K', '421P', 
 const CMD_INPUTS = ['6MP', '6HP', '6LK', '6MK', '6HK', '4MP', '4HP', '4MK', '4HK'];
 const MODERN_SLOTS = ['N', 'F', 'D', 'B'];
 const ROUTE_TOKENS = ['—', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'cLP', 'cMP', 'cHP', 'cLK', 'cMK', 'cHK', 'jMP', 'jHP', 'jMK', 'jHK', 'CMD', 'SP1', 'SP2', 'SP3', 'SP4', 'SUPER', 'ULT'];
-const THEME_IDS = ['custom', 'hayato', 'volt', 'grimm', 'pim', 'shiki', 'deuce', 'nova', 'bao', 'rook', 'tora', 'iara', 'moth', 'sora', 'dozer', 'echo', 'boss'];
-const PART_NAMES = { gi: 'Karate gi', torngi: 'Torn gi', sleevelessgi: 'Sleeveless gi', rolledgi: 'Rolled gi', tshirt: 'T-shirt', sportsbra: 'Sports bra', gipants: 'Gi pants', kenpo: 'Baggy gi pants', tattered: 'Tattered shorts', zori: 'Wrapped zori', capback: 'Backwards cap', blackbelt: 'Black belt', champ: 'Champion belt',
+const THEME_IDS = ['custom', 'hayato', 'volt', 'grimm', 'pim', 'shiki', 'deuce', 'nova', 'bao', 'rook', 'tora', 'iara', 'moth', 'sora', 'dozer', 'echo', 'braxton', 'boss'];
+const PART_NAMES = { gi: 'Karate gi', torngi: 'Torn gi', sleevelessgi: 'Sleeveless gi', rolledgi: 'Rolled gi', tshirt: 'T-shirt', sportsbra: 'Sports bra', gipants: 'Gi pants', kenpo: 'Baggy gi pants', tattered: 'Tattered shorts', fightshorts: 'Dragon fight shorts', shinwraps: 'Shin wraps', wild: 'Wild spikes', warrior: 'Warrior', slash: 'Long slash', zori: 'Wrapped zori', capback: 'Backwards cap', blackbelt: 'Black belt', champ: 'Champion belt',
   snapback: 'Snapback cap', durag: 'Durag', luchamask: 'Lucha mask', buttonup: 'Open shirt', qipao: 'Tang jacket', mesh: 'Mesh top', jersey: 'Jersey', turtleneck: 'Turtleneck', kimono: 'Kimono',
   bomber: 'Bomber jacket', leather: 'Leather jacket', varsity: 'Varsity jacket', haori: 'Haori', puffer: 'Puffer jacket', track: 'Track jacket', baggy: 'Baggy jeans', camo: 'Camo pants', ripped: 'Ripped jeans',
   chainbelt: 'Chain belt', mawashi: 'Mawashi', utility: 'Utility belt', mma: 'MMA gloves', hightops: 'High-tops', combat: 'Combat boots', wrestling: 'Wrestling boots', geta: 'Geta sandals', tabi: 'Tabi',

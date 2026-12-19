@@ -14,23 +14,23 @@ const POSE_LEN = JOINTS.length * 3 + 3;
 /* ---------- customization vocab (shared by roster + Create-a-Fighter) */
 const PARTS = {
   build: ['slim', 'athletic', 'toned', 'muscular', 'heavy', 'giant'],
-  face: ['oval', 'sharp', 'round', 'square', 'long', 'heart', 'diamond', 'vline', 'wide', 'chiseled', 'soft', 'gaunt', 'pear', 'boxy'],
+  face: ['oval', 'sharp', 'round', 'square', 'long', 'heart', 'diamond', 'vline', 'wide', 'chiseled', 'soft', 'gaunt', 'pear', 'boxy', 'warrior'],
   eyes: ['fierce', 'round', 'narrow', 'sleepy', 'glowing', 'cold', 'sharp', 'droopy', 'wide', 'hooded', 'cat', 'sparkle', 'beady', 'tired'],
   brows: ['thick', 'thin', 'angry', 'none', 'arched', 'bushy', 'slit', 'straight', 'worried'],
   mouth: ['neutral', 'smirk', 'frown', 'fangs', 'grin', 'gritted', 'pout', 'open', 'smile', 'snarl', 'tongue'],
-  scar: ['none', 'eye', 'cheek', 'nose', 'cross', 'stitches'],
+  scar: ['none', 'eye', 'cheek', 'nose', 'cross', 'stitches', 'slash'],
   facialHair: ['none', 'stubble', 'goatee', 'beard', 'mustache'],
   facePaint: ['none', 'warpaint', 'tiger', 'tears', 'kabuki', 'eyeblack', 'calavera'],
   hair: ['spiky', 'swept', 'ponytail', 'braid', 'twintails', 'mohawk', 'dreads', 'afro', 'bun', 'buzz', 'bald', 'long', 'slick', 'mane',
     'undercut', 'fauxhawk', 'pompadour', 'cornrows', 'topknot', 'spacebuns', 'bob', 'hime', 'wolf', 'curtains', 'messy', 'crop', 'shaggy', 'hightop',
-    'sidepart', 'pixie', 'sidetail', 'twists', 'fringe'],
+    'sidepart', 'pixie', 'sidetail', 'twists', 'fringe', 'wild'],
   headwear: ['none', 'headband', 'bandana', 'capback', 'snapback', 'beanie', 'durag', 'hood', 'shades', 'goggles', 'mask', 'luchamask', 'bucket'],
   top: ['none', 'gi', 'torngi', 'sleevelessgi', 'rolledgi', 'tank', 'tshirt', 'crop', 'bandage', 'hoodie', 'sportsbra', 'jersey', 'turtleneck', 'buttonup', 'qipao', 'mesh', 'harness', 'kimono', 'flannel', 'sweater'],
   outer: ['none', 'jacket', 'vest', 'coat', 'track', 'bomber', 'leather', 'varsity', 'haori', 'puffer', 'cape', 'denim', 'gakuran', 'parka', 'windbreaker'],
-  bottom: ['gipants', 'kenpo', 'hakama', 'cargo', 'shorts', 'tights', 'jeans', 'trunks', 'tattered', 'sweats', 'baggy', 'skirt', 'camo', 'ripped', 'trackpants', 'leatherpants', 'plaidskirt'],
+  bottom: ['gipants', 'kenpo', 'hakama', 'cargo', 'shorts', 'tights', 'jeans', 'trunks', 'tattered', 'fightshorts', 'sweats', 'baggy', 'skirt', 'camo', 'ripped', 'trackpants', 'leatherpants', 'plaidskirt'],
   belt: ['none', 'blackbelt', 'sash', 'leather', 'champ', 'rope', 'utility', 'chainbelt', 'mawashi'],
   hands: ['none', 'wraps', 'gloves', 'fingerless', 'bracers', 'mma', 'tape', 'claws', 'gauntlets', 'boxing'],
-  feet: ['barefoot', 'tape', 'sneakers', 'boots', 'sandals', 'tabi', 'hightops', 'combat', 'wrestling', 'geta', 'zori', 'slides', 'skate'],
+  feet: ['barefoot', 'tape', 'sneakers', 'boots', 'sandals', 'tabi', 'hightops', 'combat', 'wrestling', 'geta', 'zori', 'shinwraps', 'slides', 'skate'],
   acc: ['none', 'scarf', 'necklace', 'beads', 'shoulderpad', 'armband', 'chain', 'headphones', 'dogtags', 'earrings', 'tattoo', 'spikecollar'],
 };
 const SKIN_TONES = [
@@ -523,6 +523,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
       line(R, [[0.5, 0.5], [0.5, 0.05]], skinSh, 1);
       line(R, [[0.08, 0.7], [0.08, 0.2]], ink, 1); line(R, [[0.92, 0.7], [0.92, 0.2]], ink, 1); // shoulder blades / lats
     }
+    if (bare && spec.scar === 'slash' && !spec.body.bust) { line(R, [[0.64, 0.86], [0.5, 0.62], [0.36, 0.38]], celShadow(skinCol, 0.6), 2); line(R, [[0.655, 0.85], [0.515, 0.61], [0.375, 0.37]], mixHex(skinCol, '#ffffff', 0.2), 1); }   // the slash carries on across the chest
     if (has('tattoo')) { tattoo(R, 0.62, 0.55); tattoo(R, 0.05, 0.5, 0.8); }
     if (top === 'sportsbra' || (bare && spec.body.bust && top !== 'mesh')) {
       rect(R, 0, 0.45, 1, 0.78, A); line(R, [[0, 0.45], [1, 0.45]], ink, 1);
@@ -805,6 +806,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     const R = REG.pelvis;
     if (pantsList.includes(bottom)) pantsMat(R, 'pelvis');
     else if (bottom === 'trunks') { cloth(R, S, 2); rect(R, 0, 0.75, 1, 1, A); }
+    else if (bottom === 'fightshorts') { cloth(R, S, 3); sheen(R, S, { k: 0.25, us: [0.4, 0.6] }); rect(R, 0, 0.74, 1, 1, shade(S, 0.1)); line(R, [[0, 0.74], [1, 0.74]], celShadow(S, 0.5), 1); line(R, [[0, 0.8], [1, 0.8]], A, 1); }   // wide fight-shorts waistband
     else if (bottom === 'tattered') { cloth(R, S, 4); foldsOver(R, 4, 0.28); rect(R, 0, 0.84, 1, 1, shade(S, -0.12)); line(R, [[0, 0.84], [1, 0.84]], celShadow(S, 0.5), 1); for (const [u, v] of [[0.3, 0.45], [0.72, 0.3]]) { const [x, y] = regPx(R, u, v); ctx.fillStyle = rgba(shade(S, 0.35), 0.6); ctx.fillRect(x - 3, y - 2, 6, 3); } }
     else cloth(R, S, 3);
     if (DEN) { // five-pocket jean: waistband, scooped front pockets, coin pocket, J-fly, rivets, yoke + back pockets
@@ -977,12 +979,29 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
       if (bottom === 'kenpo') for (const [u, d] of [[0.3, 0.06], [0.46, -0.04], [0.62, 0.05], [0.8, -0.05]]) { seamL(R, [[u, 0.92], [u + d, 0.5], [u + d * 0.4, 0.05]], celShadow(S, 0.55)); seamL(R, [[u + 0.025, 0.85], [u + d + 0.02, 0.45]], rgba(shade(S, 0.28), 0.8)); }
     } else {
       skin(R); line(R, [[0.45, 0.9], [0.4, 0.3]], skinSh, 1); line(R, [[0.6, 0.85], [0.62, 0.35]], skinSh, 1);
-      const sk = SKIRTS.includes(bottom), v0 = bottom === 'trunks' ? 0.78 : sk ? 0.8 : bottom === 'tattered' ? 0.2 : 0.5;
+      const sk = SKIRTS.includes(bottom), v0 = bottom === 'trunks' ? 0.78 : sk ? 0.8 : bottom === 'tattered' ? 0.2 : bottom === 'fightshorts' ? 0 : 0.5;
       const sc = sk ? '#1a1418' : S;
       rect(R, 0, v0, 1, 1, sc); rect(R, 0, v0, 0.2, 1, celShadow(sc, 0.35)); rect(R, 0.8, v0, 1, 1, celShadow(sc, 0.35));
       line(R, [[0, v0], [1, v0]], ink, 1);
       if (bottom === 'shorts') { rect(R, 0.7, v0, 0.8, 1, A); stitch(R, [[0, v0 + 0.05], [1, v0 + 0.05]], celShadow(S, 0.45), 2); }
       if (bottom === 'trunks') rect(R, 0, v0, 1, v0 + 0.05, A);
+      if (bottom === 'fightshorts') { // loose satin fight shorts to mid-thigh, side slits, a dragon up the front, skin-tight leggings underneath to below the knee
+        const LG = mixHex(S, '#08080c', 0.45), vh = 0.42;
+        fill(R, LG); sheen(R, LG, { k: 0.35, us: [0.44, 0.56] }); rect(R, 0, 0, 0.14, vh, celShadow(LG, 0.3)); rect(R, 0.86, 0, 1, vh, celShadow(LG, 0.3));
+        rect(R, 0, 0, 1, 0.04, shade(LG, 0.12)); line(R, [[0, 0.04], [1, 0.04]], ink, 1);   // legging hem band at the knee
+        clipV(R, vh, 1, () => { cloth(R, S, 3); sheen(R, S, { k: 0.3, us: [0.42, 0.6] }); foldsOver(R, 4, 0.28); });
+        rect(R, 0, vh, 0.16, 1, celShadow(S, 0.3)); rect(R, 0.86, vh, 1, 1, celShadow(S, 0.3));
+        rect(R, 0, vh, 1, vh + 0.05, shade(S, 0.08)); line(R, [[0, vh], [1, vh]], ink, 1);
+        for (const d of [-0.02, 0.02]) line(R, [[0.75 + d, vh], [0.75 + d * 2.5, vh + 0.16]], ink, 1);   // side slit
+        { // dragon: S-curved body climbing the front of the leg, head at the top, claws and a spiky mane
+          const DC = A, DD = celShadow(A, 0.5), pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14; pts.push([0.6 + Math.sin(t * Math.PI * 2.2) * 0.07, lerp(vh + 0.06, 0.88, t)]); }
+          line(R, pts, DD, 5); line(R, pts, DC, 3);
+          for (const t of [0.3, 0.62]) { const i = Math.round(t * 14), [u, v] = pts[i]; line(R, [[u, v], [u + 0.07, v - 0.04]], DC, 2); line(R, [[u, v], [u - 0.06, v - 0.05]], DC, 2); }   // legs
+          for (let i = 3; i < 13; i += 2) { const [u, v] = pts[i]; line(R, [[u, v], [u - 0.035, v + 0.025]], DD, 1); }   // spines
+          const [hu, hv] = pts[14]; rect(R, hu - 0.05, hv - 0.02, hu + 0.06, hv + 0.07, DC); line(R, [[hu + 0.06, hv + 0.02], [hu + 0.1, hv - 0.01]], DC, 2); line(R, [[hu - 0.04, hv + 0.07], [hu - 0.09, hv + 0.1]], DC, 1); line(R, [[hu + 0.02, hv + 0.07], [hu + 0.05, hv + 0.11]], DC, 1);
+          rect(R, hu + 0.01, hv + 0.03, hu + 0.03, hv + 0.045, '#f8f0a0');   // eye
+        }
+      }
       if (bottom === 'tattered') { // knee-length cut-offs: worn cloth over the whole thigh, a torn hem, rips and loose threads
         clipV(R, v0, 1, () => { cloth(R, S, 4); foldsOver(R, 5, 0.3); });
         rect(R, 0, v0, 0.16, 1, celShadow(S, 0.3)); rect(R, 0.86, v0, 1, 1, celShadow(S, 0.3));
@@ -1028,8 +1047,10 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
         rect(R, 0, sv - 0.09, 1, sv - 0.065, A); rect(R, 0, sv - 0.05, 1, sv - 0.025, A); line(R, [[0, sv], [1, sv]], ink, 1);
       }
     }
+    if (bottom === 'fightshorts') { const LG = mixHex(S, '#08080c', 0.45); rect(R, 0, 0.8, 1, 1, LG); rect(R, 0, 0.8, 0.14, 1, celShadow(LG, 0.3)); rect(R, 0.86, 0.8, 1, 1, celShadow(LG, 0.3)); rect(R, 0, 0.8, 1, 0.83, shade(LG, 0.12)); line(R, [[0, 0.8], [1, 0.8]], ink, 1); }   // leggings end below the knee
     if (bottom !== 'hakama' && bottom !== 'kenpo') {
     if (f === 'tape' || f === 'zori') wraps(R, 0, f === 'zori' ? 0.2 : 0.24, C.wrap);
+    if (f === 'shinwraps') { wraps(R, 0, 0.56, C.wrap); line(R, [[0, 0.56], [1, 0.56]], celShadow(C.wrap, 0.5), 1); }   // wrapped from the ankle to mid-shin
     if (f === 'boots' || f === 'combat') {
       const bc = '#2a2024', top2 = f === 'combat' ? 0.5 : 0.42;
       clipV(R, 0, top2, () => leatherSkin(R, bc, { us: [0.3, 0.68], creases: 2, cv0: 0.05, cv1: top2 - 0.08 }));
@@ -1046,13 +1067,14 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
   {
     const R = REG.foot;
     const f = spec.feet;
-    if (f === 'barefoot' || f === 'tape' || f === 'sandals' || f === 'geta' || f === 'zori') {
+    if (f === 'barefoot' || f === 'tape' || f === 'sandals' || f === 'geta' || f === 'zori' || f === 'shinwraps') {
       skin(R);
       rect(R, 0, 0, 0.22, 1, skinSh);                                                      // sole
       for (let i = 0; i < 4; i++) line(R, [[0.56 + i * 0.045, 0.84], [0.56 + i * 0.045, 1]], skinSh, 1);   // toe splits
       rect(R, 0.25, 0.22, 0.3, 0.34, skinSh); rect(R, 0.94, 0.22, 1, 0.34, skinSh);         // ankle bones
       if (f === 'tape') wraps(R, 0.2, 0.6, C.wrap);
       if (f === 'sandals') { rect(R, 0, 0, 0.29, 1, '#5a3a22'); rect(R, 0.95, 0, 1, 1, '#5a3a22'); rect(R, 0, 0, 1, 0.12, '#5a3a22'); rect(R, 0.27, 0.52, 0.97, 0.64, '#7a5032'); line(R, [[0.27, 0.64], [0.97, 0.64]], '#3a2414', 1); }   // sole, heel strap, strap over the forefoot
+      if (f === 'shinwraps') { wraps(R, 0.1, 0.7, C.wrap); line(R, [[0.22, 0.7], [1, 0.7]], celShadow(C.wrap, 0.5), 1); rect(R, 0, 0, 0.22, 0.1, skinSh); }   // heel and instep wrapped, toes and ball of the foot bare
       if (f === 'zori') { // ankle + arch wrapped, toes bare, black thong from between the toes to both sides
         wraps(R, 0.14, 0.64, C.wrap); line(R, [[0.25, 0.64], [1, 0.64]], celShadow(C.wrap, 0.4), 1);
         for (const ue of [0.3, 0.93]) line(R, [[0.6, 0.86], [ue, 0.58]], '#141016', 3);
@@ -1269,6 +1291,7 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
     // cheek blush and cheekbone highlight
     ctx.fillStyle = T.blush; for (const s of [-1, 1]) { ctx.fillRect(cx + s * 12 - 3, ey + 4, 6, 1); ctx.fillRect(cx + s * 12 - 2, ey + 5, 4, 1); }
     ctx.fillStyle = rgba(T.hi, 0.6); ctx.fillRect(cx + 12, ey + 3, 3, 1);
+    if (spec.face === 'warrior') { ctx.fillStyle = rgba(T.sh, 0.8); for (const s of [-1, 1]) { for (let k = 0; k < 8; k++) ctx.fillRect(cx + s * (16 - k * 0.9) - (s < 0 ? 2 : 0), ey + 4 + k, 2, 1); ctx.fillRect(cx + s * 9 - (s < 0 ? 2 : 0), ey + 12, 3, 1); } }   // hard cheek planes under the cheekbones
     if (spec.face === 'gaunt') { ctx.fillStyle = rgba(T.sh, 0.75); for (const s of [-1, 1]) for (let k = 0; k < 6; k++) ctx.fillRect(cx + s * (14 - k * 0.5) - (s < 0 ? 2 : 0), ey + 6 + k, 2, 1); }   // hollow cheeks
   }
   if (spec.facePaint === 'calavera' && !lucha) {
@@ -1390,6 +1413,10 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
   if (spec.scar === 'cheek') { for (let i = 0; i < 8; i++) ctx.fillRect(cx - 14 + i, ey + 5 + (i >> 1), 1, 1); }
   if (spec.scar === 'nose') { ctx.fillStyle = '#efe8dc'; ctx.fillRect(cx - 4, ey + 4, 9, 2); }
   if (spec.scar === 'cross') { for (let i = 0; i < 7; i++) { ctx.fillRect(cx - 14 + i, ey + 3 + i, 1, 1); ctx.fillRect(cx - 8 - i, ey + 3 + i, 1, 1); } }
+  if (spec.scar === 'slash') { // one long old cut from the temple across the cheek to the jaw
+    const sc = celShadow(skin, 0.6), sl = mixHex(skin, '#ffffff', 0.22);
+    for (let i = 0; i < 20; i++) { const x = Math.round(cx - 19 + i * 0.6), y = ey - 7 + i; ctx.fillStyle = sc; ctx.fillRect(x, y, 2, 1); ctx.fillStyle = sl; ctx.fillRect(x + 2, y, 1, 1); }
+  }
   if (spec.scar === 'stitches') { ctx.fillStyle = ink; ctx.fillRect(cx + 10, ey + 2, 1, 9); for (let i = 0; i < 4; i++) ctx.fillRect(cx + 9, ey + 3 + i * 2, 3, 1); }
   // face paint
   if (spec.facePaint === 'warpaint') { ctx.fillStyle = C.accent; ctx.fillRect(cx - 14, ey + 3, 7, 2); ctx.fillRect(cx + 7, ey + 3, 7, 2); ctx.fillRect(cx - 1, ey - 12, 2, 8); }
@@ -1537,7 +1564,7 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
   const top = spec.top, outer = spec.outer, bottom = spec.bottom;
   const m = D.m;
   /* --- pelvis */
-  const pantsK = { gipants: 1.25, kenpo: 1.5, hakama: 1.7, cargo: 1.18, jeans: 1.08, tights: 1.0, shorts: 1.12, tattered: 1.14, trunks: 1.04, sweats: 1.16, baggy: 1.42, skirt: 1.04, camo: 1.18, ripped: 1.07, trackpants: 1.12, leatherpants: 1.03, plaidskirt: 1.04 }[bottom] || 1;
+  const pantsK = { gipants: 1.25, kenpo: 1.5, hakama: 1.7, cargo: 1.18, jeans: 1.08, tights: 1.0, shorts: 1.12, tattered: 1.14, fightshorts: 1.2, trunks: 1.04, sweats: 1.16, baggy: 1.42, skirt: 1.04, camo: 1.18, ripped: 1.07, trackpants: 1.12, leatherpants: 1.03, plaidskirt: 1.04 }[bottom] || 1;
   D.pantsK = pantsK;
   const HAK = bottom === 'hakama';
   if (HAK) add(J.hips, ringStack([   // hakama: pleated panels flare out from a high waist
@@ -1618,7 +1645,7 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
     ], 6, REG.hand, { capStart: true, capEnd: true, rot: Math.PI / 6 }));
     /* --- legs */
     const pk = pantsK;
-    const shortLeg = bottom === 'shorts' || bottom === 'trunks' || bottom === 'tattered' || SKIRTS.includes(bottom);
+    const shortLeg = bottom === 'shorts' || bottom === 'trunks' || bottom === 'tattered' || bottom === 'fightshorts' || SKIRTS.includes(bottom);
     if (HAK) { // hakama: each leg is a very wide, knife-pleated tube that falls almost to the floor
       const t = D.rTh, pl = 0.075;
       add(J[p + 'Thigh'], ringStack([
@@ -1744,7 +1771,9 @@ function headShape(spec, D) {
   if (f === 'gaunt') { H.ry *= 1.08; H.rx *= 0.93; H.jaw = 0.7; H.chin = 0.018; H.jp = 0.9; }               // long, narrow, hollow cheeks (painted)
   if (f === 'pear') { H.temple = 0.86; H.jaw = 1.0; H.rx *= 1.03; H.chin = 0.006; H.jp = 0.55; }       // narrow brow, heavy wide jaw
   if (f === 'boxy') { H.ry *= 0.93; H.rx *= 1.1; H.rzF *= 1.03; H.jaw = 1.0; H.chin = 0.01; H.jp = 0.4; } // short, wide, square brawler head
-  if (spec.body.build === 'heavy' || spec.body.build === 'giant') { H.jaw = Math.max(H.jaw, 0.88); }
+  if (f === 'warrior') { H.ry *= 1.1; H.rx *= 0.95; H.jaw = 0.8; H.chin = 0.02; H.jp = 0.62; H.temple = 0.95; H.nose = 0.018;
+    H.prof = [[0.06, 0.46, 0.5], [0.13, 0.58, 0.64], [0.2, 0.7, 0.74], [0.3, 0.8, 0.85], [0.42, 0.95, 0.95], [0.5, 1, 1]]; } // long and angular: high cheekbones, hard jaw angle, strong square chin
+  if (spec.body.build === 'heavy' || spec.body.build === 'giant') { H.jaw = Math.max(H.jaw, f === 'warrior' ? 0.84 : 0.88); }
   return H;
 }
 /** head width factor at height t (0 chin .. 1 crown): jaw taper below, optional temple taper above. Shared with the hair. */
@@ -1758,8 +1787,14 @@ function headPoint(H, a, t, k = 1) {
   const y = H.cy + Math.sin(phi) * H.ry;
   const jf = headJF(H, t);
   const s = Math.sin(a), c = Math.cos(a);
-  let x = s * r * H.rx * jf * k;
-  let z = c * r * (c > 0 ? H.rzF : H.rzB) * (t < 0.5 ? lerp(0.85, 1, t / 0.5) : 1) * k;
+  let wx = r * jf, wz = r;
+  if (H.prof && t < 0.5) { // explicit lower-face outline (width, depth) instead of the round ellipse: cheekbones, a hard jaw angle, a broad flat chin
+    const P = H.prof; let i = 0; while (i < P.length - 2 && t > P[i + 1][0]) i++;
+    const f = clamp((t - P[i][0]) / (P[i + 1][0] - P[i][0]), 0, 1);
+    wx = lerp(P[i][1], P[i + 1][1], f); wz = lerp(P[i][2], P[i + 1][2], f);
+  }
+  let x = s * wx * H.rx * k;
+  let z = c * wz * (c > 0 ? H.rzF : H.rzB) * (t < 0.5 ? lerp(0.85, 1, t / 0.5) : 1) * k;
   if (c > 0 && t < 0.4) z += H.chin * Math.pow(1 - t / 0.4, 1.5) * c * c * k;
   if (Math.abs(a) < 0.3 && t > 0.33 && t < 0.52) z += H.nose * (1 - Math.abs(a) / 0.3) * Math.sin((t - 0.33) / 0.19 * Math.PI) * k;
   return new THREE.Vector3(x, H.cy + (y - H.cy) * k, z + H.z);

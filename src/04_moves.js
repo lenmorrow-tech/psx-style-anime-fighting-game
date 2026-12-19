@@ -81,6 +81,8 @@ const NORMALS = {
   // command normals for the new styles
   banchoButt: N('Bancho Headbutt', 'headbutt', 'H', 14, 3, 20, 108, [0.46, 1.5, 0.42, 0.3], { cmd: true, kd: 'soft', mv: [[2, 0.05, 0], [12, 0, 0]] }),
   chapa: N('Chapa', 'sideKick', 'M', 11, 3, 15, 76, [0.9, 1.0, 0.6, 0.26], { cmd: true, mv: [[1, 0.05, 0], [9, 0, 0]] }),
+  calfKick: N('Calf Kick', 'lowKick', 'L', 6, 3, 11, 40, [0.64, 0.36, 0.52, 0.3], { lvl: 'low' }),
+  overhand: N('Overhand Right', 'hook', 'H', 17, 3, 16, 88, [0.6, 1.36, 0.56, 0.42], { lvl: 'overhead', cmd: true, mv: [[2, 0.04, 0], [12, 0, 0]] }),
   dripDrop: N('Drip Drop', 'axeKick', 'M', 16, 3, 15, 70, [0.66, 1.1, 0.5, 0.6], { lvl: 'overhead', cmd: true }),
 };
 for (const k in NORMALS) NORMALS[k].id = k;
@@ -132,12 +134,15 @@ const NORMAL_SETS = {
   dj: { LP: 'jab', MP: 'elbow', HP: 'palm', LK: 'lowKick', MK: 'pushKick', HK: 'spinKick',
     cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
     jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jRound' },
+  mma: { LP: 'jab', MP: 'elbow', HP: 'hook', LK: 'calfKick', MK: 'knee', HK: 'highKick',
+    cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
+    jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jRound' },
   boss: { LP: 'backfist', MP: 'palm', HP: 'lariatArm', LK: 'frontKick', MK: 'sideKick', HK: 'spinKick',
     cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
     jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jDive' },
 };
 /* Command normals: [input, normalId] */
-const CMD_NORMALS = ['overhead', 'axeKick', 'stepKick', 'hammerOH', 'swayBlow', 'stomp', 'shoulder', 'spinBack', 'kneeH', 'handKick', 'cranePeck', 'flyingCross', 'banchoButt', 'chapa', 'dripDrop'];
+const CMD_NORMALS = ['overhead', 'axeKick', 'stepKick', 'hammerOH', 'swayBlow', 'stomp', 'shoulder', 'spinBack', 'kneeH', 'handKick', 'cranePeck', 'flyingCross', 'banchoButt', 'chapa', 'dripDrop', 'overhand'];
 
 /* ------------------------------------------------------------- SPECIALS
    Each special: base fields + vary {L,M,H,EX} overrides. beh selects the runtime behavior.
@@ -337,6 +342,21 @@ const SPECIALS = {
     vary: { L: { proj: { speed: 0.045, life: 60 } }, H: { proj: { speed: 0.075, life: 80 } }, EX: { proj: { speed: 0.07, hits: 4, dmg: 24, life: 90, size: [0.7, 0.5], color: '#ffe8a0' }, recovery: 22 } } },
   uwatenage: { name: 'Overarm Throw', anim: 'grab', beh: 'cmdgrab', startup: 6, active: 3, recovery: 32, posture: 'stand',
     grab: { range: 0.95, dmg: 185, script: 'toss' }, vary: { L: { grab: { range: 0.82, dmg: 165 } }, H: { startup: 8, grab: { range: 1.1, dmg: 205 } }, EX: { inv: [1, 7], grab: { range: 1.15, dmg: 230, script: 'piledriver' } } } },
+  /* ---- mixed martial arts */
+  supermanPunch: { name: 'Superman Punch', anim: 'straight', beh: 'rush', startup: 13, active: 5, recovery: 18, posture: 'stand', kd: 'soft',
+    rush: { vx: 0.13, from: 3, to: 15 }, hits: [{ s: 13, e: 17, dmg: 100, box: [0.64, 1.36, 0.62, 0.42], fx: 'rumble' }],
+    vary: { L: { rush: { vx: 0.1 }, hits: [{ s: 13, e: 17, dmg: 88, box: [0.64, 1.36, 0.6, 0.42] }] }, H: { rush: { vx: 0.16 }, hits: [{ s: 13, e: 17, dmg: 114, box: [0.64, 1.36, 0.62, 0.42], fx: 'rumble' }] },
+      EX: { armor: [1, 14, 2], rush: { vx: 0.18 }, hits: [{ s: 13, e: 17, dmg: 130, box: [0.66, 1.36, 0.66, 0.44], fx: 'rumble', launch: [0.07, 0.14] }] } } },
+  titanUpper: { name: 'Titan Uppercut', anim: 'uppercut', beh: 'rising', startup: 6, active: 10, recovery: 18, posture: 'stand', inv: [1, 5], kd: 'hard', antiAir: true,
+    rise: { vx: 0.03, vy: 0.12 }, hits: [{ s: 6, e: 12, dmg: 112, box: [0.44, 1.45, 0.52, 0.8], launch: [0.04, 0.16] }],
+    vary: { L: { rise: { vx: 0.02, vy: 0.1 }, hits: [{ s: 6, e: 11, dmg: 96, box: [0.44, 1.4, 0.5, 0.8], launch: [0.03, 0.14] }] }, H: { rise: { vx: 0.045, vy: 0.15 }, hits: [{ s: 6, e: 12, dmg: 124, box: [0.44, 1.5, 0.52, 0.85], launch: [0.04, 0.18] }] },
+      EX: { inv: [1, 12], hits: [{ s: 6, e: 8, dmg: 62, box: [0.44, 1.3, 0.52, 0.7], kd: 'none' }, { s: 10, e: 13, dmg: 72, box: [0.44, 1.6, 0.52, 0.85], launch: [0.04, 0.19] }] } } },
+  clinchKnees: { name: 'Thai Clinch Knees', anim: 'knee', beh: 'multi', startup: 8, active: 18, recovery: 18, posture: 'stand', kd: 'none',
+    hits: [8, 14, 20].map((s, i) => ({ s, e: s + 2, dmg: i === 2 ? 58 : 36, box: [0.5, 1.1, 0.46, 0.4], push: 0.02, kd: i === 2 ? 'soft' : 'none', launch: i === 2 ? [0.06, 0.12] : null })),
+    vary: { L: { active: 12, hits: [8, 14].map((s, i) => ({ s, e: s + 2, dmg: i === 1 ? 52 : 38, box: [0.5, 1.1, 0.46, 0.4], push: 0.03, kd: i === 1 ? 'soft' : 'none' })) },
+      EX: { armor: [1, 10, 1], active: 26, hits: [8, 13, 18, 23, 28].map((s, i) => ({ s, e: s + 2, dmg: i === 4 ? 64 : 30, box: [0.52, 1.1, 0.5, 0.42], push: 0.015, kd: i === 4 ? 'hard' : 'none', launch: i === 4 ? [0.06, 0.16] : null, fx: i === 4 ? 'rumble' : null })) } } },
+  doubleLeg: { name: 'Double-Leg Slam', anim: 'grab', beh: 'cmdgrab', startup: 6, active: 3, recovery: 32, posture: 'stand',
+    grab: { range: 1.0, dmg: 185, script: 'powerbomb' }, vary: { L: { grab: { range: 0.86, dmg: 168 } }, H: { startup: 8, grab: { range: 1.12, dmg: 205 } }, EX: { inv: [1, 7], grab: { range: 1.18, dmg: 232 } } } },
   /* ---- soundclash */
   bassDrop: { name: 'Bass Drop', anim: 'scratch', beh: 'projectile', startup: 13, active: 1, recovery: 30, posture: 'stand',
     proj: { f: 13, type: 'orb', dmg: 36, speed: 0.06, hits: 2, size: [0.46, 0.46], y: 1.2, life: 160, color: 'glow', hitstun: 20, blockstun: 16, interval: 10, fx: 'sound' },
@@ -387,6 +407,9 @@ const SUPERS = {
     rise: { vx: 0.03, vy: 0.25 }, hits: [3, 6, 9, 12, 15, 18, 21, 24].map((s, i) => ({ s, e: s + 1, dmg: i === 7 ? 66 : 38, box: [0.38, 1.4 + i * 0.08, 0.62, 1.0], kd: i === 7 ? 'hard' : 'none', launch: i === 7 ? [0.05, 0.22] : null, fx: i === 7 ? 'sky' : null })) },
   yokozunaBarrage: { name: 'Yokozuna Barrage', anim: 'harite', beh: 'rush', startup: 9, active: 30, recovery: 20, inv: [1, 9], kd: 'hard', armor: [1, 9, 3],
     rush: { vx: 0.15, from: 1, to: 12, stopOnHit: true }, hits: [9, 12, 15, 18, 21, 24, 27, 30, 35].map((s, i) => ({ s, e: s + 1, dmg: i === 8 ? 84 : 30, box: [0.7, 1.25, 0.7, 0.6], push: 0.02, kd: i === 8 ? 'hard' : 'none', launch: i === 8 ? [0.09, 0.14] : null, fx: i === 8 ? 'rumble' : null })) },
+  eightLimbs: { name: 'Art of Eight Limbs', anim: 'rush', beh: 'rush', startup: 8, active: 30, recovery: 20, inv: [1, 8], kd: 'hard', armor: [1, 8, 2],
+    rush: { vx: 0.17, from: 1, to: 12, stopOnHit: true }, hits: [8, 12, 15, 18, 21, 24, 27, 32].map((s, i) => ({ s, e: s + 1, dmg: i === 7 ? 90 : 33, box: [0.7, 1.2, 0.7, 0.6], push: 0.02, launch: i === 7 ? [0.07, 0.17] : null, fx: i === 7 ? 'rumble' : null })),
+    proc: 'flurry' },
   dropTheBass: { name: 'Drop the Bass', anim: 'scratch', beh: 'projectile', startup: 12, active: 1, recovery: 38, inv: [1, 12],
     proj: { f: 12, type: 'beam', dmg: 44, speed: 0, hits: 7, size: [5.5, 0.6], y: 1.2, life: 42, color: 'glow', hitstun: 26, blockstun: 18, interval: 6, beam: true } },
 };
@@ -424,6 +447,8 @@ const ULTIMATES = {
     rush: { vx: 0.21, from: 2, to: 14 }, hits: [{ s: 8, e: 15, dmg: 60, box: [0.72, 1.2, 0.8, 0.6] }], total: 480 },
   grandSumo: { name: 'Grand Champion Throw', anim: 'grab', cine: 'dohyo', beh: 'cmdgrab', startup: 3, active: 5, recovery: 44, inv: [1, 8],
     grab: { range: 1.3, dmg: 520, script: 'none' } },
+  octagonFinish: { name: 'Octagon Finish', anim: 'straight', cine: 'octagon', startup: 8, active: 6, recovery: 34, inv: [1, 15],
+    rush: { vx: 0.22, from: 1, to: 12 }, hits: [{ s: 8, e: 13, dmg: 60, box: [0.74, 1.3, 0.72, 0.6] }], total: 490 },
   finalMix: { name: 'Final Mixtape', anim: 'scratch', cine: 'mixtape', startup: 9, active: 6, recovery: 34, inv: [1, 15],
     rush: { vx: 0.22, from: 2, to: 14 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.75, 1.25, 0.8, 0.8] }], total: 480 },
 };

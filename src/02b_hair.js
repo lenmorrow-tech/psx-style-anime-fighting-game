@@ -27,7 +27,7 @@ const HAIR_INFO = {
   fauxhawk: { line: 'crop', tex: 'shave', shave: true }, pompadour: { line: 'std' }, cornrows: { line: 'crop', tex: 'rows' },
   topknot: { line: 'crop' }, spacebuns: { line: 'std' }, bob: { line: 'cover' }, hime: { line: 'cover' }, wolf: { line: 'low' },
   curtains: { line: 'std' }, messy: { line: 'crop' }, crop: { line: 'crop' },
-  shaggy: { line: 'crop', gloss: 'zig' }, fringe: { line: 'crop', gloss: 'zig' }, hightop: { line: 'high', tex: 'shave', shave: true, coil: true }, sidepart: { line: 'std' },
+  shaggy: { line: 'crop', gloss: 'zig' }, fringe: { line: 'crop', gloss: 'zig' }, wild: { line: 'crop', gloss: 'zig' }, hightop: { line: 'high', tex: 'shave', shave: true, coil: true }, sidepart: { line: 'std' },
   pixie: { line: 'std' }, sidetail: { line: 'std' }, twists: { line: 'crop', tex: 'curl' },
 };
 const HAT_WEAR = ['capback', 'beanie', 'snapback', 'durag', 'bucket'];
@@ -570,6 +570,45 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
       for (let i = 0; i < 4; i++) { const a = Math.PI + (i - 1.5) * 0.4; grow(dAT(a, 0.42 + (i % 2) * 0.04), { dir: [Math.sin(a) * 0.2, -1, Math.cos(a) * 0.25], lift: 0.12, len: 0.05 + (i === 1 || i === 2 ? 0.012 : 0), w: 0.034, bend: [0, 0.03, Math.cos(a) * 0.04], flat: 0.5, k0: 1.0 }); }
       break;
     }
+    case 'wild': { // big untamed mop: thick jagged clumps bristling out in every direction, spiky bangs to the brows,
+      // spiky tufts over the temples with the ears showing, ragged spikes flaring out and down at the back
+      cap({ k: 1.075, jag: 0.012, vol: d => Math.max(0, d.y - 0.2) * 0.04 + Math.max(0, -d.z) * 0.03 + Math.abs(d.x) * Math.max(0, d.y) * 0.03 });
+      // crown, sides and back: a dense layer of clumps radiating OUT from the skull, tips flicking every which way
+      for (let i = 0; i < 56; i++) {
+        const a = i * 2.39996 + rng.range(-0.2, 0.2), t = 0.5 + ((i * 0.618) % 1) * 0.48;
+        const d = dAT(a, t);
+        if (d.z > 0.34 && d.y < 0.9) continue;                         // forehead belongs to the bangs
+        if (Math.abs(d.x) > 0.78 && d.y < 0.42 && d.z > -0.3) continue; // keep the ears clear
+        const n = N(d), j = () => rng.range(-0.35, 0.35);
+        grow(d, { dir: [n.x * 1.15 + j() * 0.5, n.y * 0.5 + 0.08 + rng() * 0.18, n.z * 0.95 - 0.06 + j() * 0.5], lift: 0.5, len: 0.075 + rng() * 0.045, w: 0.042 + rng() * 0.012,
+          bend: [j() * 0.16, -0.08 + j() * 0.1, j() * 0.16], flat: 0.55, k0: 1.04 });
+      }
+      // a second, shorter layer so the mop reads thick and choppy rather than a ring of spikes
+      for (let i = 0; i < 26; i++) {
+        const a = i * 2.39996 + 1.1, t = 0.62 + ((i * 0.618) % 1) * 0.34, d = dAT(a, t);
+        if (d.z > 0.3 && d.y < 0.92) continue;
+        const n = N(d), j = () => rng.range(-0.3, 0.3);
+        grow(d, { dir: [n.x * 0.9 + j() * 0.6, n.y * 0.6 + 0.12, n.z * 0.8 + j() * 0.6], lift: 0.5, len: 0.05 + rng() * 0.025, w: 0.038, bend: [j() * 0.12, -0.05, j() * 0.12], flat: 0.58, k0: 1.05 });
+      }
+      // tall spikes standing up out of the crown
+      for (const a of [-0.5, 0.3, Math.PI - 0.5, Math.PI + 0.45]) grow(dAT(a + rng.range(-0.08, 0.08), 0.88 + rng() * 0.05), { dir: [Math.sin(a) * 0.7, 0.8, Math.cos(a) * 0.5], lift: 0.4, len: 0.06 + rng() * 0.02, w: 0.046, bend: [Math.sin(a) * 0.06, -0.1, Math.cos(a) * 0.06], flat: 0.6, keep: true });
+      // spiky bangs: pointed locks over the whole forehead to the brows, a longer one dipping between the eyes, tips kicking out
+      for (const [a0, a1, t1, w] of [[-0.82, -1.04, 0.66, 0.036], [-0.62, -0.78, 0.69, 0.04], [-0.42, -0.5, 0.665, 0.042], [-0.22, -0.26, 0.695, 0.042],
+        [-0.04, 0.02, 0.645, 0.044], [0.15, 0.24, 0.69, 0.042], [0.34, 0.46, 0.665, 0.042], [0.54, 0.7, 0.695, 0.04], [0.76, 0.98, 0.66, 0.036]]) {
+        fringe(a0, 0.95, a1 + rng.range(-0.03, 0.03), t1 + rng() * 0.012, { w, drop: 0.014 + rng() * 0.01, dx: Math.sign(a1) * 0.006, k1: 1.13, taper: 0.95, bulge: 0.32 });
+      }
+      for (let i = 0; i < 8; i++) { const u = (i + 0.5) / 8 * 2 - 1; fringe(u * 0.74, 0.93, u * 0.84 + rng.range(-0.05, 0.05), 0.72 + rng() * 0.025, { w: 0.032, drop: 0.012, k1: 1.15, taper: 0.9 }); } // choppy top layer
+      for (const s of [-1, 1]) {
+        fringe(s * 0.96, 0.88, s * 1.12, 0.63, { w: 0.04, drop: 0.016, dx: s * 0.014, k1: 1.12, taper: 0.95 });          // temple spikes flaring out
+        fringe(s * 1.14, 0.78, s * 1.2, 0.55, { w: 0.026, drop: 0.01, dx: s * 0.006, k1: 1.07, taper: 0.9 });            // short sideburn in front of the ear, ear left showing
+        for (const [a, t, len] of [[1.15, 0.74, 0.07], [1.55, 0.72, 0.075], [1.95, 0.66, 0.08]])                         // side spikes over the ear, pointing out and back
+          grow(dAT(s * a, t), { dir: [s * 0.9, 0.15 + rng() * 0.2, -0.35 - (a - 1.15) * 0.4], lift: 0.45, len: len * (0.9 + rng() * 0.25), w: 0.044, bend: [0, -0.07, 0], flat: 0.56 });
+      }
+      // back and nape: ragged spikes flaring out and down
+      for (let i = 0; i < 9; i++) { const a = Math.PI + (i - 4) * 0.36; grow(dAT(a + rng.range(-0.06, 0.06), 0.4 + (i % 3) * 0.08), { dir: [Math.sin(a) * 0.6, -0.35 + rng() * 0.3, Math.cos(a) * 0.9], lift: 0.4, len: 0.07 + rng() * 0.03, w: 0.044, bend: [Math.sin(a) * 0.04, -0.06, 0], flat: 0.56 }); }
+      for (let i = 0; i < 5; i++) { const a = Math.PI + (i - 2) * 0.42; grow(dAT(a, 0.32 + (i % 2) * 0.04), { dir: [Math.sin(a) * 0.3, -1, Math.cos(a) * 0.4], lift: 0.15, len: 0.055 + rng() * 0.02, w: 0.036, bend: [Math.sin(a) * 0.05, 0.03, Math.cos(a) * 0.05], flat: 0.5, k0: 1.0 }); }
+      break;
+    }
     case 'hightop': { // hi-top fade: faded sides, a tall flat-topped block of tight coils standing straight up
       cap({ k: 1.02 });
       if (!lucha && !hat && !hood) {
@@ -661,7 +700,7 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
     g.merge(b); g.merge(bb);
   };
   if (hw === 'headband' || hw === 'bandana') {
-    const shortSpiky = ['fringe', 'crop', 'shaggy', 'messy', 'spiky'].includes(style);   // band sits a touch further out so lock roots don't poke through
+    const shortSpiky = ['fringe', 'crop', 'shaggy', 'messy', 'spiky', 'wild'].includes(style);   // band sits a touch further out so lock roots don't poke through
     band(shortSpiky ? 0.668 : 0.68, shortSpiky ? 0.786 : 0.78, shortSpiky ? 1.115 : 1.1, REG.accent);
     if (hw === 'bandana') dome(0.77, 1.1, 1.14, REG.accent);
     const p = S(dAT(Math.PI, 0.73), 1.12);

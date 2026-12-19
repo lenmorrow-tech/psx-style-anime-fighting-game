@@ -1089,6 +1089,59 @@ const STAGES = {
       S.crowd(10, 3, 17, -4.8, -6.0, ['#ffd23a', '#1a3a8a', '#e0303a', '#14141c', '#f2efe6', '#16a030'], { tint: 0xd0b8b8 });
     }
   },
+  pit: {
+    id: 'pit', name: 'THE IRON PIT', sub: 'Detroit • Warehouse Fight Night', music: 'braxton',
+    light: { dir: [0.1, 1.0, 0.35], col: '#f2fff0', amb: '#1c2420', rim: '#3cff5a', fog: '#060808', near: 11, far: 34 },
+    build(S) {
+      const JADE = '#3cff5a';
+      // canvas mat: a padded octagon line, a jade ring logo in the middle, scuffs and old blood
+      S.floor(cachedTex('pitmat', 256, 128, (x, w, h, r) => {
+        x.fillStyle = '#1c1e22'; x.fillRect(0, 0, w, h);
+        const oct = []; for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU; oct.push([w / 2 + Math.cos(a) * w * 0.47, h / 2 + Math.sin(a) * h * 0.47]); }
+        x.fillStyle = '#4a4c52'; x.beginPath(); oct.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.closePath(); x.fill();
+        for (let i = 0; i < 900; i++) { x.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.05)'; x.fillRect(r() * w, r() * h, 2, 1); }   // canvas weave
+        x.strokeStyle = '#0c0c10'; x.lineWidth = 5; x.stroke(); x.strokeStyle = JADE; x.lineWidth = 1.5; x.stroke();
+        x.strokeStyle = JADE; x.lineWidth = 4; x.beginPath(); x.arc(w / 2, h / 2, 24, 0, TAU); x.stroke();
+        x.fillStyle = 'rgba(60,255,90,0.25)'; x.beginPath(); x.arc(w / 2, h / 2, 21, 0, TAU); x.fill();
+        x.font = 'bold 11px "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#e8ffe8'; x.fillText('IRON PIT', w / 2, h / 2 + 1);
+        for (let i = 0; i < 4; i++) { x.fillStyle = 'rgba(110,10,16,0.35)'; x.beginPath(); x.ellipse(w * 0.3 + r() * w * 0.4, h * 0.25 + r() * h * 0.5, 2 + r() * 4, 1 + r() * 2, r() * 3, 0, TAU); x.fill(); }
+        grit(x, 0, 0, w, h, r, 0.12);
+      }, { repeat: true }), [3, 1]);
+      // warehouse shell: corrugated walls, roof beams, a jumbotron-style banner
+      const corr = cachedTex('pitwall', 128, 128, (x, w, h, r) => Paint.corrugated(x, w, h, r, { base: '#3a4046' }), { repeat: true });
+      S.box(48, 9, 0.6, corr, 0, 4.5, -13, { uvScale: [8, 2] });
+      S.box(48, 0.4, 16, null, 0, 8.4, -5, { tint: '#121416' });
+      const steel = '#2a2e32';
+      for (let bx = -18; bx <= 18; bx += 6) S.box(0.3, 0.4, 16, null, bx, 8.0, -5, { tint: steel });
+      S.plane(6.4, 1.3, cachedTex('pitsign', 128, 26, (x, w, h, r) => Paint.neon(x, w, h, r, { text: 'FIGHT NIGHT', col: JADE, size: 17 }), { repeat: false }), 0, 6.6, -12.6, { unlit: true });
+      S.glowSprite(JADE, 0, 6.6, -12.3, 6, { opacity: 0.3, flicker: true });
+      S.plane(10, 3.4, graffitiWallTex('pit1', 'brick', { base: '#3a3434' }, [JADE, '#ffffff', '#ff3a3a', '#ffd23a']), -13, 1.7, -12.6, { segs: 6 });
+      S.plane(10, 3.4, graffitiWallTex('pit2', 'brick', { base: '#343a36' }, [JADE, '#5affff', '#ffffff', '#ff8a2a']), 13, 1.7, -12.6, { segs: 6 });
+      // the cage: chain link with black padded posts and a padded top rail
+      S.fence(-12, 12, -5.2, 3.2);
+      S.box(24.4, 0.22, 0.28, null, 0, 3.22, -5.2, { tint: '#141416' });
+      for (let px = -12; px <= 12; px += 4) { S.cyl(0.16, 0.16, 3.3, null, px, 1.65, -5.15, { tint: '#141416', segs: 8 }); S.box(0.34, 0.5, 0.34, null, px, 1.4, -5.0, { tint: JADE, unlit: true }); }
+      // light rig over the cage: a truss with hard white cans pointing down
+      S.box(20, 0.25, 0.25, null, 0, 6.2, -2.2, { tint: steel }); S.box(20, 0.25, 0.25, null, 0, 6.2, -3.4, { tint: steel });
+      for (const cx of [-12, 12]) S.box(0.08, 2.2, 0.08, null, cx * 0.8, 7.2, -2.8, { tint: steel });
+      const cans = [];
+      for (let i = 0; i < 7; i++) {
+        const cx = -9 + i * 3, cz = i % 2 ? -2.2 : -3.4;
+        S.box(0.4, 0.45, 0.4, null, cx, 5.9, cz, { tint: '#1a1a1c' }); S.box(0.34, 0.06, 0.34, null, cx, 5.66, cz, { tint: '#f4fff4', unlit: true });
+        cans.push(S.glowSprite('#f0fff0', cx, 5.5, cz + 0.2, 2.6, { opacity: 0.4 }));
+      }
+      S.updaters.push(t => { cans.forEach((g, i) => { g.material.opacity = 0.34 + Math.sin(t * 1.3 + i * 1.7) * 0.06; }); });
+      // ringside: judges' table, a corner stool and a bucket, a stack of speakers
+      S.box(3.2, 0.8, 0.8, null, -6.5, 0.4, -6.4, { tint: '#1a1c1e' }); S.box(3.2, 0.06, 0.9, null, -6.5, 0.82, -6.4, { tint: '#2a2e32' });
+      S.cyl(0.24, 0.2, 0.6, null, 9.6, 0.3, -4.4, { tint: '#141416', segs: 8 }); S.cyl(0.18, 0.15, 0.3, null, 10.3, 0.15, -4.3, { tint: '#d02a2a', segs: 8 });
+      const spk = cachedTex('pitspk', 32, 32, (x, w, h) => { x.fillStyle = '#141418'; x.fillRect(0, 0, w, h); x.fillStyle = '#2a2a30'; x.beginPath(); x.arc(16, 16, 12, 0, TAU); x.fill(); x.fillStyle = '#0a0a0c'; x.beginPath(); x.arc(16, 16, 5, 0, TAU); x.fill(); }, { repeat: false });
+      for (const [sx, sy] of [[14.5, 0.5], [15.5, 0.5], [15, 1.5]]) S.box(0.95, 0.95, 0.7, spk, sx, sy, -7.4);
+      // crowd packed against the cage, more up on the scaffold behind
+      S.crowd(12, -11.5, 11.5, -5.8, -7.0, ['#141418', JADE, '#e0e4ea', '#2a2a3a', '#d02a2a', '#ffd23a'], { tint: 0xb8c4bc });
+      S.box(24, 0.15, 1.6, null, 0, 1.6, -9.2, { tint: steel });
+      S.crowd(10, -11, 11, -8.8, -9.4, ['#141418', JADE, '#2a2a3a', '#5a5a6a', '#ff8a2a'], { tint: 0x8a988e, y: 1.68 });
+    }
+  },
   eclipse: {
     id: 'eclipse', name: 'THE BLACK SUN', sub: 'Throne of the Underground', music: 'boss',
     light: { dir: [0.2, 0.7, 0.6], col: '#d07080', amb: '#2a0a1a', rim: '#ff2a4a', fog: '#1a040c', near: 9, far: 50 },
@@ -1118,7 +1171,7 @@ const STAGES = {
     }
   },
 };
-const STAGE_LIST = ['alley', 'subway', 'docks', 'market', 'underpass', 'rooftop', 'court', 'kowloon', 'arena', 'riverbank', 'ladeira', 'railyard', 'shrine', 'garage', 'junkyard', 'noraebang', 'tracks', 'soundclash', 'eclipse'];
+const STAGE_LIST = ['alley', 'subway', 'docks', 'market', 'underpass', 'rooftop', 'court', 'kowloon', 'arena', 'riverbank', 'ladeira', 'railyard', 'shrine', 'garage', 'junkyard', 'noraebang', 'tracks', 'soundclash', 'pit', 'eclipse'];
 
 function buildStage(id) {
   const def = STAGES[id] || STAGES.alley;
