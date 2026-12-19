@@ -185,6 +185,24 @@ function boxLoft(secs, reg) {
   cap(rows[0], false); cap(rows[rows.length - 1], true);
   return g;
 }
+/** Foot loft: like boxLoft but each section is a chamfered octagon, so heel, instep and toes read round.
+    Same UV layout as boxLoft (u: bottom, +x side, top, -x side; v: heel -> toe by z). Sections take c (top chamfer). */
+function footLoft(secs, reg) {
+  const g = new GB(), z0 = secs[0].z, z1 = secs[secs.length - 1].z;
+  const U = [0, 0.22, 0.27, 0.46, 0.52, 0.73, 0.79, 0.97, 1];
+  const rows = secs.map(s => {
+    const v = (s.z - z0) / (z1 - z0), ct = s.c || 0.01, cb = Math.min(0.006, (s.y1 - s.y0) * 0.2);
+    const pts = [[s.x0 + cb, s.y0], [s.x1 - cb, s.y0], [s.x1, s.y0 + cb], [s.x1, s.y1 - ct], [s.x1 - ct, s.y1], [s.x0 + ct, s.y1], [s.x0, s.y1 - ct], [s.x0, s.y0 + cb], [s.x0 + cb, s.y0]];
+    return pts.map((p, k) => g.v(p[0], p[1], s.z, uvOf(reg, U[k], v)));
+  });
+  for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < 8; k++) g.quad(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]);
+  const fan = (row, s, flip, v) => {
+    const c = g.v((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, s.z, uvOf(reg, 0.62, v));
+    for (let k = 0; k < 8; k++) { if (flip) g.tri(row[k], row[k + 1], c); else g.tri(row[k + 1], row[k], c); }
+  };
+  fan(rows[0], secs[0], false, 0.02); fan(rows[rows.length - 1], secs[secs.length - 1], true, 0.98);
+  return g;
+}
 /** n-sided pyramid spike from base point along dir */
 function spikeGeo(g, base, dir, len, rad, reg, sides = 4, flat = 1) {
   const d = new THREE.Vector3(...dir).normalize();
@@ -976,9 +994,11 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     const f = spec.feet;
     if (f === 'barefoot' || f === 'tape' || f === 'sandals' || f === 'geta') {
       skin(R);
-      for (let i = 0; i < 4; i++) line(R, [[0.3 + i * 0.1, 0.85], [0.3 + i * 0.1, 1]], skinSh, 1);
+      rect(R, 0, 0, 0.22, 1, skinSh);                                                      // sole
+      for (let i = 0; i < 4; i++) line(R, [[0.56 + i * 0.045, 0.84], [0.56 + i * 0.045, 1]], skinSh, 1);   // toe splits
+      rect(R, 0.25, 0.22, 0.3, 0.34, skinSh); rect(R, 0.94, 0.22, 1, 0.34, skinSh);         // ankle bones
       if (f === 'tape') wraps(R, 0.2, 0.6, C.wrap);
-      if (f === 'sandals') { rect(R, 0, 0, 1, 0.15, '#5a3a22'); rect(R, 0.35, 0.3, 0.65, 0.45, '#5a3a22'); }
+      if (f === 'sandals') { rect(R, 0, 0, 0.29, 1, '#5a3a22'); rect(R, 0.95, 0, 1, 1, '#5a3a22'); rect(R, 0, 0, 1, 0.12, '#5a3a22'); rect(R, 0.27, 0.52, 0.97, 0.64, '#7a5032'); line(R, [[0.27, 0.64], [0.97, 0.64]], '#3a2414', 1); }   // sole, heel strap, strap over the forefoot
       if (f === 'geta') { rect(R, 0.4, 0.5, 0.6, 0.9, A); line(R, [[0.5, 0.9], [0.5, 1]], A, 2); }
     } else if (f === 'slides') { // white sock + one wide padded strap
       fill(R, '#f2f0ea'); cel(R, '#f2f0ea', 0.22, 0.12);
@@ -1000,6 +1020,12 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
       if (f === 'sneakers' || f === 'hightops') { line(R, [[0.4, 0.5], [0.6, 0.6]], '#fff', 1); line(R, [[0.4, 0.62], [0.6, 0.72]], '#fff', 1); line(R, [[0.1, 0.3], [0.3, 0.55], [0.55, 0.3]], C.wrap, 2); rect(R, 0, 0.8, 1, 1, rgba('#ffffff', 0.18)); for (let u = 0.3; u < 0.5; u += 0.05) rect(R, u, 0.86, u + 0.02, 0.9, rgba('#000000', 0.35)); }
       if (f === 'combat' || f === 'boots') { for (let v = 0.4; v < 0.9; v += 0.12) line(R, [[0.42, v], [0.58, v + 0.05]], '#bbb', 1); rect(R, 0, 0.82, 1, 1, celShadow(sc, 0.3)); stitch(R, [[0, 0.24], [1, 0.24]], '#8a7a6a', 2); }
       if (f === 'tabi') line(R, [[0.62, 0.7], [0.62, 1]], ink, 1);
+    }
+    if (BIG_SHOES.includes(f) || f === 'slides' || f === 'tabi') {
+      const midsole = f === 'sneakers' || f === 'hightops' || f === 'skate' || f === 'slides' ? '#f2f0ea' : f === 'tabi' ? '#3a3036' : '#151015';
+      rect(R, 0, 0, 0.22, 1, '#2a2628');                                                   // outsole
+      rect(R, 0.22, 0, 0.29, 1, midsole); rect(R, 0.95, 0, 1, 1, midsole);                  // midsole edge on both sides
+      line(R, [[0.29, 0], [0.29, 1]], ink, 1); line(R, [[0.95, 0], [0.95, 1]], ink, 1);
     }
   }
   /* ---------------- HAIR strands / shaved / curls */
@@ -1527,6 +1553,18 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
     ], 7, REG.thigh, { capStart: true, capEnd: true, ...mir }));
     const flare = { gipants: 1.75, hakama: 2.1, cargo: 1.25, jeans: 1.15, baggy: 1.9, camo: 1.2, ripped: 1.12, sweats: 1.0, leatherpants: 1.05 }[bottom] || 1;
     const bootK = { boots: 1.3, combat: 1.32, wrestling: 1.18, hightops: 1.22 }[spec.feet] || 1;
+    const bareCalf = shortLeg && bootK === 1;
+    if (bareCalf) { // calf muscle -> slim lower shin -> ankle with ankle bones -> rounded end hidden in the foot
+      add(J[p + 'Shin'], ringStack([
+        { y: 0.03, rx: D.rCalf * 0.85, rz: D.rCalf * 0.85 },
+        { y: -0.12, rx: D.rCalf * 1.05, rz: D.rCalf * 1.0, rzb: D.rCalf * 1.25 },
+        { y: -0.24, rx: D.rCalf * 0.86, rz: D.rCalf * 0.82, rzb: D.rCalf * 0.98 },
+        { y: -D.shin + 0.075, rx: D.rCalf * 0.64, rz: D.rCalf * 0.6 },
+        { y: -D.shin + 0.02, rx: D.rCalf * 0.62, rz: D.rCalf * 0.56 },
+        { y: -D.shin - 0.012, rx: D.rCalf * 0.54, rz: D.rCalf * 0.52 },
+        { y: -D.shin - 0.032, rx: D.rCalf * 0.26, rz: D.rCalf * 0.26 },
+      ], 8, REG.calf, { capStart: true, capEnd: true, ...mir }));
+    } else
     add(J[p + 'Shin'], ringStack([
       { y: 0.03, rx: D.rCalf * 0.85 * Math.max(1, pk * 0.95), rz: D.rCalf * 0.85 * Math.max(1, pk * 0.95) },
       { y: -0.12, rx: D.rCalf * 1.05 * Math.max(1, pk * 1.05), rz: D.rCalf * 1.0 * Math.max(1, pk), rzb: D.rCalf * 1.25 * Math.max(1, pk) },
@@ -1535,12 +1573,20 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
     ], 7, REG.calf, { capStart: true, ...mir }));
     }
     // foot (rectangular loft, forward along +Z)
-    const fk = BIG_SHOES.includes(spec.feet) ? (spec.feet === 'skate' ? 1.2 : 1.15) : 1;
-    add(J[p + 'Foot'], boxLoft([
-      { z: -0.05, x0: -0.036 * fk, x1: 0.036 * fk, y0: -D.ankle, y1: -0.005 },
-      { z: 0.03, x0: -0.045 * fk, x1: 0.045 * fk, y0: -D.ankle, y1: 0.005 },
-      { z: 0.115, x0: -0.045 * fk, x1: 0.042 * fk, y0: -D.ankle, y1: -0.035 },
-      { z: 0.17 * fk, x0: -0.035 * fk, x1: 0.03 * fk, y0: -D.ankle, y1: -0.055 },
+    const shoe = BIG_SHOES.includes(spec.feet), fk = shoe ? (spec.feet === 'skate' ? 1.2 : 1.15) : 1;
+    const bootFoot = { boots: 1.3, combat: 1.32, wrestling: 1.18, hightops: 1.22 }[spec.feet] || 1;
+    const ak = Math.max(D.rCalf * 0.62 * bootFoot + (shoe ? 0.006 : 0.002), 0.032), lift = shoe ? 0.008 : 0, sole = -D.ankle;
+    const med = p === 'l' ? -1 : 1;   // big-toe side faces the other foot
+    const sec = (z, half, inner, top, c, bot = sole) => { const a = -half * fk, b = half * fk, w = inner * fk; return med < 0 ? { z, x0: a - w, x1: b, y0: bot, y1: top, c } : { z, x0: a, x1: b + w, y0: bot, y1: top, c }; };
+    add(J[p + 'Foot'], footLoft([
+      sec(-0.066 * fk, 0.019, 0, -0.03 + lift, 0.008, sole + 0.006),   // back of the heel
+      sec(-0.05 * fk, 0.03, 0, -0.004 + lift, 0.012),                   // heel
+      sec(-0.018, ak, 0, 0.03 + lift, 0.014),                            // ankle: rises past the joint into the leg
+      sec(0.02, ak + 0.002, 0.002, 0.014 + lift, 0.014),                // top of the instep
+      sec(0.07 * fk, 0.041, 0.004, -0.02 + lift, 0.014),                // instep
+      sec(0.115 * fk, 0.042, 0.006, -0.034 + lift, 0.012),              // ball of the foot
+      sec(0.152 * fk, 0.039, 0.006, -0.044 + lift, 0.011),              // toes
+      sec(0.174 * fk, 0.032, 0.004, -0.051 + lift * 0.6, 0.008, sole + 0.004),   // blunt toe tips
     ], REG.foot));
   }
 
