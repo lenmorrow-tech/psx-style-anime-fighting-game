@@ -101,12 +101,17 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
   const ring = (parent, rings, reg, segs = 8, o = {}) => add(parent, ringStack(rings, segs, reg, o), o.noOutline ? { noOutline: true } : {});
 
   /* ================================================== TOPS */
-  if (top === 'gi' || top === 'torngi' || top === 'kimono') {
+  if (top === 'gi' || top === 'torngi' || top === 'kimono' || top === 'sleevelessgi') {
     if (bottom !== 'hakama') { // gi skirt hangs out (tucked into a hakama)
       chain(J.hips, [0, 0.0, D.waistD + 0.005], [0, -1, 0.35], 1, 0.17, 0.11, 0.12, REG.skirt, { shape: 'panel', out: [0, 1], stiff: 0.25 });
       chain(J.hips, [0, 0.0, -D.waistD - 0.005], [0, -1, -0.35], 1, 0.17, 0.12, 0.13, REG.skirt, { shape: 'panel', out: [0, -1], stiff: 0.25 });
     }
-    if (top !== 'torngi') for (const p of ['l', 'r']) ring(J[p + 'Arm'], [{ y: -0.04, rx: D.rUp * 1.25, rz: D.rUp * 1.25 }, { y: -0.2, rx: D.rUp * 1.6, rz: D.rUp * 1.65, jag: 0.012 }], REG.sleeve, 8, { seed: seed + 1 });
+    if (top !== 'torngi' && top !== 'sleevelessgi') for (const p of ['l', 'r']) ring(J[p + 'Arm'], [{ y: -0.04, rx: D.rUp * 1.25, rz: D.rUp * 1.25 }, { y: -0.2, rx: D.rUp * 1.6, rz: D.rUp * 1.65, jag: 0.012 }], REG.sleeve, 8, { seed: seed + 1 });
+    if (top === 'sleevelessgi') for (const [p, s] of [['l', 1], ['r', -1]]) { // the cut-off shoulder: a short ragged cuff over the deltoid
+      const ru = D.rUp, mu = k => 1 + (k - 1) * (D.musK || 0.75);
+      ring(J[p + 'Arm'], [{ y: 0.05, rx: ru * 0.9, rz: ru * 0.9 }, { y: 0.02, rx: ru * 1.16, rxo: ru * mu(1.42), rz: ru * mu(1.2), rzb: ru * 1.14 },
+        { y: -0.025, rx: ru * 1.14, rxo: ru * mu(1.58), rz: ru * mu(1.32), rzb: ru * mu(1.24), jag: 0.014 }], REG.sleeve, 9, { seed: seed + 5, side: s, capStart: true });
+    }
     // crossed lapel bands (left over right) + collar round the back of the neck
     for (const s of [1, -1]) {
       const g = new GB();
@@ -260,8 +265,9 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
   if (spec.belt === 'blackbelt' || spec.belt === 'sash') {
     ring(J.hips, [{ y: 0.018, rx: D.waistW * 1.12 + 0.012, rz: D.waistD * 1.14 + D.belly * 0.6 }, { y: 0.058, rx: D.waistW * 1.08 + 0.012, rz: D.waistD * 1.1 + D.belly * 0.6 }], REG.misc, 9);
     const z = D.waistD * 1.15 + D.belly * 0.6;
-    if (bottom !== 'hakama') { const g = new GB(); sphereGeo(g, V3(0, 0.038, z + 0.006), 0.02, spec.belt === 'sash' ? REG.accent : REG.misc, 5, 3, 0.9, 0.6); add(J.hips, g.build()); }
-    if (bottom !== 'hakama') for (const s of [-1, 1]) chain(J.hips, [s * 0.012, 0.03, z + 0.008], [s * 0.35, -1, 0.25], spec.belt === 'sash' ? 3 : 2, 0.08, 0.018, 0.016, spec.belt === 'sash' ? REG.accent : REG.misc, { shape: 'flat', stiff: 0.08 });
+    if (bottom !== 'hakama') { const g = new GB(); sphereGeo(g, V3(0, 0.038, z + 0.006), spec.belt === 'sash' ? 0.024 : 0.02, spec.belt === 'sash' ? REG.accent : REG.misc, 5, 3, 0.9, 0.6); add(J.hips, g.build()); }
+    const pf = Math.max(0, (D.pantsK || 1) - 1);   // wide pants: the tails hang out over the front of them instead of inside
+    if (bottom !== 'hakama') for (const s of [-1, 1]) chain(J.hips, [s * 0.012, 0.03, z + 0.008 + pf * 0.03], [s * 0.3, -1, 0.25 + pf * 0.7], spec.belt === 'sash' ? 4 : 2, spec.belt === 'sash' ? 0.088 : 0.08, spec.belt === 'sash' ? 0.024 : 0.018, spec.belt === 'sash' ? 0.02 : 0.016, spec.belt === 'sash' ? REG.accent : REG.misc, { shape: 'flat', stiff: 0.08 });
   }
   if (['leather', 'champ', 'utility', 'chainbelt'].includes(spec.belt)) {
     ring(J.hips, [{ y: 0.02, rx: beltR[0], rz: beltR[1] }, { y: 0.055, rx: beltR[0], rz: beltR[1] }], REG.misc, 10);
@@ -312,9 +318,9 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
   /* ================================================== FEET: soles & extras */
   for (const p of ['l', 'r']) {
     const fk = BIG_SHOES.includes(feet) ? (feet === 'skate' ? 1.2 : 1.15) : 1;
-    if (SHOES.includes(feet) || feet === 'geta') {
-      const thick = feet === 'geta' ? 0.026 : feet === 'tabi' ? 0.008 : feet === 'slides' ? 0.026 : ['sneakers', 'hightops', 'skate'].includes(feet) ? 0.023 : 0.018;
-      const pad = feet === 'geta' ? 0.012 : 0.006;
+    if (SHOES.includes(feet) || feet === 'geta' || feet === 'zori') {
+      const thick = feet === 'geta' ? 0.026 : feet === 'zori' ? 0.011 : feet === 'tabi' ? 0.008 : feet === 'slides' ? 0.026 : ['sneakers', 'hightops', 'skate'].includes(feet) ? 0.023 : 0.018;
+      const pad = feet === 'geta' ? 0.012 : feet === 'zori' ? 0.009 : 0.006;
       const y0 = -D.ankle, y1 = -D.ankle + thick;
       add(J[p + 'Foot'], boxLoft([
         { z: -0.055 * fk - pad, x0: -0.038 * fk - pad, x1: 0.038 * fk + pad, y0, y1 },

@@ -39,6 +39,7 @@ window.addEventListener('load', () => {
     fm.root.rotation.y = yaw;
     scene.add(fm.root);
     const P = Float32Array.from(q.get('pose') === 'tpose' ? Pose.make() : stanceBase(style));
+    if (q.get('pose') === 'apose') { P.set(Pose.make()); Pose.set(P, 'lArm', 0, 0, 24); Pose.set(P, 'rArm', 0, 0, -24); Pose.set(P, 'lFore', -14, 0, 0); Pose.set(P, 'rFore', -14, 0, 0); }
     if (shot === 'head') { Pose.set(P, 'head', 0, 0, 0); Pose.set(P, 'neck', 0, 0, 0); Pose.set(P, 'chest', 0, 0, 0); Pose.set(P, 'spine', 0, 0, 0); Pose.set(P, 'hips', 0, 0, 0); }
     solveLegIK(P, fm.dims); fm.applyPose(P);
     fm.root.updateMatrixWorld(true);

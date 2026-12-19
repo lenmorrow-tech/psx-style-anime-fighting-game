@@ -54,20 +54,20 @@ const CMD_INPUTS = ['6MP', '6HP', '6LK', '6MK', '6HK', '4MP', '4HP', '4MK', '4HK
 const MODERN_SLOTS = ['N', 'F', 'D', 'B'];
 const ROUTE_TOKENS = ['—', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'cLP', 'cMP', 'cHP', 'cLK', 'cMK', 'cHK', 'jMP', 'jHP', 'jMK', 'jHK', 'CMD', 'SP1', 'SP2', 'SP3', 'SP4', 'SUPER', 'ULT'];
 const THEME_IDS = ['custom', 'hayato', 'volt', 'grimm', 'pim', 'shiki', 'deuce', 'nova', 'bao', 'rook', 'tora', 'iara', 'moth', 'sora', 'dozer', 'echo', 'boss'];
-const PART_NAMES = { gi: 'Karate gi', torngi: 'Torn gi', rolledgi: 'Rolled gi', tshirt: 'T-shirt', sportsbra: 'Sports bra', gipants: 'Gi pants', capback: 'Backwards cap', blackbelt: 'Black belt', champ: 'Champion belt',
+const PART_NAMES = { gi: 'Karate gi', torngi: 'Torn gi', sleevelessgi: 'Sleeveless gi', rolledgi: 'Rolled gi', tshirt: 'T-shirt', sportsbra: 'Sports bra', gipants: 'Gi pants', kenpo: 'Baggy gi pants', zori: 'Wrapped zori', capback: 'Backwards cap', blackbelt: 'Black belt', champ: 'Champion belt',
   snapback: 'Snapback cap', durag: 'Durag', luchamask: 'Lucha mask', buttonup: 'Open shirt', qipao: 'Tang jacket', mesh: 'Mesh top', jersey: 'Jersey', turtleneck: 'Turtleneck', kimono: 'Kimono',
   bomber: 'Bomber jacket', leather: 'Leather jacket', varsity: 'Varsity jacket', haori: 'Haori', puffer: 'Puffer jacket', track: 'Track jacket', baggy: 'Baggy jeans', camo: 'Camo pants', ripped: 'Ripped jeans',
   chainbelt: 'Chain belt', mawashi: 'Mawashi', utility: 'Utility belt', mma: 'MMA gloves', hightops: 'High-tops', combat: 'Combat boots', wrestling: 'Wrestling boots', geta: 'Geta sandals', tabi: 'Tabi',
   headphones: 'Headphones', dogtags: 'Dog tags', spikecollar: 'Spike collar', shoulderpad: 'Shoulder pad', eyeblack: 'Eye black', calavera: 'Calavera', kabuki: 'Kabuki lines', warpaint: 'War paint',
   flannel: 'Flannel shirt', sweater: 'Cable sweater', denim: 'Denim jacket', gakuran: 'Gakuran', parka: 'Fur parka', windbreaker: 'Windbreaker',
-  trackpants: 'Track pants', leatherpants: 'Leather pants', plaidskirt: 'Plaid skirt', slides: 'Slides + socks', skate: 'Skate shoes', bucket: 'Bucket hat', boxing: 'Boxing gloves', messy: 'Messy spikes', crop: 'Spiky crop', shaggy: 'Shaggy spikes', hightop: 'Hi-top fade', sidepart: 'Side part', sidetail: 'Side ponytail', twists: 'Sponge twists',
+  trackpants: 'Track pants', leatherpants: 'Leather pants', plaidskirt: 'Plaid skirt', slides: 'Slides + socks', skate: 'Skate shoes', bucket: 'Bucket hat', boxing: 'Boxing gloves', messy: 'Messy spikes', crop: 'Spiky crop', shaggy: 'Shaggy spikes', hightop: 'Hi-top fade', sidepart: 'Side part', sidetail: 'Side ponytail', twists: 'Sponge twists', fringe: 'Cropped fringe',
   facialHair: 'Facial hair', spacebuns: 'Space buns', topknot: 'Topknot', fauxhawk: 'Faux-hawk', pompadour: 'Pompadour', cornrows: 'Cornrows', undercut: 'Undercut', hime: 'Hime cut', wolf: 'Wolf cut', curtains: 'Curtain bangs', bob: 'Bob',
   vline: 'V-line', droopy: 'Droopy (tareme)', hooded: 'Hooded', gritted: 'Gritted teeth', grin: 'Big grin', open: 'Battle yell', slit: 'Slit brow', bushy: 'Bushy' };
 /** picking a garment in the editor dresses it in its natural colour (still editable on the COLORS tab) */
 const GARMENT_COLORS = {
   bottom: { jeans: { secondary: '#3a5a9a' }, ripped: { secondary: '#5a7ab0' }, baggy: { secondary: '#2a3a62' }, cargo: { secondary: '#7a6a44' }, camo: { secondary: '#5a5e3a' },
     sweats: { secondary: '#6a6a72' }, trackpants: { secondary: '#14246a' }, leatherpants: { secondary: '#16141a' }, tights: { secondary: '#16141a' }, hakama: { secondary: '#1c2440' },
-    gipants: { secondary: '#f0ece0' }, plaidskirt: { secondary: '#7a1424' } },
+    gipants: { secondary: '#f0ece0' }, kenpo: { secondary: '#17161c' }, plaidskirt: { secondary: '#7a1424' } },
   top: { flannel: { primary: '#b41e24' }, sweater: { primary: '#d8ccb0' }, hoodie: { primary: '#5a5a64' }, gi: { primary: '#f0ece0' }, turtleneck: { primary: '#16141c' } },
   outer: { denim: { outer: '#4a6ea8' }, leather: { outer: '#18161c' }, bomber: { outer: '#3e4a2a' }, gakuran: { outer: '#14141c' }, parka: { outer: '#4a5230' },
     windbreaker: { outer: '#1a2a6a' }, puffer: { outer: '#c02030' }, varsity: { outer: '#7a1020' }, coat: { outer: '#3a3a44' }, jacket: { outer: '#8a5a2a' }, track: { outer: '#1a3a9a' } },
