@@ -184,9 +184,9 @@ const STYLES = {
     walk: { period: 26, stride: 0.085, lift: 0.045 }, jumpFlip: true,
   },
   mma: {
-    // MMA high guard: fists at the cheekbones, chin tucked behind the lead shoulder, weight centred to strike, check kicks or shoot a takedown
+    // MMA guard: lead fist up at the chin, rear fist low at the chest to cover the body and shoot a takedown, weight centred to strike or check kicks
     stance: { root: [0, -0.06, 0], hips: [6, -26, 0], spine: [6, 0, 0], chest: [8, -8, 0], neck: [6, 6, 0], head: [-14, 22, 0],
-      lArm: [-62, 36, 20], lFore: [-124, 0, 0], rArm: [-50, 30, -16], rFore: [-136, 0, 0],
+      lArm: [-70, 30, 20], lFore: [-130, 0, 0], rArm: [-30, 24, -14], rFore: [-114, 0, 0],
       ikL: [0.1, 0, 0.19], ikR: [-0.11, 0.01, -0.21], lFoot: [10, 15, 0], rFoot: [4, 40, 0] },
     idle(P, t) { const ph = t * TAU / 30, b = Math.abs(Math.sin(ph)); Pose.root(P, 0, b * 0.022, 0); Pose.add(P, 'hips', 0, Math.sin(ph * 0.5) * 4, 0); Pose.add(P, 'head', 0, 0, Math.sin(ph * 0.5) * 3); P[P_IKL + 1] += b * 0.018; P[P_IKR + 1] += b * 0.018; Pose.add(P, 'lArm', Math.sin(ph) * 3, 0, 0); Pose.add(P, 'rArm', -Math.sin(ph) * 2, 0, 0); },
     walk: { period: 26, stride: 0.08, lift: 0.045 }, jumpFlip: false,

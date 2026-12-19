@@ -23,7 +23,7 @@ const PARTS = {
   facePaint: ['none', 'warpaint', 'tiger', 'tears', 'kabuki', 'eyeblack', 'calavera'],
   hair: ['spiky', 'swept', 'ponytail', 'braid', 'twintails', 'mohawk', 'dreads', 'afro', 'bun', 'buzz', 'bald', 'long', 'slick', 'mane',
     'undercut', 'fauxhawk', 'pompadour', 'cornrows', 'topknot', 'spacebuns', 'bob', 'hime', 'wolf', 'curtains', 'messy', 'crop', 'shaggy', 'hightop',
-    'sidepart', 'pixie', 'sidetail', 'twists', 'fringe', 'wild'],
+    'sidepart', 'pixie', 'sidetail', 'twists', 'fringe', 'wild', 'tousled'],
   headwear: ['none', 'headband', 'bandana', 'capback', 'snapback', 'beanie', 'durag', 'hood', 'shades', 'goggles', 'mask', 'luchamask', 'bucket'],
   top: ['none', 'gi', 'torngi', 'sleevelessgi', 'rolledgi', 'tank', 'tshirt', 'crop', 'bandage', 'hoodie', 'sportsbra', 'jersey', 'turtleneck', 'buttonup', 'qipao', 'mesh', 'harness', 'kimono', 'flannel', 'sweater'],
   outer: ['none', 'jacket', 'vest', 'coat', 'track', 'bomber', 'leather', 'varsity', 'haori', 'puffer', 'cape', 'denim', 'gakuran', 'parka', 'windbreaker'],
@@ -523,7 +523,11 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
       line(R, [[0.5, 0.5], [0.5, 0.05]], skinSh, 1);
       line(R, [[0.08, 0.7], [0.08, 0.2]], ink, 1); line(R, [[0.92, 0.7], [0.92, 0.2]], ink, 1); // shoulder blades / lats
     }
-    if (bare && spec.scar === 'slash' && !spec.body.bust) { line(R, [[0.64, 0.86], [0.5, 0.62], [0.36, 0.38]], celShadow(skinCol, 0.6), 2); line(R, [[0.655, 0.85], [0.515, 0.61], [0.375, 0.37]], mixHex(skinCol, '#ffffff', 0.2), 1); }   // the slash carries on across the chest
+    if (bare && spec.scar === 'slash' && !spec.body.bust) {   // an old X cut across the pecs
+      for (const L of [[[0.625, 0.86], [0.5, 0.66], [0.385, 0.44]], [[0.375, 0.84], [0.5, 0.66], [0.6, 0.47]]]) {
+        line(R, L, celShadow(skinCol, 0.6), 2); line(R, L.map(([u, v]) => [u + 0.012, v - 0.008]), mixHex(skinCol, '#ffffff', 0.2), 1);
+      }
+    }
     if (has('tattoo')) { tattoo(R, 0.62, 0.55); tattoo(R, 0.05, 0.5, 0.8); }
     if (top === 'sportsbra' || (bare && spec.body.bust && top !== 'mesh')) {
       rect(R, 0, 0.45, 1, 0.78, A); line(R, [[0, 0.45], [1, 0.45]], ink, 1);
@@ -985,22 +989,14 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
       line(R, [[0, v0], [1, v0]], ink, 1);
       if (bottom === 'shorts') { rect(R, 0.7, v0, 0.8, 1, A); stitch(R, [[0, v0 + 0.05], [1, v0 + 0.05]], celShadow(S, 0.45), 2); }
       if (bottom === 'trunks') rect(R, 0, v0, 1, v0 + 0.05, A);
-      if (bottom === 'fightshorts') { // loose satin fight shorts to mid-thigh, side slits, a dragon up the front, skin-tight leggings underneath to below the knee
-        const LG = mixHex(S, '#08080c', 0.45), vh = 0.42;
+      if (bottom === 'fightshorts') { // loose satin fight shorts to just above the knee, side slits, skin-tight leggings underneath to below the knee (the dragon is a decal on the left leg)
+        const LG = mixHex(S, '#08080c', 0.45), th = 0.43 * (spec.body.legs || 1), vh = (0.085 + 0.042) / (0.102 + th);
         fill(R, LG); sheen(R, LG, { k: 0.35, us: [0.44, 0.56] }); rect(R, 0, 0, 0.14, vh, celShadow(LG, 0.3)); rect(R, 0.86, 0, 1, vh, celShadow(LG, 0.3));
         rect(R, 0, 0, 1, 0.04, shade(LG, 0.12)); line(R, [[0, 0.04], [1, 0.04]], ink, 1);   // legging hem band at the knee
         clipV(R, vh, 1, () => { cloth(R, S, 3); sheen(R, S, { k: 0.3, us: [0.42, 0.6] }); foldsOver(R, 4, 0.28); });
         rect(R, 0, vh, 0.16, 1, celShadow(S, 0.3)); rect(R, 0.86, vh, 1, 1, celShadow(S, 0.3));
         rect(R, 0, vh, 1, vh + 0.05, shade(S, 0.08)); line(R, [[0, vh], [1, vh]], ink, 1);
-        for (const d of [-0.02, 0.02]) line(R, [[0.75 + d, vh], [0.75 + d * 2.5, vh + 0.16]], ink, 1);   // side slit
-        { // dragon: S-curved body climbing the front of the leg, head at the top, claws and a spiky mane
-          const DC = A, DD = celShadow(A, 0.5), pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14; pts.push([0.6 + Math.sin(t * Math.PI * 2.2) * 0.07, lerp(vh + 0.06, 0.88, t)]); }
-          line(R, pts, DD, 5); line(R, pts, DC, 3);
-          for (const t of [0.3, 0.62]) { const i = Math.round(t * 14), [u, v] = pts[i]; line(R, [[u, v], [u + 0.07, v - 0.04]], DC, 2); line(R, [[u, v], [u - 0.06, v - 0.05]], DC, 2); }   // legs
-          for (let i = 3; i < 13; i += 2) { const [u, v] = pts[i]; line(R, [[u, v], [u - 0.035, v + 0.025]], DD, 1); }   // spines
-          const [hu, hv] = pts[14]; rect(R, hu - 0.05, hv - 0.02, hu + 0.06, hv + 0.07, DC); line(R, [[hu + 0.06, hv + 0.02], [hu + 0.1, hv - 0.01]], DC, 2); line(R, [[hu - 0.04, hv + 0.07], [hu - 0.09, hv + 0.1]], DC, 1); line(R, [[hu + 0.02, hv + 0.07], [hu + 0.05, hv + 0.11]], DC, 1);
-          rect(R, hu + 0.01, hv + 0.03, hu + 0.03, hv + 0.045, '#f8f0a0');   // eye
-        }
+        for (const d of [-0.02, 0.02]) line(R, [[0.75 + d, vh], [0.75 + d * 2.5, vh + 0.13]], ink, 1);   // side slit
       }
       if (bottom === 'tattered') { // knee-length cut-offs: worn cloth over the whole thigh, a torn hem, rips and loose threads
         clipV(R, v0, 1, () => { cloth(R, S, 4); foldsOver(R, 5, 0.3); });
@@ -1149,6 +1145,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     const R = REG.metal; fill(R, C.metal); rect(R, 0, 0, 1, 0.3, celShadow(C.metal, 0.4)); rect(R, 0.2, 0.6, 0.4, 0.9, '#ffffff');
     const G = REG.glow; fill(G, C.glow); rect(G, 0.3, 0.3, 0.7, 0.7, shade(C.glow, 0.6));
     fill(REG.spare, '#141018');
+    if (bottom === 'fightshorts') paintDragonDecal(ctx, REG.spare, A);
     if (bottom === 'hakama') { // himo ties (left half) + koshiita back board (right half)
       const Sp = REG.spare; fill(Sp, S); cel(Sp, S, 0.22);
       line(Sp, [[0, 0.08], [0.5, 0.08]], ink, 1); line(Sp, [[0, 0.92], [0.5, 0.92]], ink, 1); stitch(Sp, [[0, 0.2], [0.5, 0.2]], rgba(shade(S, 0.3), 0.8), 2);
@@ -1262,6 +1259,52 @@ function paintEye(ctx, ex, ey, s, style, C, T, o = {}) {
   px(half - 1 + (E.lower > 1 ? 0 : 1), ey + 1, ink, E.lower > 1 ? 2 : 1);
   if (E.lower > 1) { px(1, ey + 2, ink); px(3, ey + 2, ink); }                              // lower lashes
 }
+/** A rearing dragon for the front of the LEFT fight-shorts leg. Painted on its side into the spare strip
+ *  (logical x = across the leg, 0..40; y = down the leg, 0..64); clear texels are dropped by the alpha test. */
+function paintDragonDecal(ctx, R, col) {
+  ctx.save();
+  ctx.clearRect(R[0], R[1], R[2], R[3]);
+  ctx.setTransform(0, 1, 1, 0, R[0], R[1]);
+  const DK = celShadow(col, 0.5), HI = shade(col, 0.38), OL = '#06080a';
+  const disc = (x, y, r, c) => { ctx.fillStyle = c; const n = Math.ceil(r); for (let dy = -n; dy <= n; dy++) for (let dx = -n; dx <= n; dx++) if (dx * dx + dy * dy <= r * r + 0.35) ctx.fillRect(Math.round(x + dx), Math.round(y + dy), 1, 1); };
+  const px = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); };
+  const stroke = (P, w, c) => { for (let i = 0; i < P.length - 1; i++) { const [x0, y0] = P[i], [x1, y1] = P[i + 1], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.5)); for (let k = 0; k <= n; k++) disc(lerp(x0, x1, k / n), lerp(y0, y1, k / n), w, c); } };
+  const limb = (P, claws) => { stroke(P, 1.9, OL); for (const c of claws) stroke([P[P.length - 1], c], 1, OL); stroke(P, 1, col); for (const c of claws) stroke([P[P.length - 1], c], 0.2, HI); };
+  // spine of the body: tail curl at the bottom, S-curve up to the neck (Catmull-Rom through control points)
+  const K = [[8, 56], [13, 61], [22, 59], [26, 51], [21, 43], [14, 36], [14, 28], [20, 22], [24, 16], [24, 11]];
+  const pts = [];
+  for (let i = 0; i < K.length - 1; i++) {
+    const p0 = K[Math.max(0, i - 1)], p1 = K[i], p2 = K[i + 1], p3 = K[Math.min(K.length - 1, i + 2)];
+    for (let k = 0; k < 6; k++) { const t = k / 6, cr = d => 0.5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t * t + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t * t * t); pts.push([cr(0), cr(1)]); }
+  }
+  pts.push(K[K.length - 1]);
+  const n = pts.length, rad = i => { const t = i / (n - 1); return 0.7 + 3.1 * (t < 0.5 ? Math.sin(Math.PI * t) : 1 - (t - 0.5) * 0.6); };
+  const nrm = i => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1; return [-ty / l, tx / l]; };
+  // dorsal spines (outline first so the body covers their roots)
+  for (let i = 5; i < n - 3; i += 3) { const [x, y] = pts[i], [nx, ny] = nrm(i), r = rad(i); stroke([[x - nx * r, y - ny * r], [x - nx * (r + 2.6) + 1, y - ny * (r + 2.6) - 0.5]], 0.9, OL); px(x - nx * (r + 1.4), y - ny * (r + 1.4), DK); }
+  // legs: front arms reaching out from the chest, hind legs braced, three claws each
+  limb([[23, 19], [29, 22], [32, 19]], [[34, 17], [35, 19], [34, 21]]);
+  limb([[19, 21], [13, 19], [10, 15]], [[8, 13], [9, 12], [11, 12]]);
+  limb([[23, 44], [29, 46], [31, 51]], [[33, 52], [31, 53], [29, 53]]);
+  limb([[14, 37], [9, 40], [7, 45]], [[5, 47], [7, 47], [9, 47]]);
+  // body: outline, fill, back shadow, belly scales
+  for (let i = 0; i < n; i++) disc(pts[i][0], pts[i][1], rad(i) + 1, OL);
+  for (let i = 0; i < n; i++) disc(pts[i][0], pts[i][1], rad(i), col);
+  for (let i = 1; i < n; i++) { const [x, y] = pts[i], [nx, ny] = nrm(i), r = rad(i); if (r > 1.4) { px(x - nx * r * 0.7, y - ny * r * 0.7, DK); px(x + nx * r * 0.55, y + ny * r * 0.55, HI); } if (i % 2 === 0 && r > 1.8) px(x + nx * r * 0.2, y + ny * r * 0.2, DK); }
+  // tail tuft
+  for (const [x, y] of [[4, 53], [5, 57], [6, 51]]) { stroke([[8, 56], [x, y]], 0.9, OL); stroke([[8, 56], [x, y]], 0.2, DK); }
+  // head: skull, open jaws pointing up-right, horns swept back, eye, whisker
+  disc(24, 8, 4.2, OL); disc(24, 8, 3.2, col);
+  stroke([[25, 5], [33, 3]], 1.8, OL); stroke([[26, 10], [33, 10]], 1.5, OL);
+  stroke([[25, 5], [32, 3.5]], 0.9, col); stroke([[26, 10], [32, 10]], 0.6, col);
+  for (let x = 27; x <= 31; x++) { px(x, 7, '#a0141e'); px(x, 6, OL); px(x, 8, '#a0141e'); }   // the mouth
+  px(29, 5, '#f2efe6'); px(31, 5, '#f2efe6'); px(28, 9, '#f2efe6'); px(30, 9, '#f2efe6');     // fangs
+  stroke([[21, 5], [16, 1]], 0.9, OL); stroke([[22, 4], [19, 0]], 0.9, OL); px(17, 2, HI); px(20, 1, HI);
+  for (const [x, y] of [[20, 10], [19, 13], [20, 16]]) { stroke([[22, y - 1], [x - 3, y + 1]], 0.8, OL); }   // mane
+  px(25, 6, '#f8f0a0'); px(26, 6, '#f8f0a0'); px(24, 6, OL);                                       // eye
+  stroke([[33, 10], [35, 13], [34, 16]], 0.35, HI);                                                // whisker
+  ctx.restore();
+}
 function paintFace(ctx, R, spec, C, dmg, seed) {
   const ink = '#140c14';
   const cx = R[0] + R[2] / 2;
@@ -1291,7 +1334,7 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
     // cheek blush and cheekbone highlight
     ctx.fillStyle = T.blush; for (const s of [-1, 1]) { ctx.fillRect(cx + s * 12 - 3, ey + 4, 6, 1); ctx.fillRect(cx + s * 12 - 2, ey + 5, 4, 1); }
     ctx.fillStyle = rgba(T.hi, 0.6); ctx.fillRect(cx + 12, ey + 3, 3, 1);
-    if (spec.face === 'warrior') { ctx.fillStyle = rgba(T.sh, 0.8); for (const s of [-1, 1]) { for (let k = 0; k < 8; k++) ctx.fillRect(cx + s * (16 - k * 0.9) - (s < 0 ? 2 : 0), ey + 4 + k, 2, 1); ctx.fillRect(cx + s * 9 - (s < 0 ? 2 : 0), ey + 12, 3, 1); } }   // hard cheek planes under the cheekbones
+    if (spec.face === 'warrior') { ctx.fillStyle = rgba(T.sh, 0.35); for (const s of [-1, 1]) for (let k = 0; k < 6; k++) ctx.fillRect(cx + s * (16 - k * 0.8) - (s < 0 ? 2 : 0), ey + 5 + k, 2, 1); }   // soft shadow under the sculpted cheekbones
     if (spec.face === 'gaunt') { ctx.fillStyle = rgba(T.sh, 0.75); for (const s of [-1, 1]) for (let k = 0; k < 6; k++) ctx.fillRect(cx + s * (14 - k * 0.5) - (s < 0 ? 2 : 0), ey + 6 + k, 2, 1); }   // hollow cheeks
   }
   if (spec.facePaint === 'calavera' && !lucha) {
@@ -1413,9 +1456,14 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
   if (spec.scar === 'cheek') { for (let i = 0; i < 8; i++) ctx.fillRect(cx - 14 + i, ey + 5 + (i >> 1), 1, 1); }
   if (spec.scar === 'nose') { ctx.fillStyle = '#efe8dc'; ctx.fillRect(cx - 4, ey + 4, 9, 2); }
   if (spec.scar === 'cross') { for (let i = 0; i < 7; i++) { ctx.fillRect(cx - 14 + i, ey + 3 + i, 1, 1); ctx.fillRect(cx - 8 - i, ey + 3 + i, 1, 1); } }
-  if (spec.scar === 'slash') { // one long old cut from the temple across the cheek to the jaw
-    const sc = celShadow(skin, 0.6), sl = mixHex(skin, '#ffffff', 0.22);
-    for (let i = 0; i < 20; i++) { const x = Math.round(cx - 19 + i * 0.6), y = ey - 7 + i; ctx.fillStyle = sc; ctx.fillRect(x, y, 2, 1); ctx.fillStyle = sl; ctx.fillRect(x + 2, y, 1, 1); }
+  if (spec.scar === 'slash') { // one long old cut straight down through the right eye: forehead, split brow, lid, cheek
+    const sc = celShadow(skin, 0.6), sl = mixHex(skin, '#ffffff', 0.22), eTop = ey - E.h - (E.lash || 0) - 1;
+    for (let y = ey - 18; y <= ey + 10; y++) {
+      const x = Math.round(cx - 12 - (y - ey) * 0.12);
+      if (y >= eTop && y <= ey + 1) continue;   // the eye itself survived
+      const w = y < ey - 15 || y > ey + 7 ? 1 : 2;
+      ctx.fillStyle = sc; ctx.fillRect(x, y, w, 1); ctx.fillStyle = sl; ctx.fillRect(x + w, y, 1, 1);
+    }
   }
   if (spec.scar === 'stitches') { ctx.fillStyle = ink; ctx.fillRect(cx + 10, ey + 2, 1, 9); for (let i = 0; i < 4; i++) ctx.fillRect(cx + 9, ey + 3 + i * 2, 3, 1); }
   // face paint
@@ -1757,7 +1805,7 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
 function headShape(spec, D) {
   const hd = D.hd;
   const f = spec.face;
-  const H = { cy: 0.125 * hd, ry: 0.128 * hd, rx: 0.098 * hd, rzF: 0.108 * hd, rzB: 0.118 * hd, z: 0.012, jaw: 0.74, chin: 0.012, nose: 0.012 };
+  const H = { cy: 0.125 * hd, ry: 0.128 * hd, rx: 0.098 * hd, rzF: 0.108 * hd, rzB: 0.118 * hd, z: 0.012, jaw: 0.74, chin: 0.012, nose: 0.012, hs: hd, brow: 1, cheek: 1, hollow: 0 };
   if (f === 'sharp') { H.jaw = 0.6; H.chin = 0.02; H.rx *= 0.96; }
   if (f === 'round') { H.jaw = 0.9; H.rx *= 1.06; H.chin = 0.004; }
   if (f === 'square') { H.jaw = 0.98; H.rx *= 1.04; H.chin = 0.008; }
@@ -1774,8 +1822,15 @@ function headShape(spec, D) {
   if (f === 'warrior') { H.ry *= 1.1; H.rx *= 0.95; H.jaw = 0.8; H.chin = 0.02; H.jp = 0.62; H.temple = 0.95; H.nose = 0.018;
     H.prof = [[0.06, 0.46, 0.5], [0.13, 0.58, 0.64], [0.2, 0.7, 0.74], [0.3, 0.8, 0.85], [0.42, 0.95, 0.95], [0.5, 1, 1]]; } // long and angular: high cheekbones, hard jaw angle, strong square chin
   if (spec.body.build === 'heavy' || spec.body.build === 'giant') { H.jaw = Math.max(H.jaw, f === 'warrior' ? 0.84 : 0.88); }
+  // sculpt strength per face: heavy brows and hard cheekbones on the rugged shapes, softer on the round and V-line ones
+  const SC = { warrior: [1.8, 1.5, 1], chiseled: [1.4, 1.3, 0.5], boxy: [1.5, 1.1, 0], square: [1.25, 1.1, 0], gaunt: [1.2, 1.4, 1.3], diamond: [1, 1.5, 0.4], long: [1.1, 1.1, 0.4],
+    sharp: [1, 1.2, 0.3], round: [0.6, 0.7, 0], soft: [0.6, 0.7, 0], heart: [0.7, 1, 0], vline: [0.65, 0.9, 0], wide: [1.1, 1, 0], pear: [1, 0.9, 0] }[f];
+  if (SC) [H.brow, H.cheek, H.hollow] = SC;
+  if (D.bust) { H.brow *= 0.55; H.hollow *= 0.5; }
   return H;
 }
+/** smooth bump: 1 at c, 0 beyond +-w */
+function hB(x, c, w) { const q = (x - c) / w; return q * q < 1 ? (1 - q * q) * (1 - q * q) : 0; }
 /** head width factor at height t (0 chin .. 1 crown): jaw taper below, optional temple taper above. Shared with the hair. */
 function headJF(H, t) {
   if (t < 0.5) return lerp(H.jaw, 1, Math.pow(smooth(clamp(t / 0.5, 0, 1)), H.jp || 1));
@@ -1795,16 +1850,30 @@ function headPoint(H, a, t, k = 1) {
   }
   let x = s * wx * H.rx * k;
   let z = c * wz * (c > 0 ? H.rzF : H.rzB) * (t < 0.5 ? lerp(0.85, 1, t / 0.5) : 1) * k;
+  if (c > 0) { // sculpted face: cheekbones and the hollows under them push the surface in and out radially
+    const fa = Math.abs(a), sc = 1 + 0.05 * (H.cheek ?? 1) * hB(t, 0.47, 0.075) * hB(fa, 0.9, 0.42) - 0.04 * (H.hollow || 0) * hB(t, 0.34, 0.06) * hB(fa, 0.95, 0.36);
+    x *= sc; z *= sc;
+    const hs = H.hs || 1;
+    z += 0.006 * hs * (H.brow ?? 1) * hB(t, 0.63, 0.055) * hB(fa, 0, 0.9) * k;      // brow ridge
+    z -= 0.0045 * hs * hB(t, 0.55, 0.05) * hB(fa, 0.36, 0.2) * k;                   // eye sockets
+    z += 0.003 * hs * hB(t, 0.3, 0.045) * hB(fa, 0, 0.42) * k;                      // lips
+    z -= 0.0018 * hs * hB(t, 0.255, 0.02) * hB(fa, 0, 0.3) * k;                      // the dip under the lower lip
+    // nose: a bridge rising from between the eyes to a tip, then tucking under; nostril wings either side
+    const prof = t >= 0.41 ? Math.pow(clamp((0.585 - t) / 0.175, 0, 1), 1.25) : clamp((t - 0.355) / 0.055, 0, 1);
+    z += H.nose * 1.2 * hB(fa, 0, 0.32) * prof * k;
+    z += H.nose * 0.32 * hB(fa, 0.2, 0.09) * hB(t, 0.385, 0.03) * k;
+  }
   if (c > 0 && t < 0.4) z += H.chin * Math.pow(1 - t / 0.4, 1.5) * c * c * k;
-  if (Math.abs(a) < 0.3 && t > 0.33 && t < 0.52) z += H.nose * (1 - Math.abs(a) / 0.3) * Math.sin((t - 0.33) / 0.19 * Math.PI) * k;
   return new THREE.Vector3(x, H.cy + (y - H.cy) * k, z + H.z);
 }
 function headGeo(H, noEars) {
   const g = new GB();
-  const segs = 16, rings = 10, rows = [];
-  const tA = 0.06;
+  // denser where the face is: rows bunch up around the nose, eyes and brow; 32 columns so the nose gets a real ridge
+  const TS = [0.06, 0.1, 0.14, 0.18, 0.22, 0.26, 0.3, 0.33, 0.36, 0.385, 0.41, 0.44, 0.47, 0.5, 0.53, 0.56, 0.59, 0.62, 0.655, 0.7, 0.76, 0.83, 0.9, 0.96, 1];
+  const segs = 32, rings = TS.length - 1, rows = [];
+  const tA = TS[0];
   for (let i = 0; i <= rings; i++) {
-    const t = lerp(tA, 1, i / rings), row = [];
+    const t = TS[i], row = [];
     for (let j = 0; j <= segs; j++) {
       const a = -Math.PI + j / segs * TAU;
       const p = i === rings ? new THREE.Vector3(0, H.cy + H.ry, H.z - 0.005) : headPoint(H, a, t);

@@ -249,13 +249,30 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
     const y = bottom === 'shorts' ? -0.2 : -0.1, pk = D.pantsK || 1;
     ring(J[p + 'Thigh'], [{ y: y + 0.03, rx: D.rTh * 1.08 * pk, rz: D.rTh * 1.12 * pk }, { y, rx: D.rTh * 1.16 * pk, rz: D.rTh * 1.2 * pk }, { y: y - 0.01, rx: D.rTh * 1.06 * pk, rz: D.rTh * 1.1 * pk }], REG.pelvis, 8, { vmap: v => 0.05 + v * 0.3 });
   }
-  if (bottom === 'fightshorts') for (const p of ['l', 'r']) { // loose flared fight-shorts leg ending mid-thigh over the leggings
+  if (bottom === 'fightshorts') for (const p of ['l', 'r']) { // loose baggy fight-shorts leg ending just above the knee over the leggings
     const pk = D.pantsK || 1, yT = -0.16, rT = D.rTh * 0.98 * pk * 1.1, yK = -D.thigh + 0.06, rK = D.rCalf * 1.1 * Math.max(1, pk * 0.98) * 1.1;
     const legR = y => y > yT ? lerp(D.rTh * pk, rT, clamp(y / yT, 0, 1)) : lerp(rT, rK, clamp((y - yT) / (yK - yT), 0, 1));
     const tv = y => (y + D.thigh + 0.042) / (0.102 + D.thigh);   // joint-space y -> thigh-texture v
-    const y1 = -0.07, y2 = -D.thigh + 0.21, y3 = -D.thigh + 0.17;
-    ring(J[p + 'Thigh'], [{ y: y1, rx: legR(y1) + 0.004, rz: legR(y1) * 1.04 + 0.004 }, { y: y2, rx: legR(y2) + 0.022, rz: legR(y2) * 1.04 + 0.024 }, { y: y3, rx: legR(y2) + 0.028, rz: legR(y2) * 1.04 + 0.03 }],
+    const y1 = -0.07, y2 = -D.thigh + 0.12, y3 = -D.thigh + 0.085;
+    const R1 = { y: y1, rx: legR(y1) + 0.004, rz: legR(y1) * 1.04 + 0.004 }, R2 = { y: y2, rx: legR(y2) + 0.03, rz: legR(y2) * 1.04 + 0.032 };
+    ring(J[p + 'Thigh'], [R1, R2, { y: y3, rx: legR(y2) + 0.036, rz: legR(y2) * 1.04 + 0.038 }],
       REG.thigh, 12, { vmap: v => tv(lerp(y3, y1, v)), ...(p === 'r' ? { u0: 1, u1: 0 } : {}) });
+    if (p === 'l') { // the dragon: a decal laid on the front facets of the left leg only (painted sideways in REG.spare)
+      const SEG = 12, aA = -0.32, aB = 0.98, yHi = y1 - 0.004, yLo = y2 + 0.008;
+      const vert = (j, rr) => { const a = -Math.PI + j / SEG * TAU; return [Math.sin(a) * rr.rx, Math.cos(a) * rr.rz]; };
+      const onShell = (a, y) => {   // a point on the faceted 12-gon cone, pushed just off its facet
+        const f = clamp((y - y1) / (y2 - y1), 0, 1), q = (a + Math.PI) / TAU * SEG, j = Math.floor(q), w = q - j;
+        const at = rr => { const v0 = vert(j, rr), v1 = vert(j + 1, rr); return [lerp(v0[0], v1[0], w), lerp(v0[1], v1[1], w), v1[0] - v0[0], v1[1] - v0[1]]; };
+        const A0 = at(R1), B0 = at(R2), x = lerp(A0[0], B0[0], f), z = lerp(A0[1], B0[1], f), ex = lerp(A0[2], B0[2], f), ez = lerp(A0[3], B0[3], f);
+        let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if (nx * x + nz * z < 0) { nx = -nx; nz = -nz; }
+        return V3(x + nx * 0.0035, y, z + nz * 0.0035);
+      };
+      const cols = [aA]; for (let j = 0; j <= SEG; j++) { const a = -Math.PI + j / SEG * TAU; if (a > aA + 1e-3 && a < aB - 1e-3) cols.push(a); } cols.push(aB);   // a column on every facet edge keeps the decal flat on the facets
+      const rows = [yHi, lerp(yHi, yLo, 0.5), yLo], g = new GB(), idx = [];
+      for (const y of rows) idx.push(cols.map(a => g.v(...onShell(a, y).toArray(), uvOf(REG.spare, (yHi - y) / (yHi - yLo), 1 - (a - aA) / (aB - aA)))));
+      for (let r = 0; r < rows.length - 1; r++) for (let c = 0; c < cols.length - 1; c++) g.quad(idx[r][c], idx[r + 1][c], idx[r + 1][c + 1], idx[r][c + 1]);
+      add(J.lThigh, g.build(), { noOutline: true });
+    }
   }
   if (['shorts', 'trunks', 'tattered', 'fightshorts', 'skirt', 'plaidskirt'].includes(bottom) && (feet === 'shinwraps')) for (const p of ['l', 'r']) { // the bulk of the shin wraps over a bare calf
     const rc = D.rCalf, yA = -D.shin * 0.55, yB = -D.shin + 0.01, tv = y => (y + D.shin + 0.032) / (D.shin + 0.074);

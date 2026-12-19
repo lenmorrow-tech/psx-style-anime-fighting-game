@@ -27,7 +27,7 @@ const HAIR_INFO = {
   fauxhawk: { line: 'crop', tex: 'shave', shave: true }, pompadour: { line: 'std' }, cornrows: { line: 'crop', tex: 'rows' },
   topknot: { line: 'crop' }, spacebuns: { line: 'std' }, bob: { line: 'cover' }, hime: { line: 'cover' }, wolf: { line: 'low' },
   curtains: { line: 'std' }, messy: { line: 'crop' }, crop: { line: 'crop' },
-  shaggy: { line: 'crop', gloss: 'zig' }, fringe: { line: 'crop', gloss: 'zig' }, wild: { line: 'crop', gloss: 'zig' }, hightop: { line: 'high', tex: 'shave', shave: true, coil: true }, sidepart: { line: 'std' },
+  shaggy: { line: 'crop', gloss: 'zig' }, fringe: { line: 'crop', gloss: 'zig' }, wild: { line: 'crop', gloss: 'zig' }, tousled: { line: 'crop', gloss: 'zig' }, hightop: { line: 'high', tex: 'shave', shave: true, coil: true }, sidepart: { line: 'std' },
   pixie: { line: 'std' }, sidetail: { line: 'std' }, twists: { line: 'crop', tex: 'curl' },
 };
 const HAT_WEAR = ['capback', 'beanie', 'snapback', 'durag', 'bucket'];
@@ -609,6 +609,38 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
       for (let i = 0; i < 5; i++) { const a = Math.PI + (i - 2) * 0.42; grow(dAT(a, 0.32 + (i % 2) * 0.04), { dir: [Math.sin(a) * 0.3, -1, Math.cos(a) * 0.4], lift: 0.15, len: 0.055 + rng() * 0.02, w: 0.036, bend: [Math.sin(a) * 0.05, 0.03, Math.cos(a) * 0.05], flat: 0.5, k0: 1.0 }); }
       break;
     }
+    case 'tousled': { // short tousled bedhead: thick messy tufts piled on top pointing every way, uneven strands falling onto the
+      // forehead (longest over the right brow), sides cut close with the ears showing, a short messy nape
+      const hb = hw === 'headband' || hw === 'bandana';
+      cap({ k: 1.058, jag: 0.01, vol: d => Math.max(0, d.y - 0.3) * 0.05 + Math.max(0, -d.z) * Math.max(0, d.y) * 0.02 });
+      // top: chunky tufts, mostly up and back, some kicking sideways or forward
+      for (let i = 0; i < 46; i++) {
+        const a = i * 2.39996 + rng.range(-0.2, 0.2), t = (hb ? 0.8 : 0.68) + ((i * 0.618) % 1) * (hb ? 0.18 : 0.3);
+        const d = dAT(a, t);
+        if (d.z > 0.45 && d.y < 0.88) continue;                        // forehead belongs to the falling strands
+        const n = N(d), j = () => rng.range(-0.3, 0.3), sx = Math.abs(n.x), fwd = rng() < 0.18 && d.z > 0;
+        grow(d, { dir: [n.x * 0.3 + j() * 0.6, (n.y + 0.5 + rng() * 0.35) * (1 - sx * 0.45), fwd ? 0.5 + j() * 0.3 : n.z * 0.5 - 0.3 - sx * 0.2 + j()], lift: 0.45,
+          len: (0.05 + rng() * 0.034) * (1 - sx * 0.4), w: 0.03 + rng() * 0.01, bend: [j() * 0.14, -0.06 + j() * 0.06, j() * 0.1], flat: 0.55, k0: 1.03 });
+      }
+      for (const [a, t, up] of [[-0.6, 0.9, 0.9], [-0.15, 0.95, 1], [0.3, 0.93, 0.85], [0.75, 0.88, 0.7], [Math.PI - 0.5, 0.86, 0.6], [Math.PI + 0.3, 0.88, 0.7]])   // a few bigger tufts sticking up out of the mess
+        grow(dAT(a + rng.range(-0.06, 0.06), t), { dir: [Math.sin(a) * 0.45, up, Math.cos(a) * 0.35 - 0.15], lift: 0.4, len: 0.06 + rng() * 0.022, w: 0.036, bend: [Math.sin(a) * 0.05, -0.09, -0.03], flat: 0.58, keep: true });
+      // strands falling onto the forehead: uneven, separated, the right side hanging down to the brow
+      for (const [a0, a1, t1, w] of [[-0.78, -0.92, 0.655, 0.03], [-0.56, -0.68, 0.632, 0.034], [-0.36, -0.42, 0.64, 0.034], [-0.16, -0.14, 0.67, 0.036],
+        [0.06, 0.14, 0.685, 0.036], [0.28, 0.36, 0.67, 0.034], [0.5, 0.62, 0.7, 0.032], [0.72, 0.86, 0.68, 0.03]]) {
+        fringe(a0, hb ? 0.78 : 0.95, a1 + rng.range(-0.05, 0.05), t1 + rng() * 0.014 - (hb ? 0.02 : 0), { w, drop: 0.012 + rng() * 0.01, dx: (rng() - 0.5) * 0.012, k0: hb ? 1.0 : 1.05, k1: 1.1, taper: 0.95, bulge: 0.34 });
+      }
+      for (let i = 0; i < 6; i++) { const u = (i + 0.5) / 6 * 2 - 1; fringe(u * 0.7, 0.94, u * 0.8 + rng.range(-0.08, 0.08), 0.72 + rng() * 0.03, { w: 0.03, drop: 0.012, k1: 1.12, taper: 0.9 }); } // messy top layer over the strands
+      for (const s of [-1, 1]) {
+        fringe(s * 0.95, hb ? 0.77 : 0.86, s * 1.06, 0.6, { w: 0.03, drop: 0.01, dx: s * 0.004, k0: hb ? 1.0 : 1.05, k1: 1.075, taper: 0.95 });   // temple tuft
+        fringe(s * 1.18, 0.72, s * 1.24, 0.53, { w: 0.024, drop: 0.006, k1: 1.04, taper: 0.9 });                                             // short sideburn, ear clear
+        for (const [a, t] of [[1.45, 0.76], [1.75, 0.72], [2.05, 0.7]])                                                                       // close sides, a little ruffled
+          fringe(s * a, t + 0.08, s * (a + 0.32), t - 0.05, { w: 0.036, drop: 0.009, dx: s * 0.006, k0: 1.03, k1: 1.07, taper: 0.9 });
+      }
+      // back: short messy tufts pointing back and out, a short nape
+      for (let i = 0; i < 7; i++) { const a = Math.PI + (i - 3) * 0.36; grow(dAT(a + rng.range(-0.06, 0.06), 0.62 + (i % 3) * 0.07), { dir: [Math.sin(a) * 0.22, 0.12 + rng() * 0.22, Math.cos(a) * 0.9], lift: 0.4, len: (0.046 + rng() * 0.02) * (Math.abs(i - 3) === 3 ? 0.7 : 1), w: 0.04, bend: [0, -0.08, 0], flat: 0.56 }); }
+      for (let i = 0; i < 4; i++) { const a = Math.PI + (i - 1.5) * 0.4; grow(dAT(a, 0.42 + (i % 2) * 0.04), { dir: [Math.sin(a) * 0.25, -1, Math.cos(a) * 0.3], lift: 0.12, len: 0.048 + (i === 1 || i === 2 ? 0.012 : 0), w: 0.034, bend: [0, 0.03, Math.cos(a) * 0.04], flat: 0.5, k0: 1.0 }); }
+      break;
+    }
     case 'hightop': { // hi-top fade: faded sides, a tall flat-topped block of tight coils standing straight up
       cap({ k: 1.02 });
       if (!lucha && !hat && !hood) {
@@ -700,7 +732,7 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
     g.merge(b); g.merge(bb);
   };
   if (hw === 'headband' || hw === 'bandana') {
-    const shortSpiky = ['fringe', 'crop', 'shaggy', 'messy', 'spiky', 'wild'].includes(style);   // band sits a touch further out so lock roots don't poke through
+    const shortSpiky = ['fringe', 'crop', 'shaggy', 'messy', 'spiky', 'wild', 'tousled'].includes(style);   // band sits a touch further out so lock roots don't poke through
     band(shortSpiky ? 0.668 : 0.68, shortSpiky ? 0.786 : 0.78, shortSpiky ? 1.115 : 1.1, REG.accent);
     if (hw === 'bandana') dome(0.77, 1.1, 1.14, REG.accent);
     const p = S(dAT(Math.PI, 0.73), 1.12);

@@ -273,9 +273,9 @@ const ROSTER = [
   },
   {
     id: 'braxton', name: 'BRAXTON', full: "Braxton 'The Jade Titan' Kane", title: 'Jade Titan', style: 'mma', origin: 'Detroit, USA', color: '#3cff5a',
-    bio: 'Seven feet tall and green as jade. Braxton learned to box in a Detroit basement gym, learned Muay Thai and kickboxing in a Bangkok camp, then took all of it into cages nobody filmed. The scar from his temple to his chest is from the only fight he ever lost.',
+    bio: 'Seven feet tall and green as jade. Braxton learned to box in a Detroit basement gym, learned Muay Thai and kickboxing in a Bangkok camp, then took all of it into cages nobody filmed. The scar through his right eye and the X across his chest are from the only fight he ever lost.',
     quotes: ['Tap or nap. Your call.', 'Eight limbs. You blocked two.', 'You hit like a warm-up round.'],
-    spec: { body: { build: 'giant', height: 1.07, arms: 1.04 }, face: 'warrior', eyes: 'fierce', brows: 'thick', mouth: 'frown', scar: 'slash', hair: 'wild', headwear: 'none',
+    spec: { body: { build: 'giant', height: 1.07, arms: 1.14, shoulders: 1.08, head: 0.93 }, face: 'warrior', eyes: 'fierce', brows: 'thick', mouth: 'frown', scar: 'slash', hair: 'tousled', headwear: 'none',
       top: 'none', outer: 'none', bottom: 'fightshorts', belt: 'none', hands: 'wraps', feet: 'shinwraps', acc1: 'none' },
     colors: { skin: '#4cc42a', hair: '#121218', eye: '#2fd04a', primary: '#16161c', secondary: '#16161c', accent: '#2fb83a', outer: '#16161c', wrap: '#18181e', metal: '#c8c8d0', glow: '#3cff5a' },
     costumes: [{ name: 'Fight Night' },
