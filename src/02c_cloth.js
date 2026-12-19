@@ -249,6 +249,13 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
     const y = bottom === 'shorts' ? -0.2 : -0.1, pk = D.pantsK || 1;
     ring(J[p + 'Thigh'], [{ y: y + 0.03, rx: D.rTh * 1.08 * pk, rz: D.rTh * 1.12 * pk }, { y, rx: D.rTh * 1.16 * pk, rz: D.rTh * 1.2 * pk }, { y: y - 0.01, rx: D.rTh * 1.06 * pk, rz: D.rTh * 1.1 * pk }], REG.pelvis, 8, { vmap: v => 0.05 + v * 0.3 });
   }
+  if (bottom === 'tattered') for (const p of ['l', 'r']) { // loose cut-off leg ending just above the knee in a torn, uneven edge
+    const pk = D.pantsK || 1, yT = -0.16, rT = D.rTh * 0.98 * pk * 1.1, yK = -D.thigh + 0.06, rK = D.rCalf * 1.1 * Math.max(1, pk * 0.98) * 1.1;
+    const legR = y => lerp(rT, rK, clamp((y - yT) / (yK - yT), 0, 1));
+    const y1 = -D.thigh + 0.15, y2 = -D.thigh + 0.09, y3 = -D.thigh + 0.055;
+    ring(J[p + 'Thigh'], [{ y: y1, rx: legR(y1) + 0.001, rz: legR(y1) * 1.04 + 0.001 }, { y: y2, rx: legR(y2) + 0.012, rz: legR(y2) * 1.04 + 0.014 }, { y: y3, rx: legR(y2) + 0.017, rz: legR(y2) * 1.04 + 0.019, jag: 0.034 }],
+      REG.thigh, 12, { seed: seed + 13 + (p === 'r' ? 7 : 0), vmap: v => 0.2 + v * 0.14, ...(p === 'r' ? { u0: 1, u1: 0 } : {}) });
+  }
   if (bottom === 'sweats' || bottom === 'trackpants') for (const p of ['l', 'r']) ring(J[p + 'Shin'], [{ y: -D.shin + 0.1, rx: D.rCalf * 1.08, rz: D.rCalf * 1.08 }, { y: -D.shin + 0.075, rx: D.rCalf * 0.98, rz: D.rCalf * 1.0 }, { y: -D.shin + 0.035, rx: D.rCalf * 0.84, rz: D.rCalf * 0.86 }], REG.calf, 7, { vmap: v => v * 0.13, ...(p === 'r' ? { u0: 1, u1: 0 } : {}) });
   if (bottom === 'baggy') for (const p of ['l', 'r']) ring(J[p + 'Shin'], [{ y: -D.shin + 0.12, rx: D.rCalf * 1.45, rz: D.rCalf * 1.45 }, { y: -D.shin + 0.06, rx: D.rCalf * 1.6, rz: D.rCalf * 1.65, jag: 0.01 }, { y: -D.shin + 0.0, rx: D.rCalf * 1.5, rz: D.rCalf * 1.55, jag: 0.012 }], REG.calf, 8, { seed: seed + 9, vmap: v => v * 0.3 });
   if (bottom === 'cargo' || bottom === 'camo') for (const s of [-1, 1]) { // bellows pockets on the outer thighs, textured from the painted pocket

@@ -54,7 +54,7 @@ const CMD_INPUTS = ['6MP', '6HP', '6LK', '6MK', '6HK', '4MP', '4HP', '4MK', '4HK
 const MODERN_SLOTS = ['N', 'F', 'D', 'B'];
 const ROUTE_TOKENS = ['—', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'cLP', 'cMP', 'cHP', 'cLK', 'cMK', 'cHK', 'jMP', 'jHP', 'jMK', 'jHK', 'CMD', 'SP1', 'SP2', 'SP3', 'SP4', 'SUPER', 'ULT'];
 const THEME_IDS = ['custom', 'hayato', 'volt', 'grimm', 'pim', 'shiki', 'deuce', 'nova', 'bao', 'rook', 'tora', 'iara', 'moth', 'sora', 'dozer', 'echo', 'boss'];
-const PART_NAMES = { gi: 'Karate gi', torngi: 'Torn gi', sleevelessgi: 'Sleeveless gi', rolledgi: 'Rolled gi', tshirt: 'T-shirt', sportsbra: 'Sports bra', gipants: 'Gi pants', kenpo: 'Baggy gi pants', zori: 'Wrapped zori', capback: 'Backwards cap', blackbelt: 'Black belt', champ: 'Champion belt',
+const PART_NAMES = { gi: 'Karate gi', torngi: 'Torn gi', sleevelessgi: 'Sleeveless gi', rolledgi: 'Rolled gi', tshirt: 'T-shirt', sportsbra: 'Sports bra', gipants: 'Gi pants', kenpo: 'Baggy gi pants', tattered: 'Tattered shorts', zori: 'Wrapped zori', capback: 'Backwards cap', blackbelt: 'Black belt', champ: 'Champion belt',
   snapback: 'Snapback cap', durag: 'Durag', luchamask: 'Lucha mask', buttonup: 'Open shirt', qipao: 'Tang jacket', mesh: 'Mesh top', jersey: 'Jersey', turtleneck: 'Turtleneck', kimono: 'Kimono',
   bomber: 'Bomber jacket', leather: 'Leather jacket', varsity: 'Varsity jacket', haori: 'Haori', puffer: 'Puffer jacket', track: 'Track jacket', baggy: 'Baggy jeans', camo: 'Camo pants', ripped: 'Ripped jeans',
   chainbelt: 'Chain belt', mawashi: 'Mawashi', utility: 'Utility belt', mma: 'MMA gloves', hightops: 'High-tops', combat: 'Combat boots', wrestling: 'Wrestling boots', geta: 'Geta sandals', tabi: 'Tabi',
@@ -615,7 +615,7 @@ class CreateScene {
     if (this.porExpr !== this.expr) this.portraitDirty = true;
     ctx.fillStyle = '#0b0710'; ctx.fillRect(UI_W - 92, 6, 88, 88); ctx.drawImage(this.por, UI_W - 90, 8);
     // stats peek
-    const st = STYLE_STATS[b.style], bHp = { slim: -60, athletic: 0, muscular: 40, heavy: 120, giant: 160 }[b.spec.body.build] || 0, bSp = { slim: 1.08, athletic: 1, muscular: 0.97, heavy: 0.86, giant: 0.82 }[b.spec.body.build] || 1;
+    const st = STYLE_STATS[b.style], bHp = { slim: -60, athletic: 0, toned: 20, muscular: 40, heavy: 120, giant: 160 }[b.spec.body.build] || 0, bSp = { slim: 1.08, athletic: 1, toned: 0.985, muscular: 0.97, heavy: 0.86, giant: 0.82 }[b.spec.body.build] || 1;
     const bars = [['VITALITY', (st.hp + bHp - 850) / 500], ['SPEED', (st.walkF * bSp - 0.022) / 0.032], ['POWER', (st.pw - 0.9) / 0.25], ['DEFENSE', (1.1 - st.def) / 0.25 + 0.3]];
     bars.forEach(([l, v], i) => { const y = 104 + i * 12; inkText(ctx, l, UI_W - 96, y, 7, '#ffffff', 'left', { lw: 2, italic: false }); ctx.fillStyle = '#0b0710'; ctx.fillRect(UI_W - 50, y - 3, 44, 6); ctx.fillStyle = '#ffd23a'; ctx.fillRect(UI_W - 50, y - 3, 44 * clamp(v, 0.08, 1), 6); });
     if (this.msg) { UI.plate(ctx, 340, 20, 200, 20, 'rgba(11,7,16,0.9)', { slant: 6 }); inkText(ctx, this.msg.text, 440, 30, 10, this.msg.col, 'center', { lw: 2 }); }

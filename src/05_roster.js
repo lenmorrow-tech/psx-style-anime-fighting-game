@@ -30,7 +30,7 @@ const ROSTER = [
     id: 'hayato', name: 'HAYATO', full: 'Hayato Kiryu', title: 'Night Ember', style: 'shoto', origin: 'Osaka, Japan', color: '#ff4a2a',
     bio: 'Osaka street kid with a bad sleep schedule and a worse temper. Learned to fight from bootleg tapes and back-alley brawls, cut the sleeves off his black gi, and his fists burn orange when he gets serious.',
     quotes: ['The fight is the only honest conversation.', 'Get up. You still owe me a real round.', 'My fists walked a long way to meet you.'],
-    spec: { body: { build: 'muscular', arms: 1.14, shoulders: 1.05 }, face: 'vline', eyes: 'fierce', brows: 'thick', mouth: 'frown', scar: 'none', hair: 'fringe', headwear: 'headband',
+    spec: { body: { build: 'toned', arms: 1.05, shoulders: 1.03 }, face: 'vline', eyes: 'fierce', brows: 'thick', mouth: 'frown', scar: 'none', hair: 'fringe', headwear: 'headband',
       top: 'sleevelessgi', outer: 'none', bottom: 'kenpo', belt: 'sash', hands: 'wraps', feet: 'zori', acc1: 'none' },
     colors: { skin: '#d9a173', hair: '#16141c', eye: '#5a2a16', primary: '#201f28', secondary: '#201f28', accent: '#b8141c', outer: '#1a1a24', wrap: '#ece6da', glow: '#ff5a1a', metal: '#c8c8d0' },
     costumes: [{ name: 'Night Ember' },
@@ -314,8 +314,8 @@ function saveCustoms(list) { Store.set(CUSTOM_KEY, list); }
 /** Convert a saved Create-a-Fighter build into a roster-style definition. */
 function customToDef(c, i) {
   const style = c.style || 'shoto';
-  const buildHp = { slim: -60, athletic: 0, muscular: 40, heavy: 120, giant: 160 }[c.spec.body.build] || 0;
-  const buildSpd = { slim: 1.08, athletic: 1, muscular: 0.97, heavy: 0.86, giant: 0.82 }[c.spec.body.build] || 1;
+  const buildHp = { slim: -60, athletic: 0, toned: 20, muscular: 40, heavy: 120, giant: 160 }[c.spec.body.build] || 0;
+  const buildSpd = { slim: 1.08, athletic: 1, toned: 0.985, muscular: 0.97, heavy: 0.86, giant: 0.82 }[c.spec.body.build] || 1;
   const st = Object.assign({}, STYLE_STATS[style === 'boss' ? 'shoto' : style]);
   st.hp += buildHp; st.walkF *= buildSpd; st.walkB *= buildSpd;
   return {

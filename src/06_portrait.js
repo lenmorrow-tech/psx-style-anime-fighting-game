@@ -65,7 +65,7 @@ function drawPortrait(ctx, x, y, size, look, o = {}) {
   /* ------------------------------------------------ shoulders & clothing */
   const top = spec.top, outer = spec.outer;
   const afterNeck = [];   // high collars drawn over the neck
-  const bulk = { slim: -3, athletic: 0, muscular: 4, heavy: 7, giant: 9 }[spec.body.build] || 0;
+  const bulk = { slim: -3, athletic: 0, toned: 2, muscular: 4, heavy: 7, giant: 9 }[spec.body.build] || 0;
   const shoulder = [[2 - bulk, 101], [6 - bulk, 88], [22, 80 - bulk * 0.2], [40, 76], [62, 76], [80, 80 - bulk * 0.2], [95 + bulk, 88], [99 + bulk, 101]];
   const bareTop = ['none', 'rolledgi', 'bandage', 'sportsbra', 'harness', 'mesh'].includes(top);
   const has = a => spec.acc1 === a || spec.acc2 === a;

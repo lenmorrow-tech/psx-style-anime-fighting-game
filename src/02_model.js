@@ -13,7 +13,7 @@ const POSE_LEN = JOINTS.length * 3 + 3;
 
 /* ---------- customization vocab (shared by roster + Create-a-Fighter) */
 const PARTS = {
-  build: ['slim', 'athletic', 'muscular', 'heavy', 'giant'],
+  build: ['slim', 'athletic', 'toned', 'muscular', 'heavy', 'giant'],
   face: ['oval', 'sharp', 'round', 'square', 'long', 'heart', 'diamond', 'vline', 'wide', 'chiseled', 'soft', 'gaunt', 'pear', 'boxy'],
   eyes: ['fierce', 'round', 'narrow', 'sleepy', 'glowing', 'cold', 'sharp', 'droopy', 'wide', 'hooded', 'cat', 'sparkle', 'beady', 'tired'],
   brows: ['thick', 'thin', 'angry', 'none', 'arched', 'bushy', 'slit', 'straight', 'worried'],
@@ -27,7 +27,7 @@ const PARTS = {
   headwear: ['none', 'headband', 'bandana', 'capback', 'snapback', 'beanie', 'durag', 'hood', 'shades', 'goggles', 'mask', 'luchamask', 'bucket'],
   top: ['none', 'gi', 'torngi', 'sleevelessgi', 'rolledgi', 'tank', 'tshirt', 'crop', 'bandage', 'hoodie', 'sportsbra', 'jersey', 'turtleneck', 'buttonup', 'qipao', 'mesh', 'harness', 'kimono', 'flannel', 'sweater'],
   outer: ['none', 'jacket', 'vest', 'coat', 'track', 'bomber', 'leather', 'varsity', 'haori', 'puffer', 'cape', 'denim', 'gakuran', 'parka', 'windbreaker'],
-  bottom: ['gipants', 'kenpo', 'hakama', 'cargo', 'shorts', 'tights', 'jeans', 'trunks', 'sweats', 'baggy', 'skirt', 'camo', 'ripped', 'trackpants', 'leatherpants', 'plaidskirt'],
+  bottom: ['gipants', 'kenpo', 'hakama', 'cargo', 'shorts', 'tights', 'jeans', 'trunks', 'tattered', 'sweats', 'baggy', 'skirt', 'camo', 'ripped', 'trackpants', 'leatherpants', 'plaidskirt'],
   belt: ['none', 'blackbelt', 'sash', 'leather', 'champ', 'rope', 'utility', 'chainbelt', 'mawashi'],
   hands: ['none', 'wraps', 'gloves', 'fingerless', 'bracers', 'mma', 'tape', 'claws', 'gauntlets', 'boxing'],
   feet: ['barefoot', 'tape', 'sneakers', 'boots', 'sandals', 'tabi', 'hightops', 'combat', 'wrestling', 'geta', 'zori', 'slides', 'skate'],
@@ -233,7 +233,7 @@ function sphereGeo(g, c, r, reg, segs = 8, rings = 5, sy = 1, sz = 1) {
 /* ---------------------------------------------------- body dimensions */
 function bodyDims(spec) {
   const b = spec.body;
-  const build = { slim: [0.86, 0.94, 0.9, 0], athletic: [1, 1, 1, 0], muscular: [1.22, 1.1, 1.02, 0], heavy: [1.32, 1.16, 1.3, 0.05], giant: [1.42, 1.24, 1.15, 0.02] }[b.build] || [1, 1, 1, 0];
+  const build = { slim: [0.86, 0.94, 0.9, 0], athletic: [1, 1, 1, 0], toned: [1.1, 1.05, 1.0, 0], muscular: [1.22, 1.1, 1.02, 0], heavy: [1.32, 1.16, 1.3, 0.05], giant: [1.42, 1.24, 1.15, 0.02] }[b.build] || [1, 1, 1, 0];
   const [m, sh, w, belly] = build;
   const lg = b.legs || 1, hd = b.head || 1, armsK = b.arms || 1;
   const D = {
@@ -805,6 +805,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     const R = REG.pelvis;
     if (pantsList.includes(bottom)) pantsMat(R, 'pelvis');
     else if (bottom === 'trunks') { cloth(R, S, 2); rect(R, 0, 0.75, 1, 1, A); }
+    else if (bottom === 'tattered') { cloth(R, S, 4); foldsOver(R, 4, 0.28); rect(R, 0, 0.84, 1, 1, shade(S, -0.12)); line(R, [[0, 0.84], [1, 0.84]], celShadow(S, 0.5), 1); for (const [u, v] of [[0.3, 0.45], [0.72, 0.3]]) { const [x, y] = regPx(R, u, v); ctx.fillStyle = rgba(shade(S, 0.35), 0.6); ctx.fillRect(x - 3, y - 2, 6, 3); } }
     else cloth(R, S, 3);
     if (DEN) { // five-pocket jean: waistband, scooped front pockets, coin pocket, J-fly, rivets, yoke + back pockets
       rect(R, 0, 0.8, 1, 1, shade(S, 0.06)); seamL(R, [[0, 0.8], [1, 0.8]], celShadow(S, 0.6)); stitch(R, [[0, 0.85], [1, 0.85]], STITCH, 2);
@@ -881,7 +882,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     skin(R);
     line(R, [[0.35, 0.95], [0.45, 0.55], [0.5, 0.45]], skinSh, 1);
     line(R, [[0.55, 0.5], [0.6, 0.2]], skinSh, 1);
-    if (['muscular', 'giant', 'athletic'].includes(spec.body.build) && !spec.body.bust) {
+    if (['muscular', 'giant', 'athletic', 'toned'].includes(spec.body.build) && !spec.body.bust) {
       line(R, [[0.56, 0.86], [0.64, 0.6], [0.75, 0.54], [0.86, 0.6], [0.94, 0.86]], skinSh, 1);    // deltoid cap
       line(R, [[0.62, 0.48], [0.66, 0.25], [0.7, 0.12]], rgba(skinSh, 0.7), 1);                     // biceps / triceps split
       line(R, [[0.2, 0.55], [0.24, 0.3]], rgba(skinSh, 0.6), 1);
@@ -976,13 +977,22 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
       if (bottom === 'kenpo') for (const [u, d] of [[0.3, 0.06], [0.46, -0.04], [0.62, 0.05], [0.8, -0.05]]) { seamL(R, [[u, 0.92], [u + d, 0.5], [u + d * 0.4, 0.05]], celShadow(S, 0.55)); seamL(R, [[u + 0.025, 0.85], [u + d + 0.02, 0.45]], rgba(shade(S, 0.28), 0.8)); }
     } else {
       skin(R); line(R, [[0.45, 0.9], [0.4, 0.3]], skinSh, 1); line(R, [[0.6, 0.85], [0.62, 0.35]], skinSh, 1);
-      const sk = SKIRTS.includes(bottom), v0 = bottom === 'trunks' ? 0.78 : sk ? 0.8 : 0.5;
+      const sk = SKIRTS.includes(bottom), v0 = bottom === 'trunks' ? 0.78 : sk ? 0.8 : bottom === 'tattered' ? 0.2 : 0.5;
       const sc = sk ? '#1a1418' : S;
       rect(R, 0, v0, 1, 1, sc); rect(R, 0, v0, 0.2, 1, celShadow(sc, 0.35)); rect(R, 0.8, v0, 1, 1, celShadow(sc, 0.35));
       line(R, [[0, v0], [1, v0]], ink, 1);
       if (bottom === 'shorts') { rect(R, 0.7, v0, 0.8, 1, A); stitch(R, [[0, v0 + 0.05], [1, v0 + 0.05]], celShadow(S, 0.45), 2); }
       if (bottom === 'trunks') rect(R, 0, v0, 1, v0 + 0.05, A);
-      if (has('tattoo')) tattoo(R, 0.3, 0.4, 0.9);
+      if (bottom === 'tattered') { // knee-length cut-offs: worn cloth over the whole thigh, a torn hem, rips and loose threads
+        clipV(R, v0, 1, () => { cloth(R, S, 4); foldsOver(R, 5, 0.3); });
+        rect(R, 0, v0, 0.16, 1, celShadow(S, 0.3)); rect(R, 0.86, v0, 1, 1, celShadow(S, 0.3));
+        const tr = RNG(seed + 41), fray = shade(S, 0.4);
+        for (let u = 0; u < 1; u += 0.05) { const d = 0.02 + tr() * 0.07; ctx.fillStyle = S; const [x0, y0] = regPx(R, u, v0 + 0.002), [x1] = regPx(R, u + 0.05, v0), [xm, ym] = regPx(R, u + 0.025 + tr.range(-0.01, 0.01), v0 - d); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.lineTo(xm, ym); ctx.closePath(); ctx.fill(); line(R, [[u + 0.025, v0], [u + 0.025 + tr.range(-0.02, 0.02), v0 - d - 0.03]], fray, 1); }   // torn teeth + loose threads
+        line(R, [[0, v0 + 0.05], [1, v0 + 0.05]], rgba(celShadow(S, 0.5), 0.8), 1);
+        for (const [u, v, w, h] of [[0.42, 0.42, 8, 6], [0.62, 0.3, 6, 4], [0.3, 0.7, 7, 5], [0.84, 0.55, 5, 4]]) { const [x, y] = regPx(R, u, v); ctx.fillStyle = celShadow(S, 0.55); ctx.fillRect(x - w / 2 - 1, y - h / 2 - 1, w + 2, h + 2); ctx.fillStyle = skinCol; ctx.fillRect(x - w / 2, y - h / 2, w, h); ctx.fillStyle = fray; for (let k = -w / 2 + 1; k < w / 2; k += 2) ctx.fillRect(x + k, y - h / 2, 1, h); }   // rips with threads across
+        const [px, py] = regPx(R, 0.7, 0.78); ctx.fillStyle = shade(S, -0.18); ctx.fillRect(px - 5, py - 4, 10, 8); stitch(R, [[0.66, 0.74], [0.74, 0.74], [0.74, 0.82], [0.66, 0.82], [0.66, 0.74]], fray, 2);   // stitched patch
+      }
+      if (has('tattoo') && bottom !== 'tattered') tattoo(R, 0.3, 0.4, 0.9);
     }
   }
   {
@@ -1527,7 +1537,7 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
   const top = spec.top, outer = spec.outer, bottom = spec.bottom;
   const m = D.m;
   /* --- pelvis */
-  const pantsK = { gipants: 1.25, kenpo: 1.5, hakama: 1.7, cargo: 1.18, jeans: 1.08, tights: 1.0, shorts: 1.12, trunks: 1.04, sweats: 1.16, baggy: 1.42, skirt: 1.04, camo: 1.18, ripped: 1.07, trackpants: 1.12, leatherpants: 1.03, plaidskirt: 1.04 }[bottom] || 1;
+  const pantsK = { gipants: 1.25, kenpo: 1.5, hakama: 1.7, cargo: 1.18, jeans: 1.08, tights: 1.0, shorts: 1.12, tattered: 1.14, trunks: 1.04, sweats: 1.16, baggy: 1.42, skirt: 1.04, camo: 1.18, ripped: 1.07, trackpants: 1.12, leatherpants: 1.03, plaidskirt: 1.04 }[bottom] || 1;
   D.pantsK = pantsK;
   const HAK = bottom === 'hakama';
   if (HAK) add(J.hips, ringStack([   // hakama: pleated panels flare out from a high waist
@@ -1567,7 +1577,7 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
   /* --- arms */
   const sleeveK = { jacket: 1.18, coat: 1.18, track: 1.16, leather: 1.14, bomber: 1.24, varsity: 1.2, haori: 1.15, puffer: 1.1, denim: 1.16, gakuran: 1.12, parka: 1.22, windbreaker: 1.2 }[outer] || { hoodie: 1.15, gi: 1.12, kimono: 1.12, turtleneck: 1.06, tshirt: 1.05, buttonup: 1.07, flannel: 1.08, sweater: 1.12 }[top] || 1;
   const foreSleeve = SLEEVED_OUTER.includes(outer) || top === 'hoodie' || top === 'turtleneck' || top === 'sweater';
-  const musK = ({ slim: 0.35, athletic: 0.75, muscular: 1, heavy: 0.7, giant: 1 }[spec.body.build] ?? 0.75) * (D.bust ? 0.6 : 1) * (sleeveK > 1.1 ? 0.35 : sleeveK > 1 ? 0.7 : 1);
+  const musK = ({ slim: 0.35, athletic: 0.75, toned: 0.88, muscular: 1, heavy: 0.7, giant: 1 }[spec.body.build] ?? 0.75) * (D.bust ? 0.6 : 1) * (sleeveK > 1.1 ? 0.35 : sleeveK > 1 ? 0.7 : 1);
   D.musK = musK;
   for (const s of [1, -1]) {
     const p = s > 0 ? 'l' : 'r';
@@ -1608,7 +1618,7 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
     ], 6, REG.hand, { capStart: true, capEnd: true, rot: Math.PI / 6 }));
     /* --- legs */
     const pk = pantsK;
-    const shortLeg = bottom === 'shorts' || bottom === 'trunks' || SKIRTS.includes(bottom);
+    const shortLeg = bottom === 'shorts' || bottom === 'trunks' || bottom === 'tattered' || SKIRTS.includes(bottom);
     if (HAK) { // hakama: each leg is a very wide, knife-pleated tube that falls almost to the floor
       const t = D.rTh, pl = 0.075;
       add(J[p + 'Thigh'], ringStack([
