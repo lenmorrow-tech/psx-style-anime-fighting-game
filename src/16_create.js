@@ -323,6 +323,7 @@ class CreateScene {
     this.view = 'edit'; this.tab = 0; this.row = 0; this.scroll = 0; this.route = 0;
     this.dmgPreview = 0; this.expr = 'neutral'; this.typing = false;
     this.rot = 0; this.drag = null; this.animPlay = null; this.msg = null;
+    this.zoomT = 0; this.zoomZ = 0; this.zHover = null; this.camUp = null; this.camFace = null; this.rotGoal = null;
     this.setupPreview(); this.rebuild();
     Music.play(b.theme);
   }
@@ -495,9 +496,25 @@ class CreateScene {
         if (m.click) { this.row = i; if (rows[i].kind === 'action' || rows[i].kind === 'text') act = true; else delta = m.x > r[0] + 150 + 75 ? 1 : m.x > r[0] + 150 ? -1 : 1; }
       }
     }
-    // rotate preview by dragging
-    if (m.down && m.x > 330) { if (this.drag != null) this.rot += (m.x - this.drag) * 0.03; this.drag = m.x; } else this.drag = null;
+    // zoom: + / - buttons, level pips, mouse wheel over the preview, +/- keys, RT / LT
+    const zr = this.zoomRects();
+    this.zHover = UI.hit(m, ...zr.in) ? 'in' : UI.hit(m, ...zr.out) ? 'out' : null;
+    const pipHit = zr.pips.findIndex(r => UI.hit(m, ...r));
+    if (m.click && this.zHover === 'in') this.zoomStep(1);
+    if (m.click && this.zHover === 'out') this.zoomStep(-1);
+    if (m.click && pipHit >= 0 && pipHit !== this.zoomT) { this.zoomT = pipHit; SFX.play('move'); if (pipHit === 2) this.faceTurn(); }
+    if (e.zoomIn) this.zoomStep(1);
+    if (e.zoomOut) this.zoomStep(-1);
+    if (m.wheel && m.x > 330) { const was = this.zoomT; this.zoomT = clamp(this.zoomT - m.wheel * 0.25, 0, 2); if (was < 1.5 && this.zoomT >= 1.5) this.faceTurn(); }
+    // rotate preview by dragging (not when the press started on a zoom control)
+    const onZoomUI = this.zHover || pipHit >= 0;
+    if (m.down && m.x > 330 && (this.drag != null || !onZoomUI)) { if (this.drag != null) this.rot += (m.x - this.drag) * 0.03; this.drag = m.x; } else this.drag = null;
     if (e.alt) this.rot -= 0.4; if (e.alt2) this.rot += 0.4;
+    // auto-turn toward the camera (face zoom); any manual rotation takes over
+    if (this.rotGoal != null) {
+      if (this.drag != null || e.alt || e.alt2) this.rotGoal = null;
+      else { this.rot += (this.rotGoal - this.rot) * 0.14; if (Math.abs(this.rotGoal - this.rot) < 0.01) { this.rot = this.rotGoal; this.rotGoal = null; } }
+    }
     if (e.cancel) { if (this.row >= 0) { this.row = -1; SFX.play('cancel'); } else this.exitEditor(); return; }
     if (UI.backButton(R.fgCtx, ev)) { this.exitEditor(); return; }
     const row = rows[this.row];
@@ -518,6 +535,46 @@ class CreateScene {
     if (this.view === 'slots') this.updateSlots(ev); else this.updateEdit(ev);
   }
   /* ---------------- render */
+  /** zoom controls on the right edge of the preview: magnifier +, three level pips (top = closest), magnifier - */
+  zoomRects() {
+    const x = UI_W - 38;
+    return { in: [x, 162, 30, 24], out: [x, 236, 30, 24], pips: [0, 1, 2].map(i => [x + 8, 223 - i * 12 - 6, 14, 12]) };
+  }
+  zoomStep(d) {
+    const cur = this.zoomT, nt = d > 0 ? Math.min(2, Math.floor(cur + 1e-3) + 1) : Math.max(0, Math.ceil(cur - 1e-3) - 1);
+    if (nt === cur) return;
+    this.zoomT = nt; SFX.play('move');
+    if (nt === 2) this.faceTurn();
+  }
+  /** turn the fighter to a 3/4 front view for the face close-up, unless the face is already showing */
+  faceTurn() {
+    const want = 0.5 - YAW;
+    let d = want - this.rot; d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (Math.abs(d) > 0.3) this.rotGoal = this.rot + d;
+  }
+  renderZoom(ctx) {
+    const zr = this.zoomRects(), lv = Math.round(this.zoomT), names = ['FULL BODY', 'UPPER BODY', 'FACE'];
+    inkText(ctx, 'ZOOM', zr.in[0] + zr.in[2] / 2 + 1, zr.in[1] - 9, 7, '#ffffff', 'center', { lw: 2, italic: false });
+    const btn = (r, sign, on, hov) => {
+      UI.plate(ctx, r[0], r[1], r[2], r[3], !on ? '#17121f' : hov ? '#ff3fa4' : '#2a2238', { slant: 4 });
+      const cx = r[0] + r[2] / 2 - 1, cy = r[1] + r[3] / 2 - 2, col = on ? '#ffffff' : '#5a5468';
+      ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round';
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx + 4.5, cy + 4.5); ctx.lineTo(cx + 8, cy + 8); ctx.stroke();
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillRect(cx - 3, cy - 1, 6, 2); if (sign > 0) ctx.fillRect(cx - 1, cy - 3, 2, 6);
+      ctx.restore();
+    };
+    btn(zr.in, 1, this.zoomT < 2, this.zHover === 'in');
+    btn(zr.out, -1, this.zoomT > 0, this.zHover === 'out');
+    const px = zr.pips[0][0] + 7;
+    ctx.fillStyle = '#0b0710'; ctx.fillRect(px - 1, zr.pips[2][1] + 6, 2, 24);
+    zr.pips.forEach((r, i) => {
+      const y = r[1] + 6, on = i === lv;
+      ctx.fillStyle = '#0b0710'; ctx.fillRect(px - 4, y - 4, 8, 8);
+      ctx.fillStyle = on ? '#ffd23a' : '#3a3050'; ctx.fillRect(px - 3, y - 3, 6, 6);
+    });
+    inkText(ctx, names[lv], zr.in[0] - 4, zr.pips[lv][1] + 7, 7, '#ffd23a', 'right', { lw: 2, italic: false });
+  }
   posePreview() {
     const fm = this.fm, b = this.build, P = this.P;
     const row = cafRows(this)[this.row];
@@ -602,10 +659,13 @@ class CreateScene {
     ctx.fillStyle = 'rgba(11,7,16,0.85)'; ctx.fillRect(4, UI_H - 54, 312, 24);
     ctx.font = '700 8px Verdana, sans-serif'; ctx.fillStyle = '#d0d0e0'; ctx.textBaseline = 'middle'; wrapText(ctx, help, 10, UI_H - 47, 300, 10);
     UI.backButton(ctx, null);
-    inkText(ctx, 'drag / HP HK: rotate', 632, UI_H - 10, 7, '#9a9ab0', 'right', { lw: 2, italic: false });
+    inkText(ctx, 'drag / HP HK: rotate   wheel / + -: zoom', 632, UI_H - 10, 7, '#9a9ab0', 'right', { lw: 2, italic: false });
+    this.renderZoom(ctx);
     // name + style
+    ctx.save(); ctx.globalAlpha = 1 - 0.45 * Math.min(1, this.zoomZ || 0);   // let the zoomed-in fighter show through
     drawGraffiti(ctx, b.name || 'ROOKIE', 476, 300, 28, { fill: ['#ffffff', b.colors.accent, shade(b.colors.accent, -0.35)], glow: b.colors.accent, drips: true });
     inkText(ctx, STYLE_NAMES[b.style] || b.style, 476, 326, 9, '#ffd23a', 'center', { lw: 2 });
+    ctx.restore();
     // portrait
     if (this.portraitDirty || !this.por) {
       const look = { spec: b.spec, colors: b.colors };
@@ -624,11 +684,27 @@ class CreateScene {
     // 3D preview
     if (this.fm) {
       this.posePreview();
-      const D = this.fm.dims, Hh = D.height;
+      const D = this.fm.dims, S = (D.H || 1) * (this.fm.root.scale.y || 1), Hw = D.height * S, hd = D.hd || 1;
       this.holder.rotation.y = this.rot + Math.sin(this.t * 0.6) * 0.25;
       this.holder.updateMatrixWorld(true); updateDangles(this.fm, null);
-      const dist = Math.max(5.7, Hh * 3.1), ly = Hh * 0.5;
-      this.cam.position.set(-1.2, ly + 0.25, dist); this.cam.lookAt(-1.2, ly, 0);
+      // zoom framing: 0 = full body, 1 = waist up, 2 = face. The framed point keeps the same spot on screen,
+      // so the camera's sideways offset and tilt shrink with distance.
+      const J = this.fm.J, hp = J.head.getWorldPosition(new THREE.Vector3()), sp = J.spine.getWorldPosition(new THREE.Vector3());
+      const top = hp.y + 0.27 * hd * S;
+      const upNow = new THREE.Vector3((hp.x + sp.x) / 2, (sp.y + top) / 2 + 0.04 * S, (hp.z + sp.z) / 2);
+      const faceNow = new THREE.Vector3(hp.x, hp.y + 0.11 * hd * S, hp.z);
+      if (!this.camUp) { this.camUp = upNow; this.camFace = faceNow; }
+      // follow the stance and breathing softly; hold still while a move preview is swinging
+      if (!this.animPlay || this.animPlay.f < 0) { this.camUp.lerp(upNow, 0.1); this.camFace.lerp(faceNow, 0.1); }
+      this.zoomZ += (this.zoomT - this.zoomZ) * 0.16;
+      if (Math.abs(this.zoomT - this.zoomZ) < 1e-3) this.zoomZ = this.zoomT;
+      const d0 = Math.max(5.7, Hw * 3.1), d1 = (D.abd + D.chestH + D.neckH + 0.3 * hd + 0.05) * S * 2.75, d2 = 0.27 * hd * S * 6.4;
+      const T0 = new THREE.Vector3(0, Hw * 0.5, 0), z = this.zoomZ, ez = (k) => k * k * (3 - 2 * k);
+      let T, dist;
+      if (z <= 1) { const k = ez(z); T = T0.lerp(this.camUp, k); dist = d0 * Math.pow(d1 / d0, k); }
+      else { const k = ez(z - 1); T = this.camUp.clone().lerp(this.camFace, k); dist = d1 * Math.pow(d2 / d1, k); }
+      const s = dist / d0;
+      this.cam.position.set(T.x - 1.2 * s, T.y + 0.25 * s, T.z + dist); this.cam.lookAt(T.x - 1.2 * s, T.y, T.z);
       this.ring.material.uniforms && (this.ring.rotation.z = this.t);
     }
     PSXU.uDarken.value = 0;

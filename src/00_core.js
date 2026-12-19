@@ -217,12 +217,13 @@ const MenuInput = {
       p1: {
         up: [k1.up], down: [k1.down], left: [k1.left], right: [k1.right],
         confirm: [k1.LP, k1.LK, 'Enter', 'Space'], cancel: [k1.MP, k1.MK, 'Escape', 'Backspace'],
-        start: [k1.START, 'Escape'], tabL: ['KeyQ'], tabR: ['KeyE'], alt: [k1.HP], alt2: [k1.HK]
+        start: [k1.START, 'Escape'], tabL: ['KeyQ'], tabR: ['KeyE'], alt: [k1.HP], alt2: [k1.HK],
+        zoomIn: ['Equal', 'NumpadAdd'], zoomOut: ['Minus', 'NumpadSubtract']
       },
       p2: {
         up: [k2.up], down: [k2.down], left: [k2.left], right: [k2.right],
         confirm: [k2.LP, k2.LK, 'NumpadEnter', ALT_KEYS_P2.LP, ALT_KEYS_P2.LK], cancel: [k2.MP, k2.MK, ALT_KEYS_P2.MP, ALT_KEYS_P2.MK],
-        start: [k2.START], tabL: [], tabR: [], alt: [k2.HP, ALT_KEYS_P2.HP], alt2: [k2.HK, ALT_KEYS_P2.HK]
+        start: [k2.START], tabL: [], tabR: [], alt: [k2.HP, ALT_KEYS_P2.HP], alt2: [k2.HK, ALT_KEYS_P2.HK], zoomIn: [], zoomOut: []
       }
     };
     for (const p of ['p1', 'p2']) {
@@ -239,7 +240,8 @@ const MenuInput = {
             up: Pads.btn(gp, 12) || ay < -0.5, down: Pads.btn(gp, 13) || ay > 0.5,
             left: Pads.btn(gp, 14) || ax < -0.5, right: Pads.btn(gp, 15) || ax > 0.5,
             confirm: Pads.btn(gp, 0), cancel: Pads.btn(gp, 1), start: Pads.btn(gp, 9),
-            tabL: Pads.btn(gp, 4), tabR: Pads.btn(gp, 5), alt: Pads.btn(gp, 2), alt2: Pads.btn(gp, 3)
+            tabL: Pads.btn(gp, 4), tabR: Pads.btn(gp, 5), alt: Pads.btn(gp, 2), alt2: Pads.btn(gp, 3),
+            zoomIn: Pads.btn(gp, 7), zoomOut: Pads.btn(gp, 6)
           }[a];
           curPad[a] = g;
           held = held || g;
