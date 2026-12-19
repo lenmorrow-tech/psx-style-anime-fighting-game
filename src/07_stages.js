@@ -864,6 +864,231 @@ const STAGES = {
       S.crowd(3, 11, 15, -7.6, -7.9, ['#2a3a4a', '#5a5a5a', '#d0d0c8'], { y: 2.48, tint: 0xb8a090, scale: 1.6 });
     }
   },
+  noraebang: {
+    id: 'noraebang', name: 'NEON NORAEBANG', sub: 'Hongdae, Seoul • Saturday 1 AM', music: 'sora',
+    light: { dir: [-0.2, 0.9, 0.5], col: '#ffd4f0', amb: '#2c1e40', rim: '#00e0ff', fog: '#160a24', near: 11, far: 40 },
+    build(S) {
+      S.sky({ sky: ['#06041a', '#1a0c3a', '#3a1450', '#6a2060'], bld: '#0a0614', stars: false, win: '#ff9ad8' });
+      // rain-slick asphalt: neon smeared across the puddles, a zebra crossing up front
+      S.floor(cachedTex('norfloor', 128, 128, (x, w, h, r) => {
+        Paint.asphalt(x, w, h, r, { base: '#2a2832' });
+        for (let i = 0; i < 9; i++) { const c = r.pick(['#ff3aa8', '#00e0ff', '#ffe04a', '#9a5aff']); const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, rgba(c, 0)); g.addColorStop(0.5, rgba(c, 0.22)); g.addColorStop(1, rgba(c, 0)); x.fillStyle = g; x.fillRect(r() * w, 0, 3 + r() * 6, h); }
+        grit(x, 0, 0, w, h, r, 0.15);
+      }), [8, 3]);
+      // vertical neon signboards stacked up the buildings
+      const vsign = (k, text, col, bg) => cachedTex('vsign' + k, 32, 128, (x, w, h) => {
+        x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = col; x.lineWidth = 2; x.strokeRect(2, 2, w - 4, h - 4);
+        x.font = 'bold 17px "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+        const n = text.length;
+        for (let i = 0; i < n; i++) { const y = 10 + (i + 0.5) * (h - 20) / n; x.shadowColor = col; x.shadowBlur = 6; x.fillStyle = col; x.fillText(text[i], w / 2, y); x.shadowBlur = 0; x.fillStyle = shade(col, 0.7); x.fillText(text[i], w / 2, y); }
+      }, { repeat: false });
+      const hsign = (k, text, col, size) => cachedTex('hsign' + k, 128, 32, (x, w, h, r) => Paint.neon(x, w, h, r, { text, col, size: size || 18 }), { repeat: false });
+      const bld = [[-17, 7.6, 11, '#2a2234'], [-9.6, 7.0, 13, '#24202e'], [-2.6, 7.2, 10, '#2e2438'], [4.6, 7.4, 12.5, '#262030'], [11.8, 7.0, 11, '#2a2236'], [18.6, 6.6, 13, '#221e2c']];
+      const signs = [];
+      bld.forEach(([bx, bw, bh, bc], i) => {
+        const win = cachedTex('norwin' + i, 128, 256, (x, w, h, r) => Paint.windows(x, w, h, r, { base: bc, cols: 4, rows: 9, lit: 0.45, litCol: r.pick(['#ffd8f0', '#d8f0ff', '#fff0c8']) }));
+        S.box(bw, bh, 3, win, bx, bh / 2, -11.5, { uvScale: [1, 1] });
+        // ground floor shopfront: a lit window full of shelves, posters and people
+        const shop = cachedTex('norshop' + i, 128, 64, (x, w, h, r) => {
+          const bgc = ['#fff4e0', '#e8f4ff', '#ffe0f0', '#fff0d0', '#e0fff0', '#f0e8ff'][i % 6];
+          x.fillStyle = bgc; x.fillRect(0, 0, w, h);
+          for (let sy = 14; sy < h - 6; sy += 13) { x.fillStyle = shade(bgc, -0.45); x.fillRect(0, sy, w, 2); for (let k = 0; k < 22; k++) { x.fillStyle = r.pick(['#e0303a', '#2a8ad8', '#ffd23a', '#3aa04a', '#ff6ab0', '#f2efe6']); x.fillRect(r() * w, sy - 6 - r() * 4, 3 + r() * 4, 6 + r() * 3); } }
+          for (let k = 0; k < 3; k++) { const px = 10 + r() * (w - 20); x.fillStyle = 'rgba(30,20,40,0.75)'; x.beginPath(); x.ellipse(px, h - 30, 5, 6, 0, 0, TAU); x.fill(); x.fillRect(px - 7, h - 24, 14, 24); }
+          for (let k = 0; k < 2; k++) { x.fillStyle = r.pick(['#ff3aa8', '#00b0e0', '#ffb000']); x.fillRect(4 + r() * (w - 30), 2, 22, 10); }
+          x.fillStyle = 'rgba(255,255,255,0.25)'; x.beginPath(); x.moveTo(10, 0); x.lineTo(30, 0); x.lineTo(10, h); x.lineTo(-10, h); x.fill();
+        }, { repeat: false });
+        S.box(bw - 0.6, 2.4, 0.1, shop, bx, 1.2, -9.95, { unlit: true });
+        for (let k = -2; k <= 2; k++) S.box(0.08, 2.4, 0.14, null, bx + k * (bw - 0.6) / 4.4, 1.2, -9.9, { tint: '#141018' });
+        S.box(bw, 0.5, 0.4, null, bx, 2.65, -9.8, { tint: shade(bc, -0.3) });
+      });
+      const words = [['NORAE', '#ff3aa8', '#1a0614'], ['PC24H', '#00e0ff', '#06141a'], ['HOF', '#ffe04a', '#1a1406'], ['BBQ', '#ff6a2a', '#1a0a06'], ['CAFE', '#9a5aff', '#100620'], ['SING', '#3aff9a', '#061a10'], ['DANCE', '#ff3a5a', '#1a0608'], ['COIN', '#00e0ff', '#06141a']];
+      bld.forEach(([bx, bw, bh], i) => {
+        for (let j = 0; j < 2; j++) {
+          const wd = words[(i * 2 + j) % words.length], sx = bx + (j ? 1 : -1) * (bw / 2 - 0.9), sh = 2.4 + (i + j) % 3 * 0.5, sy = 3.0 + sh / 2 + (j ? 0.3 : 0);
+          const p = S.plane(0.8, sh, vsign(i * 2 + j, wd[0], wd[1], wd[2]), sx, sy, -9.6, { unlit: true });
+          const g = S.glowSprite(wd[1], sx, sy, -9.3, 2.6, { opacity: 0.3 });
+          signs.push([p, g, i * 2 + j]);
+        }
+      });
+      // one sign on the fritz
+      S.updaters.push(t => { for (const [p, g, k] of signs) { const on = k !== 5 || (Math.sin(t * 17) > -0.3 && Math.random() > 0.1); p.visible = on; g.material.opacity = on ? 0.3 + Math.sin(t * 3 + k) * 0.05 : 0.02; } });
+      // big horizontal sign across the karaoke house
+      S.plane(4.0, 0.9, hsign('norae', 'NORAEBANG 24H', '#ff3aa8', 16), -2.6, 3.4, -9.6, { unlit: true });
+      S.glowSprite('#ff3aa8', -2.6, 3.4, -9.3, 5, { opacity: 0.3, flicker: true });
+      S.plane(3.6, 0.8, hsign('star', 'STAR COIN', '#00e0ff', 18), 11.8, 3.35, -9.6, { unlit: true });
+      S.glowSprite('#00e0ff', 11.8, 3.35, -9.3, 4, { opacity: 0.25 });
+      S.plane(3.6, 0.8, hsign('bbq', 'BBQ & SOJU', '#ffb000', 16), -9.6, 3.35, -9.6, { unlit: true });
+      S.plane(3.6, 0.8, hsign('pcb', 'PC BANG', '#3aff9a', 18), 4.6, 3.35, -9.6, { unlit: true });
+      // power lines sagging overhead
+      for (const [y, z] of [[5.6, -7], [5.3, -6.4], [5.0, -8.2]]) for (let i = -4; i < 4; i++) { const seg = S.cyl(0.015, 0.015, 6.2, null, i * 6 + 3, y - 0.25, z, { tint: '#0a0a10', segs: 3 }); seg.rotation.z = Math.PI / 2; }
+      for (const px of [-15, -3, 9, 21]) { S.cyl(0.12, 0.14, 6, null, px, 3.0, -7.2, { tint: '#5a5660', segs: 6 }); S.box(1.6, 0.12, 0.12, null, px, 5.6, -7.2, { tint: '#3a3640' }); S.cyl(0.18, 0.18, 0.5, null, px + 0.5, 5.2, -7.2, { tint: '#4a4a52', segs: 6 }); }
+      // a pojangmacha food tent glowing orange, plastic tables and stools out front
+      const tent = cachedTex('pojang', 64, 64, (x, w, h, r) => { x.fillStyle = '#d84a1a'; x.fillRect(0, 0, w, h); for (let i = 0; i < w; i += 16) { x.fillStyle = 'rgba(255,180,90,0.35)'; x.fillRect(i, 0, 6, h); } grit(x, 0, 0, w, h, r, 0.1); });
+      S.box(4.4, 2.4, 2.6, tent, -12.4, 1.2, -6.6, { tint: '#ffb070' });
+      S.box(4.6, 0.12, 2.8, null, -12.4, 2.45, -6.6, { tint: '#a83a14' });
+      S.box(3.6, 1.6, 0.05, null, -12.4, 1.2, -5.28, { tint: '#ffb060', unlit: true, transparent: true, opacity: 0.55 });
+      S.glowSprite('#ffa040', -12.4, 1.4, -4.9, 5, { opacity: 0.4, flicker: true });
+      for (const [tx, tz] of [[-9.2, -5.2], [9.8, -5.4], [13.2, -6.2]]) {
+        S.cyl(0.42, 0.42, 0.05, null, tx, 0.72, tz, { tint: '#2aa04a', segs: 10 }); S.cyl(0.05, 0.08, 0.72, null, tx, 0.36, tz, { tint: '#2aa04a', segs: 5 });
+        for (const a of [0.4, 2.4, 4.2]) S.cyl(0.18, 0.15, 0.42, null, tx + Math.cos(a) * 0.75, 0.21, tz + Math.sin(a) * 0.45, { tint: '#e0302a', segs: 6 });
+        S.box(0.1, 0.24, 0.1, null, tx + 0.1, 0.86, tz, { tint: '#2a8a3a' });
+      }
+      // vending machines
+      for (const [vx, vc] of [[6.6, '#e0302a'], [7.7, '#2a6ad8']]) { S.box(1.0, 1.9, 0.8, null, vx, 0.95, -8.8, { tint: vc }); S.box(0.8, 1.1, 0.05, null, vx, 1.2, -8.38, { tint: '#f0f8ff', unlit: true }); S.glowSprite('#e8f4ff', vx, 1.2, -8.2, 1.8, { opacity: 0.3 }); }
+      S.lamp(-6, -7.4, 4.6, '#ffd8f0'); S.lamp(16, -7.4, 4.6, '#d8f0ff');
+      S.crowd(8, -16, -2, -4.6, -5.6, ['#14141c', '#ff3aa8', '#f2efe6', '#2a8ad8', '#ffe04a'], { tint: 0xc8b8d8 });
+      S.crowd(8, 2, 16, -4.6, -5.6, ['#14141c', '#00e0ff', '#f2efe6', '#9a5aff', '#e0303a'], { tint: 0xc8b8d8 });
+    }
+  },
+  tracks: {
+    id: 'tracks', name: 'UNDER THE TRACKS', sub: 'Sumida, Tokyo • After the Last Train', music: 'dozer',
+    light: { dir: [0.3, 0.9, 0.4], col: '#ffcf98', amb: '#2c2024', rim: '#ff4a2a', fog: '#120c0e', near: 10, far: 38 },
+    build(S) {
+      S.sky({ sky: ['#06060e', '#10101e', '#1e1a2a', '#3a2a30'], bld: '#08080c', stars: true, win: '#ffc070' });
+      // packed dirt, swept smooth for the ring
+      const dirt = cachedTex('dohyodirt', 128, 128, (x, w, h, r) => {
+        x.fillStyle = '#7a5a3a'; x.fillRect(0, 0, w, h);
+        for (let i = 0; i < 260; i++) { x.fillStyle = rgba(r() < 0.5 ? '#3a2614' : '#b08a5a', 0.12 + r() * 0.2); x.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 2); }
+        for (let i = 0; i < 6; i++) { x.strokeStyle = 'rgba(60,40,20,0.25)'; x.beginPath(); x.arc(r() * w, r() * h, 10 + r() * 30, 0, 2); x.stroke(); }
+        grit(x, 0, 0, w, h, r, 0.15);
+      });
+      S.floor(cachedTex('trackground', 128, 128, (x, w, h, r) => { Paint.concrete(x, w, h, r, { base: '#3e3a3a' }); for (let i = 0; i < 6; i++) { x.fillStyle = 'rgba(122,90,58,0.4)'; x.beginPath(); x.ellipse(r() * w, r() * h, 10 + r() * 20, 6 + r() * 10, 0, 0, TAU); x.fill(); } }), [8, 3]);
+      // the dohyo: a low clay mound, the straw-bale ring set into it, white lines where they crouch
+      const ring = S.cyl(7.2, 7.6, 0.03, dirt, 0, 0.012, -0.6, { segs: 24, rep: [4, 4] }); ring.scale.z = 0.5;
+      const bale = cachedTex('tawara', 32, 16, (x, w, h, r) => { x.fillStyle = '#c8a860'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { x.fillStyle = rgba(r() < 0.5 ? '#8a6a30' : '#f0d890', 0.6); x.fillRect(r() * w, r() * h, 4 + r() * 8, 1); } x.fillStyle = '#5a4a2a'; for (const u of [6, 16, 26]) x.fillRect(u, 0, 2, h); });
+      for (let i = 0; i < 40; i++) {
+        const a = i / 40 * TAU, bx = Math.cos(a) * 6.3, bz = -0.6 + Math.sin(a) * 3.15;
+        if (Math.abs(Math.sin(a)) > 0.88 && i % 2) continue;   // gaps at front and back, like the real ring's openings
+        const b = S.box(1.0, 0.13, 0.22, bale, bx, 0.07, bz); b.rotation.y = -Math.atan2(Math.cos(a) * 3.15, -Math.sin(a) * 6.3);
+      }
+      for (const sx of [-0.9, 0.9]) S.box(0.08, 0.012, 0.6, null, sx, 0.03, -0.6, { tint: '#f0f0e8', unlit: true });
+      // the viaduct: steel girders across the top, brick arches below
+      const brick = cachedTex('arches', 128, 128, (x, w, h, r) => Paint.brick(x, w, h, r, { base: '#6a3424', mortar: '#2a1c18' }));
+      const steel = cachedTex('girder', 64, 32, (x, w, h, r) => { x.fillStyle = '#3a3e44'; x.fillRect(0, 0, w, h); for (let i = 4; i < w; i += 10) { x.fillStyle = '#22262a'; x.beginPath(); x.arc(i, 5, 1.5, 0, TAU); x.fill(); x.beginPath(); x.arc(i, h - 5, 1.5, 0, TAU); x.fill(); } x.fillStyle = 'rgba(120,60,30,0.35)'; for (let i = 0; i < 8; i++) x.fillRect(r() * w, r() * h, 6, 2 + r() * 8); });
+      S.box(52, 1.1, 4, steel, 0, 5.75, -8.6, { uvScale: [10, 1] });
+      S.box(52, 0.3, 4.4, null, 0, 6.4, -8.6, { tint: '#2a2c30' });
+      for (let i = -6; i <= 6; i++) {
+        const ax = i * 4.4;
+        S.box(1.1, 5.2, 3, brick, ax, 2.6, -9.4, { uvScale: [1, 2] });
+        // the shop inside each arch: an izakaya with a noren curtain, or a shuttered garage
+        if (i % 3 === 0) { const sh = cachedTex('shutter', 32, 64, (x, w, h, r) => { Paint.corrugated(x, w, h, r, { base: '#5a5c60' }); paintGraffiti(x, 0, 20, w, 30, r, ['#ffb21a', '#f2efe6', '#c8281a']); }, { repeat: false }); S.box(3.3, 3.6, 0.2, sh, ax + 2.2, 1.8, -10.6); S.box(3.3, 1.0, 0.2, brick, ax + 2.2, 4.1, -10.6); }
+        else {
+          const glow = i % 2 ? '#ffb060' : '#ffd890';
+          S.box(3.3, 2.4, 0.1, null, ax + 2.2, 1.2, -10.6, { tint: glow, unlit: true });
+          for (let k = 0; k < 4; k++) S.box(0.74, 0.8, 0.04, null, ax + 1.08 + k * 0.76, 2.0, -10.45, { tint: k % 2 ? '#1e2a5a' : '#24306a' });
+          S.box(3.3, 2.2, 0.2, brick, ax + 2.2, 3.5, -10.6, { uvScale: [1, 1] });
+          S.glowSprite(glow, ax + 2.2, 1.2, -10.2, 3.2, { opacity: 0.3 });
+        }
+        S.box(3.3, 0.6, 3.4, brick, ax + 2.2, 4.9, -9.4, { uvScale: [2, 1] });
+      }
+      // red paper lanterns strung along the arches
+      const lan = cachedTex('chochin', 32, 32, (x, w, h) => { x.fillStyle = '#d0281a'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,200,120,0.5)'; x.fillRect(10, 0, 12, h); x.fillStyle = 'rgba(0,0,0,0.3)'; for (let i = 3; i < h; i += 5) x.fillRect(0, i, w, 1); x.fillStyle = '#1a1010'; x.fillRect(0, 0, w, 3); x.fillRect(0, h - 3, w, 3); }, { repeat: false });
+      const lanterns = [];
+      for (let i = -11; i <= 11; i++) {
+        const lx = i * 2.2 + 1.1, ly = 3.55 - Math.cos(i * 1.43) * 0.1;
+        const c = S.cyl(0.22, 0.22, 0.5, lan, lx, ly, -7.6, { segs: 8, unlit: true });
+        const g = S.glowSprite('#ff6a3a', lx, ly, -7.4, 1.4, { opacity: 0.4 });
+        lanterns.push([c, g, i]);
+      }
+      { const w = S.cyl(0.01, 0.01, 50, null, 0, 3.82, -7.6, { tint: '#0a0a0a', segs: 3 }); w.rotation.z = Math.PI / 2; }
+      // the train: every so often the last freight rolls over and everything shakes
+      const train = new THREE.Group(); S.group.add(train);
+      const car = cachedTex('freight', 64, 32, (x, w, h, r) => { x.fillStyle = '#4a5a4a'; x.fillRect(0, 0, w, h); x.fillStyle = '#2a3a2a'; for (let i = 0; i < w; i += 8) x.fillRect(i, 0, 1, h); x.fillStyle = '#ffd890'; for (let i = 6; i < w; i += 14) x.fillRect(i, 8, 6, 5); grit(x, 0, 0, w, h, r, 0.2); });
+      for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.4, 2.6), S.mat(car, {})); m.position.set(k * 5.9, 7.25, -8.6); train.add(m); }
+      train.position.x = -80;
+      S.updaters.push(t => {
+        const cyc = (t % 26) / 26;
+        train.position.x = cyc < 0.5 ? lerp(-70, 50, cyc * 2) : -80;
+        for (const [c, g, i] of lanterns) { const sw = Math.sin(t * 2 + i) * 0.06 + (cyc < 0.5 ? Math.sin(t * 15 + i) * 0.05 : 0); c.rotation.z = sw; g.material.opacity = 0.36 + Math.sin(t * 6 + i * 2) * 0.05; }
+      });
+      // nobori banners and a demolition excavator parked at the side
+      for (const [bx, bc] of [[-10.4, '#e8e0c8'], [-9.2, '#c8281a'], [9.4, '#1e2a5a'], [10.6, '#e8e0c8']]) {
+        S.cyl(0.04, 0.04, 4.6, null, bx, 2.3, -5.6, { tint: '#2a2a2a', segs: 4 });
+        S.plane(0.7, 3.2, cachedTex('nobori' + bc, 16, 64, (x, w, h, r) => { x.fillStyle = bc; x.fillRect(0, 0, w, h); x.fillStyle = bc === '#e8e0c8' ? '#1a1418' : '#f2efe6'; for (let i = 0; i < 4; i++) x.fillRect(4, 8 + i * 13, 8, 8); x.fillStyle = shade(bc, -0.3); x.fillRect(0, 0, 2, h); }, { repeat: false }), bx + 0.38, 2.9, -5.6, { double: true });
+      }
+      const yel = '#e8a818';
+      S.box(3.2, 1.2, 2.2, null, 15.6, 1.1, -6.4, { tint: yel }); S.box(1.6, 1.4, 1.8, null, 15.0, 2.4, -6.4, { tint: yel }); S.box(1.4, 1.0, 0.05, null, 15.0, 2.5, -5.48, { tint: '#203040' });
+      S.box(3.6, 0.6, 2.6, null, 15.6, 0.3, -6.4, { tint: '#1a1a1a' });
+      { const arm = S.box(0.4, 3.6, 0.4, null, 13.4, 3.4, -6.4, { tint: yel }); arm.rotation.z = 0.5; const arm2 = S.box(0.34, 2.4, 0.34, null, 11.9, 3.6, -6.4, { tint: yel }); arm2.rotation.z = -0.4; S.box(1.0, 0.8, 0.9, null, 11.5, 2.4, -6.4, { tint: '#3a3a3a' }); }
+      S.lamp(-15, -6, 4.2, '#ffcf98');
+      S.crowd(8, -16, -3, -4.8, -5.8, ['#2a2a34', '#e8e0c8', '#1e2a5a', '#5a4a3a', '#ff6a00'], { tint: 0xc8b8a8 });
+      S.crowd(8, 3, 16, -4.8, -5.8, ['#2a2a34', '#c8281a', '#e8e0c8', '#4a5a4a', '#e8a818'], { tint: 0xc8b8a8 });
+    }
+  },
+  soundclash: {
+    id: 'soundclash', name: 'SOUNDCLASH LOT', sub: 'Jamestown, Accra • Block Party', music: 'echo',
+    light: { dir: [-0.3, 0.8, 0.5], col: '#ffd8a8', amb: '#2e1e2e', rim: '#c04dff', fog: '#1a1022', near: 12, far: 44 },
+    build(S) {
+      S.sky({ sky: ['#0a0a2a', '#2a1a4a', '#7a2a4a', '#e0683a'], bld: '#0c0812', stars: true, win: '#ffc060' });
+      // red laterite dirt with patches of broken concrete
+      S.floor(cachedTex('lateritefl', 128, 128, (x, w, h, r) => {
+        x.fillStyle = '#8a3e22'; x.fillRect(0, 0, w, h);
+        for (let i = 0; i < 300; i++) { x.fillStyle = rgba(r() < 0.5 ? '#4a1a0a' : '#c8683a', 0.1 + r() * 0.2); x.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 2); }
+        for (let i = 0; i < 3; i++) { x.fillStyle = 'rgba(110,104,100,0.6)'; const px = r() * w, py = r() * h; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 6; k++) x.lineTo(px + r.range(-24, 24), py + r.range(-14, 14)); x.fill(); }
+        grit(x, 0, 0, w, h, r, 0.18);
+      }), [8, 3]);
+      // back wall: kente stripes and a hand-painted soundclash sign
+      const kente = cachedTex('kentewall', 256, 128, (x, w, h, r) => {
+        Paint.concrete(x, w, h, r, { base: '#c8b8a0' });
+        const cols = ['#e0a01a', '#16803a', '#c8281a', '#14141c', '#e0a01a', '#1a3a8a'];
+        for (let i = 0; i < w; i += 32) { const c = cols[(i / 32) % cols.length]; x.fillStyle = c; x.fillRect(i, 70, 32, 40); for (let k = 0; k < 4; k++) { x.fillStyle = cols[(i / 32 + k + 2) % cols.length]; x.fillRect(i + 4 + k * 7, 76 + (k % 2) * 10, 5, 18); } }
+        x.fillStyle = '#14141c'; x.fillRect(0, 66, w, 4); x.fillRect(0, 110, w, 4);
+        paintGraffiti(x, 10, 8, w - 20, 54, r, ['#c04dff', '#ffd23a', '#16a030', '#ffffff']);
+        grit(x, 0, 0, w, h, r, 0.2);
+      }, { repeat: true });
+      S.box(48, 4.4, 0.6, kente, 0, 2.2, -11, { uvScale: [4, 1] });
+      // low houses and a water tank behind the wall
+      for (const [hx, hw, hh, hc] of [[-16, 6, 6.4, '#6a5a8a'], [-9, 5, 5.6, '#2a8a8a'], [9, 5.5, 6.0, '#c87a3a'], [16, 6, 6.8, '#4a6a3a']]) {
+        S.box(hw, hh, 3, cachedTex('accrah' + hx, 64, 64, (x, w, h, r) => Paint.windows(x, w, h, r, { base: hc, cols: 3, rows: 3, lit: 0.5, litCol: '#ffd890' })), hx, hh / 2, -13.5);
+        S.box(hw + 0.4, 0.2, 3.4, null, hx, hh + 0.1, -13.5, { tint: '#5a5a5a' });
+      }
+      S.cyl(0.9, 0.9, 1.6, null, 10.4, 6.9, -13.5, { tint: '#2a3a8a', segs: 10 });
+      // palm silhouettes
+      const palm = (px, pz, h, lean) => {
+        for (let k = 0; k < 6; k++) { const seg = S.cyl(0.13 - k * 0.01, 0.15 - k * 0.01, h / 6, null, px + lean * k * h / 6, (k + 0.5) * h / 6, pz, { tint: '#3a2a1e', segs: 5 }); seg.rotation.z = -lean; }
+        const tx = px + lean * h, ty = h;
+        for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; const f = S.box(2.6, 0.06, 0.5, null, tx + Math.cos(a) * 1.1, ty - 0.35, pz + Math.sin(a) * 1.1, { tint: '#1e3a1e' }); f.rotation.y = -a; f.rotation.z = -0.4 * (Math.cos(a) > 0 ? 1 : -1); }
+      };
+      palm(-19, -9, 8, 0.06); palm(-13.4, -12, 9, -0.04); palm(13.6, -12, 8.6, 0.05); palm(19.4, -8.6, 7.6, -0.07);
+      // the DJ booth on a flatbed truck, flanked by towering speaker stacks
+      const spk = cachedTex('spk2', 32, 32, (x, w, h) => { x.fillStyle = '#141418'; x.fillRect(0, 0, w, h); x.fillStyle = '#2a2a30'; x.beginPath(); x.arc(16, 16, 13, 0, TAU); x.fill(); x.fillStyle = '#0a0a0c'; x.beginPath(); x.arc(16, 16, 6, 0, TAU); x.fill(); x.strokeStyle = '#3a3a44'; x.lineWidth = 2; x.strokeRect(1, 1, w - 2, h - 2); }, { repeat: false });
+      const cones = [];
+      for (const side of [-1, 1]) for (let col = 0; col < 2; col++) for (let row = 0; row < 4; row++) {
+        const sx = side * (4.4 + col * 1.25), sy = 0.62 + row * 1.22;
+        S.box(1.2, 1.2, 1.0, null, sx, sy, -8.6, { tint: '#141418' });
+        const c = S.plane(1.1, 1.1, spk, sx, sy, -8.08, {});
+        cones.push([c, row + col]);
+      }
+      S.box(6.2, 0.8, 2.6, null, 0, 0.8, -8.8, { tint: '#3a3a44' });              // flatbed
+      for (const wx of [-2.2, 2.2]) { const wh = S.cyl(0.45, 0.45, 0.3, null, wx, 0.45, -7.5, { tint: '#141416', segs: 8 }); wh.rotation.x = Math.PI / 2; }
+      S.box(3.4, 1.0, 1.0, null, 0, 1.7, -8.4, { tint: '#1a1a22' });              // booth
+      for (const dx of [-0.9, 0.9]) { S.cyl(0.36, 0.36, 0.04, null, dx, 2.24, -8.3, { tint: '#0a0a0c', segs: 12 }); }
+      S.box(0.6, 0.06, 0.5, null, 0, 2.24, -8.3, { tint: '#2a2a34' });
+      const hdr = cachedTex('clashsign', 256, 64, (x, w, h, r) => Paint.billboard(x, w, h, r, { bg: '#1a0a2a', text: 'SOUNDCLASH', sub: 'JAMESTOWN BLOCK PARTY • ALL NIGHT', fill: ['#ffd23a', '#c04dff'], size: 30 }), { repeat: false });
+      S.box(6.0, 1.5, 0.2, hdr, 0, 3.9, -8.9);
+      for (const sx of [-2.9, 2.9]) S.cyl(0.06, 0.06, 3.8, null, sx, 2.2, -8.9, { tint: '#3a3a44', segs: 4 });
+      const booth = S.glowSprite('#c04dff', 0, 2.4, -8.0, 4.4, { opacity: 0.35 });
+      // string lights zig-zagging over the lot
+      const bulbs = [];
+      const pal = ['#ffd23a', '#ff3a5a', '#3aff9a', '#3ab0ff', '#c04dff'];
+      for (let i = 0; i < 44; i++) {
+        const u = i / 43, bx = lerp(-18, 18, u), sag = Math.sin(u * Math.PI * 6) ** 2;
+        const by = 4.75 - sag * 0.7, bz = -6.6 - (i % 2) * 0.3;
+        const b = S.glowSprite(pal[i % pal.length], bx, by, bz, 0.7, { opacity: 0.8 });
+        bulbs.push([b, i]);
+      }
+      // speaker cones pump, bulbs chase, the booth glows on the beat (about 104 bpm)
+      S.updaters.push(t => {
+        const beat = (t * 104 / 60) % 1, kick = Math.max(0, 1 - beat * 4);
+        for (const [c, k] of cones) { const s = 1 + kick * 0.06 * (k % 2 ? 1 : 0.7); c.scale.set(s, s, 1); }
+        for (const [b, i] of bulbs) b.material.opacity = 0.45 + 0.4 * ((Math.floor(t * 4) + i) % 5 === 0 ? 1 : 0.4);
+        booth.material.opacity = 0.25 + kick * 0.3;
+      });
+      S.lamp(-12.4, -7.6, 4.4, '#ffd8a8');
+      S.crowd(10, -17, -3, -4.8, -6.0, ['#e0a01a', '#16803a', '#c8281a', '#14141c', '#f2efe6', '#c04dff'], { tint: 0xd0b8b8 });
+      S.crowd(10, 3, 17, -4.8, -6.0, ['#ffd23a', '#1a3a8a', '#e0303a', '#14141c', '#f2efe6', '#16a030'], { tint: 0xd0b8b8 });
+    }
+  },
   eclipse: {
     id: 'eclipse', name: 'THE BLACK SUN', sub: 'Throne of the Underground', music: 'boss',
     light: { dir: [0.2, 0.7, 0.6], col: '#d07080', amb: '#2a0a1a', rim: '#ff2a4a', fog: '#1a040c', near: 9, far: 50 },
@@ -893,7 +1118,7 @@ const STAGES = {
     }
   },
 };
-const STAGE_LIST = ['alley', 'subway', 'docks', 'market', 'underpass', 'rooftop', 'court', 'kowloon', 'arena', 'riverbank', 'ladeira', 'railyard', 'shrine', 'garage', 'junkyard', 'eclipse'];
+const STAGE_LIST = ['alley', 'subway', 'docks', 'market', 'underpass', 'rooftop', 'court', 'kowloon', 'arena', 'riverbank', 'ladeira', 'railyard', 'shrine', 'garage', 'junkyard', 'noraebang', 'tracks', 'soundclash', 'eclipse'];
 
 function buildStage(id) {
   const def = STAGES[id] || STAGES.alley;

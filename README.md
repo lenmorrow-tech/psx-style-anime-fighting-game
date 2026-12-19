@@ -4,12 +4,13 @@
 
 ## Features
 
-- 12 fighters plus a boss, each with their own fighting style, specials, Super Art, cinematic Ultimate, theme music, home stage and arcade ending
+- 15 fighters plus a boss, each with their own fighting style, specials, Super Art, cinematic Ultimate, theme music, home stage and arcade ending
+- Arcade endings play out in three acts once the Black Sun falls: the champion over the fallen boss, a scene back on their home stage, and an end card with their closing line
 - Parry and red parry, chain combos, throws, projectiles, EX moves, damage states and clothing tears
 - An animated, skippable intro (name cards and logo slam with its own track) that also replays as an attract loop on the title screen
 - Classic or Modern (one-button specials) controls
 - Arcade, Versus (CPU or 2 players on one keyboard), Training, and Create-a-Fighter, which covers body, skin tone, face shape, eyes, brows, mouth, hair, outfit, colorways, moves and combo routes
-- 16 procedural stages, from a rail yard and a rooftop to a moonlit shrine festival, an underground car meet and a scrapyard, each with its own music
+- 19 procedural stages, from a rail yard and a rooftop to a moonlit shrine festival, a Seoul karaoke strip, a dirt sumo ring under Tokyo's train tracks and an Accra block party, each with its own music
 
 ## Build
 

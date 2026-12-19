@@ -4,7 +4,9 @@
    orbiting camera angles, multi-hit choreography and a big finisher.
    ========================================================================== */
 
-const CINE_DMG = { flurry: 470, titan: 520, wheel: 460, eclipse: 500, knockout: 480, riot: 470, cypher: 470, crane: 480, lucha: 520, bancho: 510, roda: 480, tag: 480 };
+const CINE_DMG = { flurry: 470, titan: 520, wheel: 460, eclipse: 500, knockout: 480, riot: 470, cypher: 470, crane: 480, lucha: 520, bancho: 510, roda: 480, tag: 480, skyline: 480, dohyo: 520, mixtape: 480 };
+/** DOZER's overhead press: both arms locked straight up, wide base */
+const SUMO_LIFT = { root: [0, -0.1, 0], hips: [6, -40, 0], chest: [-12, 14, 0], head: [-26, 20, 0], lArm: [-172, 0, 22], lFore: [-26, 0, 0], lHand: [-30, 0, 0], rArm: [-172, 0, -22], rFore: [-26, 0, 0], rHand: [-30, 0, 0], ikL: [0.23, 0, 0.2], ikR: [-0.23, 0, -0.18] };
 const _atkPoseCache = new Map();
 /** Fighter pose for attack anim `id` at progress k (0 windup .. 1 full strike). */
 function atkPose(f, id, k, out) {
@@ -31,7 +33,7 @@ class Cine {
     const room = this.dir > 0 ? STAGE_HALF - 2.4 : -STAGE_HALF + 2.4;
     if ((this.dir > 0 && att.x > room) || (this.dir < 0 && att.x < room)) this.x0 = room;
     for (const p of B.projectiles) B.removeProj(p); B.projectiles.length = 0;
-    this.len = { flurry: 250, titan: 230, wheel: 230, eclipse: 260, knockout: 240, riot: 230, cypher: 235, crane: 240, lucha: 225, bancho: 235, roda: 240, tag: 245 }[this.type] || 240;
+    this.len = { flurry: 250, titan: 230, wheel: 230, eclipse: 260, knockout: 240, riot: 230, cypher: 235, crane: 240, lucha: 225, bancho: 235, roda: 240, tag: 245, skyline: 240, dohyo: 232, mixtape: 240 }[this.type] || 240;
     SFX.play('ultimate');
     B.stage.hype(1.5);
   }
@@ -58,6 +60,8 @@ class Cine {
   update() {
     this.t++;
     const t = this.t, a = this.att, v = this.vic, d = this.dir, S = a.S;
+    // fighters don't tick during a cinematic: advance their state frame so the blend into cine poses completes
+    a.sf++; v.sf++;
     PSXU.uDarken.value = Math.min(0.62, t * 0.05);
     const fn = this['run_' + this.type] || this.run_flurry;
     fn.call(this, t, a, v, d, S);
@@ -388,6 +392,134 @@ class Cine {
       }
       if (t > 205) a.cinePose.set(Pose.from(WIN_POSES.tagger[0], stanceBase(a.style)));
       this.setCam(a.x - d * 1.6, 1.1, 4.6, a.x + d * 1.5, 1.2, 0, 38, 0.12);
+    }
+  }
+  /* SORA: a storm of kicks, a launcher, a ring of air kicks, then an axe kick from the sky */
+  run_skyline(t, a, v, d, S) {
+    const x0 = this.x0, SKY = '#6ad8ff', PET = '#ff8ab0';
+    if (t < 18) { a.x = lerp(a.x, x0, 0.2); v.x = a.x + d * this.gap; atkPose(a, 'flyingKick', 1, a.cinePose); v.cinePose.set(genPose('hitMid', v.style, v.D)); if (t === 8) this.hit(19, { col: SKY }); this.setCam(a.x - d * 1.5, 1.2, 3.6, (a.x + v.x) / 2, 1.2, 0, 34); }
+    else if (t < 106) {
+      a.x = lerp(a.x, x0, 0.15); v.x = a.x + d * this.gap * 1.05;
+      const i = Math.floor((t - 18) / 8), k = ((t - 18) % 8) / 8;
+      const seq = ['highKick', 'sideKick', 'roundhouse', 'spinKick', 'lowKick', 'highKick', 'sideKick', 'spinKick', 'roundhouse', 'highKick', 'sideKick'];
+      atkPose(a, seq[i % seq.length], k < 0.55 ? k / 0.55 : 1 - (k - 0.55), a.cinePose);
+      v.cinePose.set(genPose(i % 2 ? 'hitHigh' : 'hitMid', v.style, v.D)); Pose.add(v.cinePose, 'chest', Math.sin(t) * 6, 0, 0);
+      if ((t - 18) % 8 === 4 && i < 11) { this.hit(19, { dx: -d * 0.2, dy: i % 2 ? 0.3 : -0.1, col: i % 2 ? PET : SKY }); if (i % 3 === 2) this.B.fx.burst(v.x, 1.2, PET, 6, 0.05); }
+      const ang = (t - 18) * 0.034 * d;
+      this.setCam(a.x + d * 0.5 + Math.sin(ang) * 2.8, 0.9 + Math.sin(t * 0.05) * 0.25, Math.cos(ang) * 2.8 + 0.5, (a.x + v.x) / 2, 1.1, 0, 38, 0.12);
+    } else if (t < 132) {
+      // the launcher: a flipping crescent that sends them up
+      const k = (t - 106) / 26;
+      atkPose(a, 'flipKick', Math.min(1, k * 1.6), a.cinePose); a.y = Math.sin(Math.min(1, k * 1.4) * Math.PI) * 0.7;
+      v.y = easeOut(k) * 3.0; v.cinePose.set(genPose('airHit', v.style, v.D)); v.cineRot = k * 200;
+      if (t === 112) { this.hit(19, { dy: 0.4, col: SKY }); this.B.fx.ring(v.x, 1.4, SKY, 2.4); }
+      this.setCam(a.x + d * 2.4, 0.6 + v.y * 0.3, 5.0, a.x + d * 0.4, 1 + v.y * 0.5, 0, 42, 0.14);
+    } else if (t < 186) {
+      // up after them: kicks from every side, high over the street
+      const k = (t - 132) / 54, i = Math.floor((t - 132) / 11), kk = ((t - 132) % 11) / 11, side = i % 2 ? -1 : 1;
+      v.y = 3.0 + Math.sin(k * Math.PI) * 0.4; v.cineRot = 200 + k * 160; v.cinePose.set(genPose('airHit', v.style, v.D));
+      a.y = v.y - 0.25; a.facing = d * side; a.x = lerp(a.x, v.x - d * side * this.gap * 0.9, 0.35);
+      atkPose(a, i % 2 ? 'spinKick' : 'roundhouse', kk < 0.6 ? kk / 0.6 : 1, a.cinePose); a.cineRot = 0;
+      if ((t - 132) % 11 === 6 && i < 5) { this.hit(19, { dx: d * side * -0.2, dy: 0.2, col: i % 2 ? PET : SKY }); this.B.fx.burst(v.x, v.y + 1.1, '#ffffff', 6, 0.05); }
+      if (t % 3 === 0) this.B.fx.burst(a.x, a.y + 0.6, PET, 2, 0.02);
+      const ang = (t - 132) * 0.05 * d;
+      this.setCam(v.x + Math.sin(ang) * 3.4, v.y + 1.2, Math.cos(ang) * 3.4 + 0.4, v.x, v.y + 0.9, 0, 42, 0.14);
+    } else if (t < 202) {
+      // falling star: the axe kick drives them into the concrete
+      const k = (t - 186) / 16;
+      a.facing = d; a.x = lerp(a.x, v.x - d * 0.35, 0.3);
+      v.y = 3.2 * (1 - easeIn(k)); a.y = v.y + 0.7; v.cineRot = 270; v.cinePose.set(genPose('airHit', v.style, v.D));
+      atkPose(a, 'axeKick', Math.min(1, 0.3 + k), a.cinePose);
+      if (t % 2 === 0) this.B.fx.burst(a.x, a.y + 0.4, SKY, 3, 0.02);
+      this.setCam(a.x + d * 2.4, 0.5, 4.4, a.x, Math.max(0.8, a.y * 0.7), 0, 46, 0.3);
+    } else {
+      if (t === 202) { this.hit(19, { final: true, col: SKY, dy: -0.9 }); this.B.fx.dust(v.x - 0.6, 0, -1, 2.4); this.B.fx.dust(v.x + 0.6, 0, 1, 2.4); this.B.fx.ring(v.x, 0.3, SKY, 5); for (let i = 0; i < 3; i++) this.B.fx.burst(v.x, 0.6, i ? PET : '#ffffff', 10, 0.1); this.B.fx.pop('SKYLINE!', v.x, 2.2, { color: SKY, len: 60 }); }
+      v.y = 0; v.cineRot = 0; v.cinePose.set(genPose('lie', v.style, v.D));
+      a.y = t < 210 ? 0.3 * (1 - (t - 202) / 8) : 0;
+      if (t < 214) atkPose(a, 'axeKick', 1, a.cinePose); else { a.x = lerp(a.x, v.x - d * 1.2, 0.15); a.cinePose.set(Pose.from(WIN_POSES.taekwondo[0], stanceBase(a.style))); }
+      this.setCam(a.x - d * 1.6, 1.8, 4.6, (a.x + v.x) / 2, 0.7, 0, 36, 0.08);
+    }
+  }
+  /* DOZER: grabs the belt, slaps them across the ring, hoists them overhead and buries them */
+  run_dohyo(t, a, v, d, S) {
+    const x0 = this.x0, GOLD = '#ffb21a';
+    if (t < 24) { a.x = lerp(a.x, x0, 0.2); v.x = a.x + d * 0.55 * S; atkPose(a, 'grab', 1, a.cinePose); v.cinePose.set(genPose('grabbed', v.style, v.D)); if (t === 12) this.hit(13, { dy: 0.1, col: GOLD }); this.setCam(a.x + d * 1.4, 1.3, 3.3, a.x + d * 0.3, 1.25, 0, 34); }
+    else if (t < 82) {
+      // hundred-hand harite, driving them back step by step
+      const k = (t - 24) / 58;
+      a.x = lerp(x0, x0 + d * 1.6, k); v.x = a.x + d * (this.gap * 0.95 + Math.sin(t * 0.9) * 0.04);
+      atkPose(a, 'harite', 1, a.cinePose); const w = Math.sin(t * 1.05);
+      Pose.add(a.cinePose, 'lArm', w * 26, 0, 0); Pose.add(a.cinePose, 'lFore', -Math.max(0, w) * 60, 0, 0); Pose.add(a.cinePose, 'rArm', -w * 26 - 14, 0, 0); Pose.add(a.cinePose, 'rFore', Math.max(0, w) * 70, 0, 0); Pose.add(a.cinePose, 'chest', 0, w * 12, 0);
+      v.cinePose.set(genPose((t >> 2) % 2 ? 'hitHigh' : 'hitMid', v.style, v.D)); Pose.add(v.cinePose, 'head', 0, Math.sin(t * 1.05) * 20, 0);
+      if ((t - 24) % 6 === 3 && t < 78) { this.hit(13, { dx: -d * 0.2, dy: 0.3, col: GOLD }); if ((t - 24) % 18 === 3) this.B.fx.dust(a.x, 0, -d, 0.8); }
+      const ang = (t - 24) * 0.02 * d;
+      this.setCam(a.x + d * 0.6 + Math.sin(ang) * 3.0, 1.1, Math.cos(ang) * 3.0 + 0.6, (a.x + v.x) / 2, 1.15, 0, 38, 0.12);
+    } else if (t < 104) {
+      // grip the belt and lift
+      const k = (t - 82) / 22;
+      v.x = lerp(v.x, a.x + d * 0.5 * S, 0.3); atkPose(a, 'grab', 1, a.cinePose); Pose.add(a.cinePose, 'chest', -k * 14, 0, 0);
+      v.y = easeOut(k) * 0.4; v.cinePose.set(genPose('grabbed', v.style, v.D));
+      if (t === 98) this.hit(13, { dy: 0.4, col: GOLD });
+      this.setCam(a.x - d * 0.6, 0.6, 2.8, a.x + d * 0.3, 1.4, 0, 40, 0.14);
+    } else if (t < 150) {
+      // overhead: the whole crowd goes quiet
+      const k = (t - 104) / 46;
+      a.cinePose.set(Pose.from(SUMO_LIFT, stanceBase(a.style))); a.auraT = 30;
+      v.x = lerp(v.x, a.x - d * 0.05, 0.2); v.y = lerp(v.y, 1.18 * S, 0.15); v.cinePose.set(genPose('thrown', v.style, v.D)); v.cineRot = Math.min(90, k * 300) + Math.sin(t * 0.3) * 4;
+      if (t === 130) { this.hit(13, { dy: 0.9, col: GOLD }); this.B.stage.hype(1); }
+      if (t % 5 === 0) this.B.fx.ring(a.x, 0.2, GOLD, 0.6 + k * 2);
+      const ang = (t - 104) * 0.03 * d;
+      this.setCam(a.x + Math.sin(ang) * 2.6, 0.35, Math.cos(ang) * 2.6 + 0.3, a.x, 1.9, 0, 48, 0.12);
+    } else if (t < 164) {
+      // and down
+      const k = (t - 150) / 14;
+      atkPose(a, 'throwSlam', Math.min(1, k * 1.4), a.cinePose);
+      v.x = lerp(v.x, a.x + d * 0.85 * S, 0.35); v.y = 1.18 * S * (1 - easeIn(k)); v.cineRot = 90 + k * 90; v.cinePose.set(genPose('thrown', v.style, v.D));
+      this.setCam(a.x + d * 2.4, 0.5, 4.2, a.x + d * 0.5, 0.9, 0, 46, 0.3);
+    } else {
+      if (t === 164) { this.hit(13, { final: true, col: GOLD, dy: -0.9 }); this.B.fx.dust(v.x - 0.7, 0, -1, 2.8); this.B.fx.dust(v.x + 0.7, 0, 1, 2.8); this.B.fx.ring(v.x, 0.2, GOLD, 6); this.B.fx.burst(v.x, 0.4, '#ffffff', 22, 0.1); this.B.fx.pop('YOKOZUNA!', v.x, 2.3, { color: GOLD, len: 64 }); }
+      v.y = 0; v.cineRot = 0; v.cinePose.set(genPose('lie', v.style, v.D));
+      if (t < 186) atkPose(a, 'throwSlam', 1, a.cinePose);
+      else { a.x = lerp(a.x, v.x - d * 1.3, 0.12); a.cinePose.set(Pose.from(WIN_POSES.sumo[0], stanceBase(a.style))); if (t === 206) { this.B.shake(10); this.B.fx.dust(a.x, 0, d, 1.4); this.B.fx.dust(a.x, 0, -d, 1.4); } }
+      this.setCam(a.x - d * 1.4, 1.5, 4.8, (a.x + v.x) / 2, 0.8, 0, 38, 0.08);
+    }
+  }
+  /* ECHO: every hit lands on the beat, the camera cuts like a music video, then the drop */
+  run_mixtape(t, a, v, d, S) {
+    const x0 = this.x0, PUR = '#c04dff', YEL = '#ffd23a';
+    a.x = lerp(a.x, x0, 0.15); if (t < 176) v.x = a.x + d * this.gap * 1.05;
+    if (t < 20) { atkPose(a, 'scratch', t / 20, a.cinePose); v.cinePose.set(genPose('hitMid', v.style, v.D)); if (t === 10) { this.hit(14, { col: PUR }); this.B.fx.ring(v.x, 1.2, PUR, 1.6); } this.setCam(a.x - d * 1.5, 1.2, 3.6, (a.x + v.x) / 2, 1.2, 0, 34); }
+    else if (t < 120) {
+      const i = Math.floor((t - 20) / 10), k = ((t - 20) % 10) / 10;
+      const seq = ['jab', 'elbow', 'palm', 'spinKick', 'hook', 'uppercut', 'pushKick', 'straight', 'spinKick', 'elbow'];
+      atkPose(a, seq[i % seq.length], k < 0.5 ? k * 2 : 1 - (k - 0.5) * 0.8, a.cinePose);
+      v.cinePose.set(genPose(i % 2 ? 'hitHigh' : 'hitMid', v.style, v.D)); Pose.add(v.cinePose, 'chest', Math.sin(t) * 7, 0, 0);
+      if ((t - 20) % 10 === 5) { this.hit(14, { dx: -d * 0.2, col: i % 2 ? YEL : PUR }); this.B.fx.ring(v.x, 1.2, i % 2 ? YEL : PUR, 1.4 + (i % 3) * 0.4); }
+      // hard cuts on every bar, like a music video
+      const cut = Math.floor((t - 20) / 20) % 4, mx = (a.x + v.x) / 2;
+      const C = [[mx - d * 0.2, 1.0, 3.4, 30], [a.x - d * 1.4, 0.5, 1.9, 44], [v.x + d * 1.6, 1.6, 2.4, 40], [mx, 2.6, 4.2, 36]][cut];
+      this.setCam(C[0] + Math.sin(t * 0.05) * 0.2, C[1], C[2], mx, 1.15, 0, C[3], (t - 20) % 20 === 0 ? 1 : 0.1);
+    } else if (t < 172) {
+      // the breakdown: they hang in the air on the bassline while he works the decks
+      const k = (t - 120) / 52;
+      atkPose(a, 'scratch', 1, a.cinePose); Pose.add(a.cinePose, 'lArm', 0, Math.sin(t * 1.6) * 16, 0); Pose.add(a.cinePose, 'head', Math.max(0, Math.sin(t * 0.32)) * 14, 0, 0); a.auraT = 30;
+      v.y = Math.sin(Math.min(1, k * 2) * Math.PI * 0.5) * 0.6 + Math.sin(t * 0.32) * 0.06; v.cinePose.set(genPose('dizzy', v.style, v.D));
+      if (t % 10 === 0) this.B.fx.ring(a.x + d * 0.6, 1.2, t % 20 ? PUR : YEL, 0.8 + (t % 30) * 0.05);
+      if (t === 136 || t === 152) { this.hit(14, { dy: 0.4 + v.y, col: PUR }); this.B.fx.ring(v.x, 1.2 + v.y, PUR, 2.2); }
+      this.setCam(a.x - d * 0.6, 0.9, 3.0, (a.x + v.x) / 2, 1.3, 0, 40, 0.1);
+    } else {
+      // the drop
+      const k = clamp((t - 172) / 10, 0, 1);
+      atkPose(a, 'hammerDrop', 0.3 + k * 0.7, a.cinePose); a.y = t < 182 ? Math.sin(k * Math.PI) * 0.8 : 0;
+      if (t < 182) { v.y = Math.max(0, v.y - 0.02); v.cinePose.set(genPose('dizzy', v.style, v.D)); }
+      if (t === 182) { this.hit(14, { final: true, col: PUR }); for (let r = 0; r < 3; r++) this.B.fx.ring(a.x + d * 0.8, 0.3 + r * 0.5, r % 2 ? YEL : PUR, 3 + r * 2); this.B.fx.dust(a.x, 0, d, 2.6); this.B.fx.burst(v.x, 1.2, PUR, 24, 0.1); this.B.fx.pop('DROP!', v.x, 2.4, { color: YEL, len: 60 }); }
+      if (t > 182) {
+        v.x += d * Math.max(0.03, 0.17 - (t - 182) * 0.003); v.y = Math.max(0, Math.sin(Math.min(1, (t - 182) / 50) * Math.PI) * 1.7);
+        v.cinePose.set(genPose('airHit', v.style, v.D)); v.cineRot = (t - 182) * 9;
+        if (t % 4 === 0) this.B.fx.ring(v.x - d * 0.3, v.y + 1.0, PUR, 0.8);
+      }
+      if (t > 208) a.cinePose.set(Pose.from(WIN_POSES.dj[0], stanceBase(a.style)));
+      this.setCam(a.x - d * 1.6, 1.0, 4.6, a.x + d * 1.5, 1.2, 0, 38, 0.12);
     }
   }
   finish() {

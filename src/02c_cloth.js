@@ -281,6 +281,15 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
     for (const s of [-1, 1]) chain(J.hips, [s * 0.018, 0.03, -beltR[1] - 0.025], [s * 0.2, -1, -0.3], 3, 0.06, 0.014, 0.012, REG.wrapR, { shape: 'braid', stiff: 0.05 });
   }
 
+  if (spec.belt === 'mawashi') {
+    // a tall, stiff wrapped band, the knot riding high on the back, and the sagari fringe hanging in front
+    const rx = D.waistW * 1.12 + 0.014, rz = D.waistD * 1.14 + D.belly * 0.62 + 0.006;
+    ring(J.hips, [{ y: -0.05, rx: rx * 0.98, rz: rz * 0.97 }, { y: 0.0, rx: rx * 1.03, rz: rz * 1.03 }, { y: 0.05, rx: rx * 1.02, rz: rz * 1.02 }, { y: 0.075, rx: rx * 0.97, rz: rz * 0.97 }], REG.misc, 12);
+    { const g = boxLoft([{ z: 0, x0: -0.05, x1: 0.05, y0: -0.03, y1: 0.06 }, { z: 0.03, x0: -0.04, x1: 0.04, y0: -0.02, y1: 0.05 }], REG.misc); const mesh = add(J.hips, g.build(), { pos: [0, 0.01, -rz + 0.004] }); mesh.rotation.y = Math.PI; }
+    { const g = boxLoft([{ z: 0, x0: -0.022, x1: 0.022, y0: -0.13, y1: -0.02 }, { z: 0.012, x0: -0.018, x1: 0.018, y0: -0.12, y1: -0.025 }], REG.misc); const mesh = add(J.hips, g.build(), { pos: [0, -0.02, -rz * 0.78] }); mesh.rotation.y = Math.PI; }
+    for (let i = 0; i < 9; i++) { const u = (i - 4) / 4, a = u * 0.62; chain(J.hips, [Math.sin(a) * rx * 1.02, -0.045, Math.cos(a) * rz * 1.02], [u * 0.08, -1, 0.06], 2, 0.065, 0.007, 0.006, REG.misc, { shape: 'braid', stiff: 0.2 }); }
+  }
+
   /* ================================================== HANDS */
   for (const p of ['l', 'r']) {
     if (hands === 'mma' || hands === 'gauntlets') { // knuckle pad / plate over the fist

@@ -53,14 +53,14 @@ const SPECIAL_INPUTS = ['236P', '236K', '214P', '214K', '623P', '623K', '421P', 
 const CMD_INPUTS = ['6MP', '6HP', '6LK', '6MK', '6HK', '4MP', '4HP', '4MK', '4HK'];
 const MODERN_SLOTS = ['N', 'F', 'D', 'B'];
 const ROUTE_TOKENS = ['—', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'cLP', 'cMP', 'cHP', 'cLK', 'cMK', 'cHK', 'jMP', 'jHP', 'jMK', 'jHK', 'CMD', 'SP1', 'SP2', 'SP3', 'SP4', 'SUPER', 'ULT'];
-const THEME_IDS = ['custom', 'hayato', 'volt', 'grimm', 'pim', 'shiki', 'deuce', 'nova', 'bao', 'rook', 'tora', 'iara', 'moth', 'boss'];
+const THEME_IDS = ['custom', 'hayato', 'volt', 'grimm', 'pim', 'shiki', 'deuce', 'nova', 'bao', 'rook', 'tora', 'iara', 'moth', 'sora', 'dozer', 'echo', 'boss'];
 const PART_NAMES = { gi: 'Karate gi', torngi: 'Torn gi', rolledgi: 'Rolled gi', tshirt: 'T-shirt', sportsbra: 'Sports bra', gipants: 'Gi pants', capback: 'Backwards cap', blackbelt: 'Black belt', champ: 'Champion belt',
   snapback: 'Snapback cap', durag: 'Durag', luchamask: 'Lucha mask', buttonup: 'Open shirt', qipao: 'Tang jacket', mesh: 'Mesh top', jersey: 'Jersey', turtleneck: 'Turtleneck', kimono: 'Kimono',
   bomber: 'Bomber jacket', leather: 'Leather jacket', varsity: 'Varsity jacket', haori: 'Haori', puffer: 'Puffer jacket', track: 'Track jacket', baggy: 'Baggy jeans', camo: 'Camo pants', ripped: 'Ripped jeans',
-  chainbelt: 'Chain belt', utility: 'Utility belt', mma: 'MMA gloves', hightops: 'High-tops', combat: 'Combat boots', wrestling: 'Wrestling boots', geta: 'Geta sandals', tabi: 'Tabi',
+  chainbelt: 'Chain belt', mawashi: 'Mawashi', utility: 'Utility belt', mma: 'MMA gloves', hightops: 'High-tops', combat: 'Combat boots', wrestling: 'Wrestling boots', geta: 'Geta sandals', tabi: 'Tabi',
   headphones: 'Headphones', dogtags: 'Dog tags', spikecollar: 'Spike collar', shoulderpad: 'Shoulder pad', eyeblack: 'Eye black', calavera: 'Calavera', kabuki: 'Kabuki lines', warpaint: 'War paint',
   flannel: 'Flannel shirt', sweater: 'Cable sweater', denim: 'Denim jacket', gakuran: 'Gakuran', parka: 'Fur parka', windbreaker: 'Windbreaker',
-  trackpants: 'Track pants', leatherpants: 'Leather pants', plaidskirt: 'Plaid skirt', slides: 'Slides + socks', skate: 'Skate shoes', bucket: 'Bucket hat', boxing: 'Boxing gloves', messy: 'Messy spikes', crop: 'Spiky crop',
+  trackpants: 'Track pants', leatherpants: 'Leather pants', plaidskirt: 'Plaid skirt', slides: 'Slides + socks', skate: 'Skate shoes', bucket: 'Bucket hat', boxing: 'Boxing gloves', messy: 'Messy spikes', crop: 'Spiky crop', shaggy: 'Shaggy spikes', hightop: 'Hi-top fade', sidepart: 'Side part', sidetail: 'Side ponytail', twists: 'Sponge twists',
   facialHair: 'Facial hair', spacebuns: 'Space buns', topknot: 'Topknot', fauxhawk: 'Faux-hawk', pompadour: 'Pompadour', cornrows: 'Cornrows', undercut: 'Undercut', hime: 'Hime cut', wolf: 'Wolf cut', curtains: 'Curtain bangs', bob: 'Bob',
   vline: 'V-line', droopy: 'Droopy (tareme)', hooded: 'Hooded', gritted: 'Gritted teeth', grin: 'Big grin', open: 'Battle yell', slit: 'Slit brow', bushy: 'Bushy' };
 /** picking a garment in the editor dresses it in its natural colour (still editable on the COLORS tab) */
@@ -73,7 +73,7 @@ const GARMENT_COLORS = {
     windbreaker: { outer: '#1a2a6a' }, puffer: { outer: '#c02030' }, varsity: { outer: '#7a1020' }, coat: { outer: '#3a3a44' }, jacket: { outer: '#8a5a2a' }, track: { outer: '#1a3a9a' } },
 };
 /** labels for part ids that mean different things in different slots */
-const PART_NAMES_BY_KEY = { belt: { leather: 'Leather belt' }, feet: { tape: 'Taped feet' }, hands: { tape: 'Taped fists' }, face: { long: 'Long', round: 'Round' }, eyes: { round: 'Round' } };
+const PART_NAMES_BY_KEY = { belt: { leather: 'Leather belt' }, feet: { tape: 'Taped feet' }, hands: { tape: 'Taped fists' }, face: { long: 'Long', round: 'Round', soft: 'Soft', pear: 'Pear', boxy: 'Boxy', gaunt: 'Gaunt' }, eyes: { round: 'Round', cat: 'Cat eyes', sparkle: 'Sparkle', beady: 'Beady', tired: 'Tired' }, brows: { straight: 'Straight', worried: 'Worried' }, mouth: { smile: 'Smile', snarl: 'Snarl', tongue: 'Tongue out' } };
 const nice = v => typeof v === 'string' ? (PART_NAMES[v] || v.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())) : String(v);
 const RANDOM_NAMES = ['NOVA', 'RAZOR', 'KITE', 'BRICK', 'MONA', 'JINX', 'TORA', 'DRIFT', 'OBI', 'SABLE', 'ROOK', 'ZEKE', 'MAKO', 'VEX', 'ONYX', 'KAI', 'LUMA', 'BLAZE', 'SKETCH', 'TANK'];
 

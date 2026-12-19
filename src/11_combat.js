@@ -162,6 +162,10 @@ Object.assign(Battle.prototype, {
     else if (h.fx === 'void') { this.fx.ring(cx, cy, '#b34dff', 2.0); this.fx.burst(cx, cy, '#3a0a4a', 12, 0.05); }
     else if (h.fx === 'rumble') { this.fx.ring(cx, cy, '#ff5a00', 1.8); this.fx.burst(cx, cy, '#ffc400', 10, 0.06); this.fx.dust(d.x, 0, att.facing, 0.9); }
     else if (h.fx === 'tide') { this.fx.ring(cx, cy, '#00c8ff', 2.1); this.fx.burst(cx, cy, '#00e8d0', 12, 0.05); }
+    else if (h.fx === 'sky') { this.fx.ring(cx, cy, '#6ad8ff', 2.0); this.fx.burst(cx, cy, '#ffffff', 10, 0.06); this.fx.burst(cx, cy, '#ff8ab0', 5, 0.04); }
+    else if (h.fx === 'sound') { this.fx.ring(cx, cy, '#c04dff', 1.4); this.fx.ring(cx, cy, '#ffd23a', 2.4); this.fx.burst(cx, cy, '#e0a0ff', 8, 0.05); }
+    else if (h.fx === 'salt') { this.fx.burst(cx, cy, '#ffffff', 14, 0.07); this.fx.ring(cx, cy, '#fff4c8', 1.3); }
+    else if (h.fx === 'shock') { this.fx.ring(cx, cy, '#ffe600', 1.6); this.fx.burst(cx, cy, '#a0f0ff', 10, 0.06); }
     else if (h.fx === 'paint') { for (const c of PAINT_COLS) this.fx.burst(cx, cy, c, 4, 0.06); this.fx.ring(cx, cy, '#9ae000', 1.6); }
     SFX.play('hit', { lvl: lvlN, counter });
     d.flash = 5; d.flashCol = heavyKind ? [0.9, 0.4, 1] : [1, 0.95, 0.8];
@@ -243,8 +247,8 @@ Object.assign(Battle.prototype, {
   spawnProjectile(f, P, m) {
     const S = f.S;
     const p = { owner: f, x: f.x + f.facing * 0.8 * S, y: f.y + P.y * S, vx: P.speed * f.facing, vy: 0, hitsLeft: P.hits || 1, dmg: P.dmg,
-      w: P.size[0] * S, h: P.size[1] * S, life: P.life || 120, type: P.type, color: P.color || '#4ad8ff', interval: P.interval || 0, cool: 0,
-      hitstun: P.hitstun || 18, blockstun: P.blockstun || 14, lvl: P.lvl || 'mid', move: m, t: 0, token: moveToken(f), serial: f.moveSerial, beam: !!P.beam, wobble: !!P.wobble, y0: f.y + P.y * S, sprites: [] };
+      w: P.size[0] * S, h: P.size[1] * S, life: P.life || 120, type: P.type, color: P.color === 'glow' ? f.auraCol : P.color || '#4ad8ff', interval: P.interval || 0, cool: 0,
+      hitstun: P.hitstun || 18, blockstun: P.blockstun || 14, lvl: P.lvl || 'mid', move: m, t: 0, token: moveToken(f), serial: f.moveSerial, beam: !!P.beam, wobble: !!P.wobble, fx: P.fx || null, y0: f.y + P.y * S, sprites: [] };
     if (p.beam) { p.x = f.x + f.facing * (0.6 + P.size[0] / 2) * S; p.vx = 0; }
     const n = p.beam ? 1 : 3;
     for (let i = 0; i < n; i++) {
@@ -298,7 +302,7 @@ Object.assign(Battle.prototype, {
       const box = [p.x, p.y, p.w, p.h];
       for (const hu of d.hurtboxes()) if (boxHit(box, hu)) {
         const last = p.hitsLeft === 1;
-        const h = { dmg: p.dmg, lvl: p.lvl, hitstun: p.hitstun, blockstun: p.blockstun, hs: last ? 11 : 6, push: last ? 0.22 : 0.04, spark: 'hitH', box: [0, p.y],
+        const h = { dmg: p.dmg, lvl: p.lvl, hitstun: p.hitstun, blockstun: p.blockstun, hs: last ? 11 : 6, push: last ? 0.22 : 0.04, spark: 'hitH', box: [0, p.y], fx: p.fx,
           launch: last && (p.move.kind === 'super' || p.move.kind === 'ultimate') ? [0.05, 0.13] : null, kd: last && p.move.kind !== 'special' ? 'hard' : null };
         const res = this.applyHit(p.owner, d, h, p.move, -1, p, [p.x - Math.sign(p.vx || p.owner.facing) * p.w * 0.3, p.y]);
         if (res === 'hit' || res === 'block') { if (p.interval) p.cool = p.interval; else p.hitsLeft = 0; if (res === 'hit') SFX.play('projHit'); }

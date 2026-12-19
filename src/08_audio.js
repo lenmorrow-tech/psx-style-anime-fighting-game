@@ -274,6 +274,19 @@ const THEMES = {
     drums: { k: 'x..x...x.xx.....', s: '....x.......x..x', h: 'x.x.x.x.x.x.x.x.', gs: '.......x......x.' },
     bass: 'c.c..a.c..7.5.3.', bassKind: 'dist', comp: '', compInst: 'stab', stab: 'x.....x...x.....', stabLow: true, scratch: [4, 12], lofi: true,
     lead: ['c-..f-..h-......', 'j...h...f-......', 'c-..f-..j-..m---', 'j...h...c-------'], leadKind: 'sax', arr: ['dbs', 'dbsl', 'dbsl', 'dbs'] },
+  sora: { bpm: 128, swing: 0, root: 47, prog: [[0, 'maj7'], [7, 'M'], [9, 'm7'], [5, 'maj7'], [2, 'm7'], [4, 'm7'], [5, 'maj7'], [7, 'sus']],   // dance-pop: four on the floor, offbeat hats, bright plucks
+    drums: { k: 'x...x...x...x...', s: '....x.......x...', h: '..x...x...x...x.', gs: '.......x......x.' },
+    bass: 'c.o.c.o.c.o.c.oj', bassKind: 'funk', comp: '..x...x...x...x.', compInst: 'stab', stab: 'x.......x.......',
+    lead: ['o.o.n.l.j...l.n.', 'o...q...s.q.o...', 'l.l.j.h.g...h.j.', 'h...g...e...c...', 'o.o.n.l.j...l.n.', 'q.o.q.s.v.s.q.o.', 'l.n.o.l.j.h.g.e.', 'g...e...c-------'], leadKind: 'pluck',
+    arr: ['dbc', 'dbcl', 'dbcls', 'dbcl'] },
+  dozer: { bpm: 88, swing: 0.08, root: 40, prog: [[0, 'm'], [0, 'm'], [1, 'M'], [0, 'm'], [5, 'm'], [3, 'M'], [1, 'M'], [0, 'sus']],   // taiko boom bap: heavy drums, koto plucks, distorted bass
+    drums: { k: 'x..x..x...x..x..', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', gs: '..x.......x.....', p: 'x..x..x.x.x..x..' },
+    bass: 'c..c..c.c.7..c..', bassKind: 'dist', comp: 'x.......x.......', compInst: 'stab', stab: 'x.....x.........', stabLow: true, scratch: [6, 14],
+    lead: ['c.d.h...j.k.j.h.', 'o...k.j.h...d.c.', 'j.k.o...p.o.k.j.', 'h.....d.c.......'], leadKind: 'pluck', arr: ['dbs', 'dbcs', 'dbcls', 'dbcl'] },
+  echo: { bpm: 104, swing: 0.1, root: 45, prog: [[0, 'm9'], [-4, 'maj7'], [-2, '9'], [5, 'm7']],   // afrobeats block party: shakers, log-drum bass, keys and a sax hook
+    drums: { k: 'x.....x.x.....x.', s: '....x.......x...', h: 'xxxxxxxxxxxxxxxx', gs: '..........x.....', p: 'x..x..x...x..x..' },
+    bass: 'c..c..7.c...a.c.', bassKind: 'funk', comp: '..x..x....x..x..', compInst: 'rhodes', stab: 'x.........x.....', scratch: [7, 15],
+    lead: ['j.m.o...m.j.h...', 'f...h.f.c.......', 'o.r.o.m.j...m.o.', 'm...j...h.f.c...'], leadKind: 'sax', arr: ['dbc', 'dbcl', 'dbcls', 'dbcl'] },
   custom: { bpm: 112, swing: 0.1, root: 47, prog: [[0, 'm7'], [3, 'maj7'], [5, 'm7'], [7, '7s9']],
     drums: { k: 'x.....x...x.....', s: '....x.......x...', h: 'x.x.x.x.xxx.x.x.', gs: '.......x........' },
     bass: 'c..c..7.a.c...7.', bassKind: 'funk', comp: 'x..x....x..x....', compInst: 'stab', lead: ['c...f...h...j...', 'm...j...h.......', 'c...f...h...m...', 'j.......h.......'], leadKind: 'square', arr: ['dbc', 'dbcl'] },

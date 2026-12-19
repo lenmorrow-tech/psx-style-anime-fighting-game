@@ -126,7 +126,7 @@ class IntroScene {
     this.stage = buildStage(this.stageId); this.scene.add(this.stage.group);
     this.cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 150);
     // always show the newest crew, then a shuffled pick of the rest
-    const fresh = ['tora', 'iara', 'moth'].map(id => ROSTER_BY_ID[id]).filter(Boolean);
+    const fresh = ['sora', 'dozer', 'echo'].map(id => ROSTER_BY_ID[id]).filter(Boolean);
     const rest = ROSTER.filter(d => !d.boss && !fresh.includes(d));
     for (let i = rest.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [rest[i], rest[j]] = [rest[j], rest[i]]; }
     this.cards = rest.slice(0, 5).concat(fresh);
@@ -732,21 +732,77 @@ class ResultScene {
 }
 
 /* ------------------------------------------------------------ arcade */
+/** Arcade endings: three beats each. 1 plays over the fallen boss at the Eclipse, 2 at the fighter's home stage, 3 is the closing line on the end card. */
 const ENDINGS = {
-  hayato: 'The Black Sun sets. Hayato bows to the broken throne, shoulders his tattered gi and walks into the dawn. "There is always a stronger fist somewhere. I will find it."',
-  volt: 'Volt livestreams the knockout from the throne room. Ten million views by sunrise. "Delivery complete. Signature required: yours, on my championship belt."',
-  grimm: 'Grimm drags the throne to the docks and drops it in the harbor. The underground circuit is free, and every dock worker in Pier 41 drinks for a week.',
-  pim: 'Pim returns to the night market with the Black Sun\'s mantle as a stall awning. Her muay thai gym opens the next morning. The line wraps around the block.',
-  shiki: 'Shiki seals the eclipse inside a paper charm and burns it at the moonlit shrine. The shadows bow. "Rest now. The night belongs to the living again."',
-  deuce: 'Deuce hangs the championship belt on the rooftop water tower where everyone can see it. "Every king falls. The trick is getting back up faster."',
-  nova: 'Nova plants one hand on the Black Sun\'s throne and holds a freeze until the whole underground goes silent. Then she drops, grins, and points at the crowd. "Next cypher is at my place."',
-  bao: 'Bao pours two cups of tea on the ruins of the throne and leaves one for the fallen king. "Strength without grace is only noise. Come to the rooftop at dawn. We begin again."',
-  tora: 'Tora stands on the broken throne with his gakuran snapping in the wind, then walks back down the steps. A bancho does not need a crown. He has a riverbank, and tomorrow there is school.',
-  iara: 'Iara turns the throne room into a roda. One by one the underground joins the circle, clapping out the rhythm, until the old king is just another player who lost the game.',
-  moth: 'By dawn the throne is gone under a wall of color. Every train leaving the city carries the same piece: one moth, wings open, and a name the underground will never forget.',
-  rook: 'Rook climbs the shattered throne like a top turnbuckle, salutes three generations of Reyes in the rafters, and flies. The underground finally has a title nobody can script.',
-  vanta: 'The throne was never yours, challenger. It was always mine. The Black Sun rises again.',
+  hayato: { title: 'EMBERS AT DAWN', beats: [
+    'The Black Sun hits the floor and does not get up. Hayato stands over him with his knuckles still smoking, and for once in his life he has nothing smart to say.',
+    'Back in Osaka the alley is just an alley again. He buys two cans of coffee from the vending machine, drinks one, and leaves the other on the step for whoever comes looking for him next.',
+    '"There is always a stronger fist somewhere. I will find it."'] },
+  volt: { title: 'SIGNATURE REQUIRED', beats: [
+    'Volt kept the stream running through the whole fight. When the Black Sun drops, the chat explodes: ten million viewers, and every one of them watched the king fall.',
+    'By sunrise she is back on the bike, cutting through Bronx traffic with the championship belt strapped across her courier bag. Deliveries do not make themselves.',
+    '"Package delivered. Sign here: on my belt."'] },
+  grimm: { title: 'THE BEAR GOES HOME', beats: [
+    'Grimm lifts the Black Sun over his head the way he once lifted a shipping container off his crew. Then he sets him down, gently. A champion deserves that much.',
+    'He drags the broken throne to Pier 41 and drops it in the harbor. The circuit is free, and every dock worker in Murmansk drinks on his tab for a week.',
+    '"Retirement is boring. Wake me when someone strong shows up."'] },
+  pim: { title: 'NIGHT MARKET QUEEN', beats: [
+    'Pim presses her gloves together and bows to the fallen king, the way her first trainer taught her. Respect first. Then she takes his mantle.',
+    'The Black Sun\'s cape becomes the awning over her new gym in the night market. The morning it opens, the line of kids wraps all the way around the block.',
+    '"Out there, no rules. In my gym, you bow first."'] },
+  shiki: { title: 'THE SHADOW BOWS', beats: [
+    'The eclipse cracks like old glass. The shadow inside Shiki rises to swallow the Black Sun\'s power, and for the first time, Shiki tells it no.',
+    'Under the overpass he seals the eclipse inside a paper charm and burns it. The ashes drift up past the streetlights, and every shadow in the city lies still.',
+    '"Rest now. The night belongs to the living again."'] },
+  deuce: { title: 'THE LAST COUNT', beats: [
+    'Deuce counts the Black Sun out himself, out loud, all the way to ten. Old habits from the golden-gloves days.',
+    'He hangs the championship belt from the rooftop water tower where the whole block can see it, then spins records until the sun comes up over Atlanta.',
+    '"Every king falls. The trick is getting back up faster."'] },
+  nova: { title: 'FREEZE FRAME', beats: [
+    'Nova plants one hand on the fallen king\'s throne and holds a freeze until the whole underground goes silent. Then she drops, grins, and points at the crowd.',
+    'Next Saturday the court in South London is packed wall to wall. The cypher runs so long that the police give up and start nodding along.',
+    '"Floor\'s open. Next cypher is at my place."'] },
+  bao: { title: 'TWO CUPS OF TEA', beats: [
+    'Bao helps the fallen king sit up and checks his breathing, the way he has for a hundred students. "Strength without grace is only noise."',
+    'On the Kowloon rooftop at dawn he pours two cups of tea. One for himself. One for the new student who climbed the stairs before the sun.',
+    '"Come back tomorrow. We begin again."'] },
+  rook: { title: 'UNSCRIPTED', beats: [
+    'Rook climbs the shattered throne like a top turnbuckle, salutes three generations of Reyes in the rafters, and flies.',
+    'Back in Mexico City the promoters who scripted her losses call every night. She lets them ring. She runs her own shows now, in her own arena, and nobody knows the ending.',
+    '"The title belongs to whoever takes it. Come take it."'] },
+  tora: { title: 'AFTER CLASS', beats: [
+    'Tora stands on the broken throne with his gakuran snapping in the wind. A crown would only get in the way. He walks back down the steps.',
+    'At the riverbank he finds his old school crest painted fresh on the bridge pillar. Somebody new is wearing the uniform now. Tora almost smiles.',
+    '"A bancho doesn\'t need a crown. Just a riverbank and a reason."'] },
+  iara: { title: 'THE ROUND NEVER ENDS', beats: [
+    'Iara pulls the fallen king back to his feet and starts clapping out a rhythm. One by one the whole underground joins the circle.',
+    'On the hill in Salvador the berimbau plays until dawn. The kids who used to fight for money come to play the game instead.',
+    '"Every kick is a question. Find the answer next time."'] },
+  moth: { title: 'WINGS OPEN', beats: [
+    'When the dust settles, the throne is already under a fresh coat of paint. Nobody saw her do it. Nobody ever does.',
+    'By morning every train leaving Berlin carries the same piece: one moth, wings open, over three words. THE KING FELL.',
+    '"You never have to see my face. You will always see my name."'] },
+  sora: { title: 'ONE TAKE', beats: [
+    'Sora films a single take on the throne-room steps: her whole routine, every kick clean, the Black Sun\'s mantle as her cape.',
+    'In Hongdae the video plays on every screen in the noraebang. The label that cut her calls before it even finishes uploading. She lets it ring.',
+    '"Debut cancelled? No. Debut complete."'] },
+  dozer: { title: 'NEVER PUSHED OUT', beats: [
+    'The Black Sun is lying outside the ring line. In Dozer\'s world, that ends the match. He bows once and stamps the dirt flat.',
+    'He hauls the broken throne to his ring under the tracks and uses it to prop up the roof. After every last train, a line of challengers waits outside.',
+    '"Eat more rice. Then come back."'] },
+  echo: { title: 'THE REMIX', beats: [
+    'Echo records the Black Sun\'s last groan on his sampler and drops it into the mix before the crowd has even finished cheering.',
+    'At the block party in Jamestown the defeat plays on a loop, remixed. By sunrise the whole city is dancing, and the old king is just a sample in somebody else\'s song.',
+    '"Read the crowd. Wait for the drop. Then hit everything at once."'] },
+  vanta: { title: 'THE BLACK SUN RISES', beats: [
+    'The last challenger falls. The Black Sun does not even look down.',
+    'The throne waits, as it always has. The underground learns its oldest lesson one more time: nobody takes the crown.',
+    '"The throne was never yours, challenger. It was always mine."'] },
 };
+const endingFor = d => ENDINGS[d.id] || { title: 'A NEW LEGEND', beats: [
+  `${d.full || d.name} stands over the fallen Black Sun. Nobody built in a lab was supposed to make it this far.`,
+  'By morning the word has spread through every alley, rooftop and rail yard in the city: the underground has a new king, and nobody had ever seen them fight before tonight.',
+  '"Remember the name."'] };
 class ArcadeRun {
   constructor(p1) {
     this.p1 = p1; this.idx = 0; this.continues = 0;
@@ -847,24 +903,151 @@ class GameOverScene {
     R.frame(null, null, time);
   }
 }
+/** Arcade ending: three acts. 1. the champion over the fallen boss at the Eclipse, 2. back home on their own stage, 3. the end card. */
 class EndingScene {
-  constructor(run) { this.run = run; this.t = 0; }
-  enter() { Music.play('title'); Announcer.say('Congratulations! You are the new king of the underground.', { pitch: 0.55 }); SFX.play('cheer', { v: 1.5 }); }
-  update(ev) { this.t++; if (this.t > 120 && (ev.any.confirm || ev.any.start || ev.mouse.click)) Game.go(new TitleScene()); }
+  constructor(run) {
+    this.run = run; this.t = 0; this.shake = 0;
+    const p = run.p1, d = p.def;
+    this.def = d; this.end = endingFor(d);
+    this.fallen = run.ladder[run.ladder.length - 1] || ROSTER_BY_ID.vanta;
+    this.homeId = STAGES[d.stage] ? d.stage : 'alley';
+    this.scene = new THREE.Scene();
+    this.cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 150);
+    this.P = Pose.make(); this.P2 = Pose.make();
+    this.look = fighterLook(d, p.costume, p.palette);
+    this.hero = this.model(this.look, 61);
+    this.foe = this.model(fighterLook(this.fallen, 0, this.fallen.id === d.id ? 1 : 0), 62);
+    this.foe.fm.repaint(3);
+    this.stage = null; this.stageId = null;
+    this.setAct(0);
+  }
+  model(look, seed) {
+    const fm = buildFighterModel(look.spec, look.colors, seed), h = new THREE.Group();
+    h.add(fm.root); fm.root.rotation.y = YAW; this.scene.add(h);
+    return { fm, h };
+  }
+  enter() {
+    Music.play(this.def.theme || 'title', { fade: 0.4 });
+    SFX.play('cheer', { v: 1.5 });
+  }
+  exit() {
+    this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); });
+    for (const m of [this.hero, this.foe]) m.fm.tex.dispose();
+    PSXU.uDarken.value = 0; R.flashWhite = 0;
+  }
+  setAct(i) {
+    this.act = i; this.at = 0; this.typed = 0;
+    const want = i === 0 ? 'eclipse' : i === 1 ? this.homeId : null;
+    if (want && want !== this.stageId) {
+      if (this.stage) { this.scene.remove(this.stage.group); this.stage.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); }); }
+      this.stage = buildStage(want); this.stageId = want; this.scene.add(this.stage.group);
+    }
+    if (i > 0) { R.flashWhite = 0.6; SFX.play('spray'); }
+  }
+  actLen() { const b = this.end.beats[this.act] || ''; return this.act < 2 ? Math.max(420, b.length / 1.1 + 300) : Infinity; }
+  update(ev) {
+    this.t++; this.at++;
+    if (R.flashWhite > 0) R.flashWhite = Math.max(0, R.flashWhite - 0.04);
+    this.shake *= 0.86;
+    const beat = this.end.beats[this.act] || '';
+    this.typed = Math.min(beat.length, this.typed + 1.1);
+    if (this.t > 30 && (ev.any.confirm || ev.any.start || ev.mouse.click)) {
+      if (this.typed < beat.length) this.typed = beat.length;
+      else if (this.act < 2) { this.setAct(this.act + 1); return; }
+      else if (this.at > 100) { SFX.play('confirm'); Game.go(new TitleScene()); return; }
+    }
+    if (this.at >= this.actLen()) { this.setAct(this.act + 1); return; }
+    const a = this.act, at = this.at;
+    if (a === 0 && at === 40) Announcer.say(this.def.boss ? 'The Black Sun remains.' : 'Congratulations! You are the new king of the underground.', { pitch: this.def.boss ? 0.3 : 0.55 });
+    if (a < 2 && this.stage && at % 100 === 20) this.stage.hype(1);
+    if (a === 1 && at === 30) SFX.play('cheer', { v: 1.2 });
+    if (a === 2 && at === 150) { SFX.play('hit', { lvl: 2 }); SFX.play('ko'); this.shake = 12; }
+  }
+  /** pose a model, solve its legs and push it into the scene */
+  place(m, P, x, facing) {
+    solveLegIK(P, m.fm.dims); m.fm.applyPose(P);
+    m.h.position.set(x, 0, 0); m.h.scale.x = facing; m.h.visible = true;
+    m.h.updateMatrixWorld(true); updateDangles(m.fm, null);
+  }
   render(time) {
-    const ctx = R.fgCtx; ctx.clearRect(0, 0, UI_W, UI_H);
-    const p = this.run.p1, d = p.def;
-    drawWallBG(R.bgCtx, this.t / 60, 'rgba(30,20,0,0.4)');
-    const look = fighterLook(d, p.costume, p.palette);
-    ctx.drawImage(getPortrait(d.id + ':' + p.costume + ':' + p.palette, look, 200, 'win', 1, d.color), 20, 60);
-    drawGraffiti(ctx, 'NEW KING', 430, 60, 44, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], glow: '#ffffff', drips: true }, 1, clamp(this.t / 30, 0, 1));
-    ctx.fillStyle = 'rgba(11,7,16,0.8)'; ctx.fillRect(240, 100, 380, 140);
-    ctx.fillStyle = '#fff'; ctx.font = 'italic 700 12px Georgia, serif'; ctx.textBaseline = 'middle';
-    const txt = ENDINGS[d.id] || `${d.full || d.name} climbs the broken throne. Nobody built for this was supposed to make it. The underground has a new legend - one forged in the Create-a-Fighter lab.`;
-    const shown = txt.slice(0, Math.floor(this.t * 1.2));
-    wrapText(ctx, shown, 254, 118, 352, 16);
-    inkText(ctx, 'SCORE ' + this.run.score + '   CONTINUES ' + this.run.continues, 430, 262, 11, '#ffd23a', 'center', { lw: 3 });
-    if (this.t > 120 && (this.t >> 4) % 2) inkText(ctx, 'PRESS CONFIRM', 430, 330, 11, '#ffffff', 'center', { lw: 3 });
+    const ctx = R.fgCtx, a = this.act, at = this.at, t = this.t, d = this.def;
+    R.bgCtx.clearRect(0, 0, UI_W, UI_H); ctx.clearRect(0, 0, UI_W, UI_H);
+    if (a === 2) { this.renderCard(ctx, time); return; }
+    const style = d.style || 'shoto', cam = this.cam;
+    applyStageLight(STAGES[this.stageId]); this.stage.update(t / 60);
+    PSXU.uDarken.value = 0;
+    if (a === 0) {
+      // the champion's win pose over the fallen boss
+      this.P.set(Pose.from((WIN_POSES[style] || WIN_POSES.shoto)[0], stanceBase(style)));
+      Pose.add(this.P, 'chest', Math.sin(t / 60 * 2) * 2, 0, 0);
+      this.place(this.hero, this.P, -0.55, 1);
+      const fs = this.fallen.style || 'shoto';
+      Pose.copy(this.P2, genPose('lie', fs, this.foe.fm.dims));
+      this.place(this.foe, this.P2, 0.55, -1);
+      if (at < 170) {
+        // low on the fallen king, drifting toward the champion's feet
+        const k = easeInOut(at / 170);
+        cam.position.set(2.6 - k * 0.9, 0.38, 1.9 + k * 0.3); cam.lookAt(1.3 - k * 0.4, 0.3, 0);
+      } else {
+        // low hero angle that orbits round the champion with the boss in the background
+        const k = easeInOut(clamp((at - 170) / 330, 0, 1)), H = this.hero.fm.dims.H || 1;
+        cam.position.set(-0.55 + lerp(-2.3, 1.9, k) * H, lerp(0.55, 1.05, k) * H, lerp(3.5, 4.1, k) * H); cam.lookAt(-0.55 + k * 0.55, lerp(1.2, 1.05, k) * H, 0);
+      }
+    } else {
+      // home: idle, then settle into the signature pose while the camera cranes in
+      this.foe.h.visible = false;
+      poseIdle(this.P, style, t);
+      const k2 = easeInOut(clamp((at - 220) / 40, 0, 1));
+      if (k2 > 0) Pose.lerp(this.P, this.P, Pose.from((INTRO_POSES[style] || INTRO_POSES.shoto)[0], stanceBase(style)), k2);
+      this.place(this.hero, this.P, 0, 1);
+      const k = easeInOut(clamp(at / 420, 0, 1)), H = this.hero.fm.dims.H || 1;
+      cam.position.set(lerp(-3.2, 1.4 * H, k), lerp(3.4, 1.25 * H, k), lerp(8.5, 3.1 * H, k)); cam.lookAt(lerp(0, -0.05, k), lerp(2.2, 1.15 * H, k), lerp(-3, 0, k));
+    }
+    cam.position.x += (Math.random() - 0.5) * this.shake * 0.02;
+    // title slam at the start of act 1
+    if (a === 0 && at < 160) {
+      const al = clamp(at / 15, 0, 1) * clamp((160 - at) / 30, 0, 1);
+      const sz = Math.min(40, 520 / (this.end.title.length * 0.62));
+      drawGraffiti(ctx, this.end.title, UI_W / 2, 150, sz, { fill: ['#ffffff', d.color || '#ffd23a', shade(d.color || '#ffd23a', -0.45)], glow: d.color || '#ffd23a', drips: true }, at < 12 ? 1.6 - at / 12 * 0.6 : 1, al);
+    }
+    this.drawBars(ctx, at);
+    R.frame(this.scene, cam, time);
+  }
+  /** letterbox, location tag and the typed caption */
+  drawBars(ctx, at) {
+    const top = 28, bot = 74, d = this.def, st = STAGES[this.stageId];
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, UI_W, top); ctx.fillRect(0, UI_H - bot, UI_W, bot);
+    inkText(ctx, d.name + '  •  ENDING', 14, 15, 10, d.color || '#ffd23a', 'left', { lw: 2 });
+    if (st) inkText(ctx, st.name + '  •  ' + (st.sub || ''), UI_W - 14, 15, 9, '#9ae000', 'right', { lw: 2, italic: false, weight: 700 });
+    const beat = this.end.beats[this.act] || '';
+    ctx.save(); ctx.fillStyle = '#fff'; ctx.font = 'italic 700 12px Georgia, serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    wrapText(ctx, beat.slice(0, Math.floor(this.typed)), 40, UI_H - bot + 16, UI_W - 80, 16);
+    ctx.restore();
+    if (this.typed >= beat.length && (this.t >> 4) % 2) inkText(ctx, '▶', UI_W - 24, UI_H - 14, 9, '#ffd23a', 'right', { lw: 2, italic: false });
+    if (at < 20) { ctx.fillStyle = rgba('#000000', 1 - at / 20); ctx.fillRect(0, 0, UI_W, UI_H); }
+  }
+  /** act 3: portrait, title, closing line, THE END, score */
+  renderCard(ctx, time) {
+    const d = this.def, at = this.at, p = this.run.p1, col = d.color || '#ffd23a';
+    PSXU.uDarken.value = 0;
+    drawWallBG(R.bgCtx, this.t / 60, 'rgba(10,6,16,0.72)');
+    ctx.save(); ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+    const slide = easeOut(clamp(at / 24, 0, 1));
+    ctx.fillStyle = rgba(col, 0.85); ctx.beginPath(); ctx.moveTo(0, 60); ctx.lineTo(250 * slide, 60); ctx.lineTo(190 * slide, 300); ctx.lineTo(0, 300); ctx.fill();
+    ctx.drawImage(getPortrait(d.id + ':' + p.costume + ':' + p.palette, this.look, 200, 'win', 0, null), -200 + 220 * slide, 80);
+    const sz = Math.min(34, 360 / (this.end.title.length * 0.62));
+    drawGraffiti(ctx, this.end.title, 430, 62, sz, { fill: ['#ffffff', col, shade(col, -0.45)], glow: col, drips: true }, 1, clamp(at / 20, 0, 1));
+    inkText(ctx, (d.full || d.name).toUpperCase(), 430, 96, 10, '#ffd23a', 'center', { lw: 2 });
+    ctx.fillStyle = 'rgba(11,7,16,0.82)'; ctx.fillRect(250, 112, 360, 74);
+    const beat = this.end.beats[2] || '';
+    ctx.fillStyle = '#fff'; ctx.font = 'italic 700 14px Georgia, serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+    wrapText(ctx, beat.slice(0, Math.floor(this.typed)), 430, 136, 330, 20);
+    ctx.textAlign = 'left';
+    if (at >= 150) drawGraffiti(ctx, 'THE END', 430, 232, 44, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], glow: '#ffffff', drips: true }, at < 160 ? 1.8 - (at - 150) / 10 * 0.8 : 1, clamp((at - 150) / 6, 0, 1));
+    if (at >= 170) inkText(ctx, 'SCORE ' + this.run.score + '   CONTINUES ' + this.run.continues, 430, 286, 11, '#ffd23a', 'center', { lw: 3 });
+    ctx.restore();
+    if (at > 100 && (this.t >> 4) % 2) inkText(ctx, 'PRESS CONFIRM', 430, 330, 11, '#ffffff', 'center', { lw: 3 });
+    if (at < 12) { ctx.fillStyle = rgba('#ffffff', 0.6 * (1 - at / 12)); ctx.fillRect(0, 0, UI_W, UI_H); }
     R.frame(null, null, time);
   }
 }
