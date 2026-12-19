@@ -534,10 +534,16 @@ function drawHairBack(ctx, style, hair, sh, hi, curve, fillStroke, rng) {
       fillStroke(pts.map(([x, y], i) => sc(i % 2 ? [x + rng.range(-1.2, 1.2), y + rng.range(-1.2, 1.2)] : [x, y])), hair);
       for (const q of [[[16, 63], [11, 73], [9, 57], [17, 56]], [[7, 45], [-5, 35], [9, 30], [13, 40]], [[-1, 16], [15, 17], [13, 25]], [[8, 1], [24, 8], [20, 14]]]) fillStroke(q.map(sc), sh, 0); break;
     }
-    case 'tousled': { // messy bedhead dome: uneven tufts piled on top, close sides, ears showing
-      const pts = [[28, 58], [25, 47], [21, 41], [23, 31], [15, 24], [25, 19], [21, 8], [33, 11], [36, -1], [45, 7], [51, -3], [57, 6], [66, 0], [68, 11], [79, 8], [76, 19], [85, 23], [78, 32], [80, 42], [75, 46], [72, 56]];
-      fillStroke(pts.map(([x, y], i) => i % 2 ? [x + rng.range(-1.2, 1.2), y + rng.range(-1.2, 1.2)] : [x, y]), hair);
-      fillStroke([[15, 24], [25, 19], [28, 27], [23, 31]], sh, 0); fillStroke([[21, 8], [33, 11], [30, 17]], sh, 0); break;
+    case 'tousled': { // messy mop: one full, rounded mass with a ragged edge of small clumps, flicking out on the far side, down over the nape
+      const pts = [], n = 34;
+      for (let i = 0; i <= n; i++) {
+        const a = Math.PI * (0.86 + i / n * 1.25), jag = i % 2 ? 1 : 0.87 + rng() * 0.04;
+        const flick = i > n * 0.82 && i % 2 ? 1.08 : 1;                 // far side: tufts kicking out over the temple
+        pts.push([51 + Math.cos(a) * 31 * jag * flick, 32 + Math.sin(a) * 29 * jag]);
+      }
+      fillStroke([[30, 60]].concat(pts, [[74, 50]]), hair);
+      for (const q of [[[18, 40], [13, 35], [20, 31], [24, 38]], [[22, 18], [19, 11], [28, 12], [29, 19]], [[64, 9], [70, 5], [74, 13], [67, 15]], [[79, 28], [86, 26], [82, 34]]]) fillStroke(q, sh, 0);
+      break;
     }
     case 'fringe': { // compact messy dome: short spikes on top, close sides, ears showing
       const pts = [[28, 58], [25, 47], [21, 42], [23, 32], [17, 25], [26, 20], [24, 10], [34, 13], [38, 3], [46, 9], [52, 1], [58, 8], [66, 3], [68, 13], [78, 11], [75, 21], [83, 25], [77, 33], [79, 42], [75, 46], [72, 56]];
@@ -618,14 +624,12 @@ function drawHairFront(ctx, style, hair, sh, hi, curve, fillStroke, rng, spec) {
       }
       strands([[42, 30, 43, 38, 41, 45], [50, 29, 51, 40, 49, 50], [58, 29, 59, 37, 57, 44], [66, 30, 68, 39, 69, 47]]); break;
     }
-    case 'tousled': { // separated strands falling onto the forehead, longest over the right brow, messy tufts kicking up off the top
-      const tips = [[74, 41], [70, 33], [67, 40], [63, 31], [60, 39], [56, 30], [53, 40], [49, 31], [45, 43], [42, 32], [39, 46], [36, 34], [33, 47], [31, 38], [30, 50]];
-      fillStroke([[28, 48], [25, 30], [32, 16], [50, 10], [68, 16], [75, 28], [75, 38]].concat(tips.map(([x, y], i) => [x + (i % 2 ? 0 : rng.range(-0.8, 0.8)), y + (i % 2 ? 0 : rng.range(-1, 1))])), hair);
-      for (const [x, y, dx, dy] of [[33, 20, -8, -7], [40, 15, -4, -11], [49, 13, 1, -12], [58, 14, 6, -10], [66, 18, 10, -6]]) fillStroke([[x - 3, y + 2], [x + dx + rng.range(-1, 1), y + dy], [x + 3, y + 1]], hair, 1.4);
-      fillStroke([[34, 22], [50, 16], [66, 22], [59, 27], [41, 27]], sh, 0);
-      ctx.strokeStyle = hi; ctx.lineWidth = 1.4; ctx.beginPath();
-      [[36, 26], [39, 22], [41, 25.5], [44, 20.5], [46, 24.5], [50, 19.5], [52, 23.5], [56, 20], [58, 23.5], [61, 21]].forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
-      strands([[37, 30, 36, 38, 34, 45], [43, 29, 43, 36, 41, 43], [51, 28, 51, 34, 49, 38], [60, 28, 61, 33, 60, 37]]); break;
+    case 'tousled': { // messy mop over the skull, choppy bangs to the brows with a couple of points dipping lower, dull dark sheen
+      const tips = [[76, 40], [72, 34], [69, 42], [66, 35], [62.5, 44], [59, 36], [55.5, 42], [52, 35], [48.5, 45], [45, 36], [41.5, 42], [38, 35], [35, 44], [32, 37], [29, 46]];
+      fillStroke([[28, 50], [24, 30], [31, 15], [50, 8], [69, 14], [77, 27], [77, 38]].concat(tips.map(([x, y], i) => [x + (i % 2 ? 0 : rng.range(-0.7, 0.7)), y + (i % 2 ? 0 : rng.range(-0.8, 0.8))])), hair);
+      for (const q of [[[33, 20], [40, 15], [42, 24], [36, 27]], [[48, 13], [56, 12], [55, 21], [49, 22]], [[61, 16], [68, 19], [64, 26]], [[38, 30], [44, 28], [42, 35]], [[56, 28], [62, 29], [59, 35]]]) fillStroke(q, sh, 0);   // clumps
+      strands([[35, 24, 36, 30, 34, 36], [44, 22, 45, 29, 44, 35], [53, 21, 53, 28, 52, 34], [62, 23, 64, 29, 65, 35], [70, 26, 72, 31, 72, 36]], rgba(hi, 0.55), 1);
+      break;
     }
     case 'shaggy': { // long jagged fringe over the whole forehead to the brows, a long lock between the eyes, grey zig-zag shine
       const tips = [[77, 58], [72, 40], [70, 52], [66, 37], [63, 50], [59, 35], [56, 49], [52, 36], [50, 57], [47, 36], [44, 50], [41, 35], [38, 48], [35, 37], [32, 52]];

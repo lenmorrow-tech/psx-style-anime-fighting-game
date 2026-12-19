@@ -277,7 +277,7 @@ const ROSTER = [
     quotes: ['Tap or nap. Your call.', 'Eight limbs. You blocked two.', 'You hit like a warm-up round.'],
     spec: { body: { build: 'giant', height: 1.07, arms: 1.14, shoulders: 1.08, head: 0.93 }, face: 'warrior', eyes: 'fierce', brows: 'thick', mouth: 'frown', scar: 'slash', hair: 'tousled', headwear: 'none',
       top: 'none', outer: 'none', bottom: 'fightshorts', belt: 'none', hands: 'wraps', feet: 'shinwraps', acc1: 'none' },
-    colors: { skin: '#4cc42a', hair: '#121218', eye: '#2fd04a', primary: '#16161c', secondary: '#16161c', accent: '#2fb83a', outer: '#16161c', wrap: '#18181e', metal: '#c8c8d0', glow: '#3cff5a' },
+    colors: { skin: '#4cc42a', hair: '#0f1610', eye: '#2fd04a', primary: '#16161c', secondary: '#16161c', accent: '#2fb83a', outer: '#16161c', wrap: '#18181e', metal: '#c8c8d0', glow: '#3cff5a' },
     costumes: [{ name: 'Fight Night' },
       { name: 'Thai Camp', spec: { bottom: 'trunks', headwear: 'headband', acc1: 'armband' }, colors: { secondary: '#c4202c', accent: '#ffd23a', wrap: '#f2efe6' } },
       { name: 'Walkout', spec: { top: 'hoodie', bottom: 'sweats', feet: 'hightops' }, colors: { primary: '#16161c', secondary: '#16161c', accent: '#3cff5a' } }],

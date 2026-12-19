@@ -34,7 +34,7 @@ window.addEventListener('load', () => {
     const fm = buildFighterModel(spec, Object.assign({}, cols, colsList[i] || {}), 3);
     const c = i % perRow, r = Math.floor(i / perRow);
     const headY = fm.dims.H * (fm.dims.hipY + 0.03 + fm.dims.abd + fm.dims.chestH + fm.dims.neckH + 0.12);
-    const focusY = shot === 'head' ? headY : shot === 'upper' ? headY - 0.35 : 0.95;
+    const focusY = (shot === 'head' ? headY : shot === 'upper' ? headY - 0.35 : 0.95) + (+q.get('fy') || 0);
     fm.root.position.set((c - (perRow - 1) / 2) * gap, -(r * rowH) - focusY + 1, 0);
     fm.root.rotation.y = yaw;
     scene.add(fm.root);

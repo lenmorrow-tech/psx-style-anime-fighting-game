@@ -17,6 +17,7 @@ const HAIRLINES = {
   high: [0.78, 0.765, 0.54, 0.66, 0.3],
   cover: [0.74, 0.72, 0.46, 0.38, 0.2],
   low: [0.72, 0.7, 0.44, 0.5, 0.2],
+  mop: [0.71, 0.705, 0.5, 0.62, 0.3],   // messy mop: the mass comes down to the brows in front, over the temples, round the nape
 };
 /** style -> { line: hairline key, tex: cap texture ('strand' | 'shave' | 'curl'), sideShave: paint scalp as stubble } */
 const HAIR_INFO = {
@@ -27,7 +28,7 @@ const HAIR_INFO = {
   fauxhawk: { line: 'crop', tex: 'shave', shave: true }, pompadour: { line: 'std' }, cornrows: { line: 'crop', tex: 'rows' },
   topknot: { line: 'crop' }, spacebuns: { line: 'std' }, bob: { line: 'cover' }, hime: { line: 'cover' }, wolf: { line: 'low' },
   curtains: { line: 'std' }, messy: { line: 'crop' }, crop: { line: 'crop' },
-  shaggy: { line: 'crop', gloss: 'zig' }, fringe: { line: 'crop', gloss: 'zig' }, wild: { line: 'crop', gloss: 'zig' }, tousled: { line: 'crop', gloss: 'zig' }, hightop: { line: 'high', tex: 'shave', shave: true, coil: true }, sidepart: { line: 'std' },
+  shaggy: { line: 'crop', gloss: 'zig' }, fringe: { line: 'crop', gloss: 'zig' }, wild: { line: 'crop', gloss: 'zig' }, tousled: { line: 'mop', gloss: 'soft' }, hightop: { line: 'high', tex: 'shave', shave: true, coil: true }, sidepart: { line: 'std' },
   pixie: { line: 'std' }, sidetail: { line: 'std' }, twists: { line: 'crop', tex: 'curl' },
 };
 const HAT_WEAR = ['capback', 'beanie', 'snapback', 'durag', 'bucket'];
@@ -133,14 +134,14 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
   /* direction helpers */
   const dAT = (a, t) => { const ph = -Math.PI / 2 + t * Math.PI; return _HV(Math.sin(a) * Math.cos(ph), Math.sin(ph), Math.cos(a) * Math.cos(ph)); };
   const dQT = (q, th) => { const r = Math.sqrt(Math.max(0, 1 - q * q)); return _HV(q, r * Math.sin(th), r * Math.cos(th)); }; // q: lateral, th: 0 front -> PI/2 top -> PI back
-  const S = (d, k = 1) => { // unit dir -> head ellipsoid point (identical param to headPoint)
-    const t = Math.asin(clamp(d.y, -1, 1)) / Math.PI + 0.5;
-    const jf = headJF(HD, t);
+  const S = (d, k = 1) => { // unit dir -> point on the head surface (identical param to headPoint, follows any explicit outline)
+    const t = Math.asin(clamp(d.y, -1, 1)) / Math.PI + 0.5, h = Math.hypot(d.x, d.z) || 1e-6;
+    const [wx, wz] = headW(HD, t);
     const zf = t < 0.5 ? lerp(0.85, 1, t / 0.5) : 1;
     const rz = d.z > 0 ? HD.rzF : HD.rzB;
-    return _HV(d.x * HD.rx * jf * k, HD.cy + d.y * HD.ry * k, d.z * rz * zf * k + HD.z);
+    return _HV(d.x / h * wx * HD.rx * k, HD.cy + d.y * HD.ry * k * (d.y > 0 ? HD.top || 1 : 1), d.z / h * wz * rz * zf * k + HD.z);
   };
-  const N = d => _HV(d.x / HD.rx, d.y / HD.ry, d.z / (d.z > 0 ? HD.rzF : HD.rzB)).normalize();
+  const N = d => _HV(d.x / HD.rx, d.y / (HD.ry * (d.y > 0 ? HD.top || 1 : 1)), d.z / (d.z > 0 ? HD.rzF : HD.rzB)).normalize();
   const V = a => Array.isArray(a) ? _HV(a[0], a[1], a[2]) : a;
   const hatCut = hood ? 0.0 : 0.66;
   const hidden = (d) => lucha || (hat || hood) && (d.y > Math.sin((-0.5 + hatCut) * Math.PI) - (hood ? 0 : 0.02)) && !(d.z > 0.55 && d.y < 0.75);
@@ -357,10 +358,14 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
     }
     case 'undercut': {
       cap({ k: 1.012 });
-      for (let i = 0; i < 7; i++) {
-        const q = (i - 3) * 0.13;
-        lay(s => [dQT(q + s * 0.12, lerp(0.7, 2.5, s)), 1.07 + 0.07 * Math.sin(Math.PI * Math.min(1, s * 1.2)) - s * 0.03], { w: 0.055, flat: 0.34, n: 7, taper: 1.1, bulge: 0.12, flick: [0.01, 0.01, -0.01] });
+      // long top combed back in separate locks: a raised front, volume over the crown, the outer locks overhanging the shaved sides
+      for (let i = 0; i < 11; i++) {
+        const q = (i - 5) * 0.085, out = Math.abs(i - 5) / 5, lift = 0.07 - out * 0.025 + rng.range(-0.008, 0.008);
+        lay(s => [dQT(q * (1 + s * 0.35) + s * 0.04 * Math.sign(q), lerp(0.66, 2.45 - out * 0.25, s)), 1.06 + lift * Math.sin(Math.PI * Math.min(1, s * 1.15)) - s * 0.025],
+          { w: 0.04 + (1 - out) * 0.008, flat: 0.36, n: 8, taper: 1.05, bulge: 0.14, flick: [Math.sign(q) * 0.008, 0.012, -0.012] });
       }
+      for (const s of [-1, 1]) lay(u => [dQT(s * (0.5 + u * 0.04), lerp(0.85, 2.3, u)), 1.08 - u * 0.02], { w: 0.036, flat: 0.4, n: 7, taper: 1.0, bulge: 0.1, flick: [s * 0.012, -0.008, -0.01] });   // overhang at the edge of the shave
+      for (const q of [-0.12, 0.06]) grow(dQT(q, 0.72), { dir: [q, 0.9, 0.5], lift: 0.3, len: 0.04, w: 0.03, bend: [0, -0.02, -0.05], flat: 0.5, keep: true });   // a couple of front pieces standing up
       fringe(-0.15, 0.92, -0.55, 0.58, { w: 0.038, k0: 1.1, k1: 1.13, drop: 0.03, dx: -0.01 });
       fringe(0.0, 0.93, -0.32, 0.64, { w: 0.03, k0: 1.1, k1: 1.13, drop: 0.015 });
       break;
@@ -609,36 +614,42 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
       for (let i = 0; i < 5; i++) { const a = Math.PI + (i - 2) * 0.42; grow(dAT(a, 0.32 + (i % 2) * 0.04), { dir: [Math.sin(a) * 0.3, -1, Math.cos(a) * 0.4], lift: 0.15, len: 0.055 + rng() * 0.02, w: 0.036, bend: [Math.sin(a) * 0.05, 0.03, Math.cos(a) * 0.05], flat: 0.5, k0: 1.0 }); }
       break;
     }
-    case 'tousled': { // short tousled bedhead: thick messy tufts piled on top pointing every way, uneven strands falling onto the
-      // forehead (longest over the right brow), sides cut close with the ears showing, a short messy nape
+    case 'tousled': { // messy mop (Braxton's sprite): a full rounded dome of chunky clumps with ragged tips all round, choppy bangs to the
+      // brows with a couple of points dipping lower, clumps hanging over the temples and flicking out, the back rounding down over the nape.
+      // Chunky pieces and no tall spikes: the outline reads as one puffy, ragged shape.
       const hb = hw === 'headband' || hw === 'bandana';
-      cap({ k: 1.058, jag: 0.01, vol: d => Math.max(0, d.y - 0.3) * 0.05 + Math.max(0, -d.z) * Math.max(0, d.y) * 0.02 });
-      // top: chunky tufts, mostly up and back, some kicking sideways or forward
-      for (let i = 0; i < 46; i++) {
-        const a = i * 2.39996 + rng.range(-0.2, 0.2), t = (hb ? 0.8 : 0.68) + ((i * 0.618) % 1) * (hb ? 0.18 : 0.3);
+      cap({ k: 1.075, jag: 0.016, vol: d => Math.max(0, d.y - 0.15) * 0.05 + Math.max(0, -d.z) * Math.max(0, d.y + 0.3) * 0.025 + Math.abs(d.x) * Math.max(0, d.y - 0.2) * 0.04 });
+      // dome: chunky clumps leaning out more than up, so the top stays round instead of spiking
+      for (let i = 0; i < 44; i++) {
+        const a = i * 2.39996 + rng.range(-0.16, 0.16), t = (hb ? 0.8 : 0.64) + ((i * 0.618034) % 1) * (hb ? 0.18 : 0.34);
         const d = dAT(a, t);
-        if (d.z > 0.45 && d.y < 0.88) continue;                        // forehead belongs to the falling strands
-        const n = N(d), j = () => rng.range(-0.3, 0.3), sx = Math.abs(n.x), fwd = rng() < 0.18 && d.z > 0;
-        grow(d, { dir: [n.x * 0.3 + j() * 0.6, (n.y + 0.5 + rng() * 0.35) * (1 - sx * 0.45), fwd ? 0.5 + j() * 0.3 : n.z * 0.5 - 0.3 - sx * 0.2 + j()], lift: 0.45,
-          len: (0.05 + rng() * 0.034) * (1 - sx * 0.4), w: 0.03 + rng() * 0.01, bend: [j() * 0.14, -0.06 + j() * 0.06, j() * 0.1], flat: 0.55, k0: 1.03 });
+        if (d.z > 0.42 && d.y < 0.9) continue;                         // the forehead belongs to the bangs
+        const n = N(d), j = () => rng.range(-0.28, 0.28), sx = Math.abs(n.x);
+        grow(d, { dir: [n.x * 1.05 + j() * 0.6, n.y * 0.42 + 0.1 - sx * 0.15, n.z * 0.95 - 0.12 + j() * 0.7], lift: 0.5, len: 0.04 + rng() * 0.02, w: 0.044 + rng() * 0.01,
+          bend: [n.x * 0.03 + j() * 0.1, -0.08, n.z * 0.03 + j() * 0.1], flat: 0.6, k0: 1.03 });
       }
-      for (const [a, t, up] of [[-0.6, 0.9, 0.9], [-0.15, 0.95, 1], [0.3, 0.93, 0.85], [0.75, 0.88, 0.7], [Math.PI - 0.5, 0.86, 0.6], [Math.PI + 0.3, 0.88, 0.7]])   // a few bigger tufts sticking up out of the mess
-        grow(dAT(a + rng.range(-0.06, 0.06), t), { dir: [Math.sin(a) * 0.45, up, Math.cos(a) * 0.35 - 0.15], lift: 0.4, len: 0.06 + rng() * 0.022, w: 0.036, bend: [Math.sin(a) * 0.05, -0.09, -0.03], flat: 0.58, keep: true });
-      // strands falling onto the forehead: uneven, separated, the right side hanging down to the brow
-      for (const [a0, a1, t1, w] of [[-0.78, -0.92, 0.655, 0.03], [-0.56, -0.68, 0.632, 0.034], [-0.36, -0.42, 0.64, 0.034], [-0.16, -0.14, 0.67, 0.036],
-        [0.06, 0.14, 0.685, 0.036], [0.28, 0.36, 0.67, 0.034], [0.5, 0.62, 0.7, 0.032], [0.72, 0.86, 0.68, 0.03]]) {
-        fringe(a0, hb ? 0.78 : 0.95, a1 + rng.range(-0.05, 0.05), t1 + rng() * 0.014 - (hb ? 0.02 : 0), { w, drop: 0.012 + rng() * 0.01, dx: (rng() - 0.5) * 0.012, k0: hb ? 1.0 : 1.05, k1: 1.1, taper: 0.95, bulge: 0.34 });
+      // two small cowlicks poking up out of the crown
+      for (const [a, t] of [[-0.35, 0.97], [0.45, 0.95]]) grow(dAT(a, t), { dir: [Math.sin(a) * 0.3, 1, -0.25], lift: 0.35, len: 0.036, w: 0.03, bend: [0, -0.05, -0.04], flat: 0.58, keep: true });
+      // strands on top falling forward toward the face behind the bangs
+      for (let i = 0; i < 6; i++) { const u = (i + 0.5) / 6 * 2 - 1; fringe(u * 0.7, 0.97, u * 0.8 + rng.range(-0.08, 0.08), 0.75 + rng() * 0.03, { w: 0.034, drop: 0.01, k0: 1.06, k1: 1.12, taper: 0.9, bulge: 0.3 }); }
+      // choppy bangs over the whole forehead to the brows; two longer points dip over the eyes
+      for (const [a0, a1, t1, w] of [[-0.88, -1.0, 0.685, 0.034], [-0.66, -0.74, 0.67, 0.04], [-0.44, -0.48, 0.645, 0.042], [-0.22, -0.22, 0.68, 0.042],
+        [0.0, 0.03, 0.665, 0.044], [0.22, 0.28, 0.68, 0.042], [0.44, 0.52, 0.65, 0.04], [0.66, 0.76, 0.675, 0.038], [0.88, 1.0, 0.69, 0.032]]) {
+        fringe(a0, hb ? 0.78 : 0.95, a1 + rng.range(-0.04, 0.04), t1 + rng() * 0.01 - (hb ? 0.015 : 0), { w, drop: 0.01 + rng() * 0.008, dx: (rng() - 0.5) * 0.01, k0: hb ? 1.0 : 1.06, k1: 1.12, taper: 0.95, bulge: 0.36 });
       }
-      for (let i = 0; i < 6; i++) { const u = (i + 0.5) / 6 * 2 - 1; fringe(u * 0.7, 0.94, u * 0.8 + rng.range(-0.08, 0.08), 0.72 + rng() * 0.03, { w: 0.03, drop: 0.012, k1: 1.12, taper: 0.9 }); } // messy top layer over the strands
+      for (const a of [-0.78, -0.55, -0.33, -0.11, 0.11, 0.33, 0.55, 0.78])                                              // under-layer so no forehead shows between the points
+        fringe(a, hb ? 0.76 : 0.88, a + rng.range(-0.04, 0.04), 0.695 + rng() * 0.012, { w: 0.05, drop: 0.004, k0: hb ? 0.99 : 1.03, k1: 1.07, taper: 0.8, bulge: 0.3 });
       for (const s of [-1, 1]) {
-        fringe(s * 0.95, hb ? 0.77 : 0.86, s * 1.06, 0.6, { w: 0.03, drop: 0.01, dx: s * 0.004, k0: hb ? 1.0 : 1.05, k1: 1.075, taper: 0.95 });   // temple tuft
-        fringe(s * 1.18, 0.72, s * 1.24, 0.53, { w: 0.024, drop: 0.006, k1: 1.04, taper: 0.9 });                                             // short sideburn, ear clear
-        for (const [a, t] of [[1.45, 0.76], [1.75, 0.72], [2.05, 0.7]])                                                                       // close sides, a little ruffled
-          fringe(s * a, t + 0.08, s * (a + 0.32), t - 0.05, { w: 0.036, drop: 0.009, dx: s * 0.006, k0: 1.03, k1: 1.07, taper: 0.9 });
+        // sides: clumps hanging over the temples to the top of the ear, the front ones flicking out
+        for (const [a, t, len, out] of [[1.0, 0.76, 0.046, 0.45], [1.25, 0.74, 0.05, 0.38], [1.52, 0.72, 0.05, 0.32], [1.82, 0.7, 0.05, 0.3], [2.12, 0.68, 0.05, 0.3]]) {
+          const d = dAT(s * (a + rng.range(-0.05, 0.05)), t), n = N(d);
+          grow(d, { dir: [n.x * out + s * 0.15, -0.8, n.z * 0.45 - 0.1], lift: 0.28, len: len * (0.9 + rng() * 0.2), w: 0.044, bend: [n.x * 0.06, 0.06, n.z * 0.04], flat: 0.56, k0: 1.03 });
+        }
+        fringe(s * 1.12, 0.8, s * 1.2, 0.57, { w: 0.028, drop: 0.008, k0: 1.04, k1: 1.06, taper: 0.9 });               // sideburn in front of the ear
       }
-      // back: short messy tufts pointing back and out, a short nape
-      for (let i = 0; i < 7; i++) { const a = Math.PI + (i - 3) * 0.36; grow(dAT(a + rng.range(-0.06, 0.06), 0.62 + (i % 3) * 0.07), { dir: [Math.sin(a) * 0.22, 0.12 + rng() * 0.22, Math.cos(a) * 0.9], lift: 0.4, len: (0.046 + rng() * 0.02) * (Math.abs(i - 3) === 3 ? 0.7 : 1), w: 0.04, bend: [0, -0.08, 0], flat: 0.56 }); }
-      for (let i = 0; i < 4; i++) { const a = Math.PI + (i - 1.5) * 0.4; grow(dAT(a, 0.42 + (i % 2) * 0.04), { dir: [Math.sin(a) * 0.25, -1, Math.cos(a) * 0.3], lift: 0.12, len: 0.048 + (i === 1 || i === 2 ? 0.012 : 0), w: 0.034, bend: [0, 0.03, Math.cos(a) * 0.04], flat: 0.5, k0: 1.0 }); }
+      // back: clumps hanging down and flicking out, then the nape
+      for (let i = 0; i < 7; i++) { const a = Math.PI + (i - 3) * 0.38, d = dAT(a + rng.range(-0.05, 0.05), 0.62 + (i % 2) * 0.05), n = N(d); grow(d, { dir: [n.x * 0.4, -0.85, n.z * 0.55], lift: 0.25, len: 0.06 + rng() * 0.02, w: 0.046, bend: [n.x * 0.05, 0.05, n.z * 0.07], flat: 0.55, k0: 1.03 }); }
+      for (let i = 0; i < 6; i++) { const a = Math.PI + (i - 2.5) * 0.4; grow(dAT(a, 0.4 + (i % 2) * 0.05), { dir: [Math.sin(a) * 0.3, -1, Math.cos(a) * 0.35], lift: 0.18, len: 0.045 + rng() * 0.012, w: 0.04, bend: [Math.sin(a) * 0.03, 0.03, Math.cos(a) * 0.05], flat: 0.5, k0: 1.02 }); }
       break;
     }
     case 'hightop': { // hi-top fade: faded sides, a tall flat-topped block of tight coils standing straight up
@@ -660,9 +671,9 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
     case 'sidepart': { // neat short side part: hair combed from a part over one eye across the crown, short tapered sides
       cap({ k: 1.04 });
       const pa = 0.55;                                              // part line, over the left eye
-      for (let i = 0; i < 7; i++) {                                 // top: combed across from the part to the far side
-        const t0 = lerp(0.8, 0.99, i / 6), a1 = -1.05 - i * 0.28, t1 = 0.7 - i * 0.012;
-        lay(s => [pathDirs([dAT(pa, t0), dAT(-0.3 - i * 0.2, 0.93 - i * 0.01), dAT(a1, t1)])(s), 1.045 + 0.04 * Math.sin(Math.PI * Math.min(1, s * 1.4)) * (1 - i * 0.08)], { w: 0.05, flat: 0.3, n: 7, taper: 1.2, bulge: 0.12, keep: i === 0 });
+      for (let i = 0; i < 10; i++) {                                // top: combed across from the part to the far side, in separate locks
+        const f = i / 9, t0 = lerp(0.8, 0.99, f), a1 = -1.05 - f * 1.7 + rng.range(-0.06, 0.06), t1 = 0.7 - f * 0.07, lift = 0.04 * (1 - f * 0.55) + rng.range(-0.006, 0.006);
+        lay(s => [pathDirs([dAT(pa, t0), dAT(-0.3 - f * 1.25, 0.93 - f * 0.06), dAT(a1, t1)])(s), 1.045 + lift * Math.sin(Math.PI * Math.min(1, s * 1.4))], { w: 0.04, flat: 0.32, n: 8, taper: 1.15, bulge: 0.14, keep: i === 0, flick: [-0.006, 0.004, -0.004] });
       }
       fringe(pa - 0.08, 0.84, -0.55, 0.74, { w: 0.05, k0: 1.06, k1: 1.13, drop: 0.012, dx: -0.01, n: 6 });       // swoop over the forehead
       fringe(pa - 0.2, 0.82, -0.2, 0.7, { w: 0.032, k0: 1.06, k1: 1.11, drop: 0.016, dx: -0.006 });               // stray lock
@@ -821,12 +832,18 @@ function paintHairTextures(ctx, spec, C, seed, H) {
       line(R, [[u, v], [u + hr.range(-0.04, 0.04), v + l]], i % 3 ? celShadow(hc, 0.45) : shade(hc, 0.3), 1);
     }
     const g0 = o.gloss != null ? o.gloss : 0.62;
-    if (hairInfo(spec.hair).gloss === 'zig') { // grey zig-zag shine streaks (two rows), no solid band
-      for (const [v0, amp, col, wd] of [[g0, 0.07, shade(hc, 0.4), 2], [g0 - 0.3, 0.05, shade(hc, 0.26), 1]]) {
+    const gl = hairInfo(spec.hair).gloss;
+    if (gl === 'soft') { // matte messy hair: clumps split by dark gaps, a dull sheen on the tops of the clumps, no sparkle
+      for (let i = 0; i < 22; i++) { const u = hr(), v = 0.25 + hr() * 0.6; line(R, [[u, v], [u + hr.range(-0.05, 0.05), v - 0.12 - hr() * 0.18]], celShadow(hc, 0.6), 1); }
+      for (let i = 0; i < 16; i++) { const u = hr(), v = g0 - 0.1 + hr() * 0.22; line(R, [[u, v], [u + hr.range(-0.03, 0.03), v + 0.06 + hr() * 0.08]], shade(hc, 0.16 + hr() * 0.08), 1); }
+      return;
+    }
+    if (gl === 'zig') { // grey zig-zag shine streaks (two rows), no solid band
+      for (const [v0, amp, col, wd] of [[g0, 0.07, shade(hc, 0.3), 2], [g0 - 0.3, 0.05, shade(hc, 0.2), 1]]) {
         const pts = []; for (let u = 0, k = 0; u <= 1.0001; u += 0.0625, k++) pts.push([u, v0 + (k % 2 ? amp : -amp) * (0.7 + hr() * 0.5)]);
         line(R, pts, col, wd);
       }
-      for (let u = 0.03; u < 1; u += 0.125) rect(R, u, g0 - 0.02, u + 0.02, g0 + 0.03, shade(hc, 0.75));
+      for (let u = 0.03; u < 1; u += 0.125) rect(R, u, g0 - 0.02, u + 0.02, g0 + 0.03, shade(hc, 0.5));
       return;
     }
     // anime "angel ring" gloss band with jagged teeth

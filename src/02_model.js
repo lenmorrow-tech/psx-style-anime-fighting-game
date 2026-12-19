@@ -1819,11 +1819,14 @@ function headShape(spec, D) {
   if (f === 'gaunt') { H.ry *= 1.08; H.rx *= 0.93; H.jaw = 0.7; H.chin = 0.018; H.jp = 0.9; }               // long, narrow, hollow cheeks (painted)
   if (f === 'pear') { H.temple = 0.86; H.jaw = 1.0; H.rx *= 1.03; H.chin = 0.006; H.jp = 0.55; }       // narrow brow, heavy wide jaw
   if (f === 'boxy') { H.ry *= 0.93; H.rx *= 1.1; H.rzF *= 1.03; H.jaw = 1.0; H.chin = 0.01; H.jp = 0.4; } // short, wide, square brawler head
-  if (f === 'warrior') { H.ry *= 1.1; H.rx *= 0.95; H.jaw = 0.8; H.chin = 0.02; H.jp = 0.62; H.temple = 0.95; H.nose = 0.018;
-    H.prof = [[0.06, 0.46, 0.5], [0.13, 0.58, 0.64], [0.2, 0.7, 0.74], [0.3, 0.8, 0.85], [0.42, 0.95, 0.95], [0.5, 1, 1]]; } // long and angular: high cheekbones, hard jaw angle, strong square chin
+  if (f === 'warrior') { H.ry *= 1.045; H.top = 1.15; H.rx *= 0.97; H.jaw = 0.8; H.chin = 0.012; H.nose = 0.018;
+    // the whole outline is explicit [t, width, depth]: a flat-topped crown, straight sides from the temples to the cheekbones,
+    // then one long straight taper from below the cheekbones to a narrow, flat chin
+    H.outline = [[0.06, 0.275, 0.5], [0.111, 0.3, 0.58], [0.194, 0.45, 0.7], [0.253, 0.595, 0.78], [0.303, 0.72, 0.85], [0.348, 0.83, 0.9], [0.399, 0.91, 0.95],
+      [0.489, 0.95, 1], [0.532, 0.98, 1], [0.713, 1, 0.96], [0.759, 0.96, 0.92], [0.788, 0.87, 0.87], [0.839, 0.71, 0.77], [0.886, 0.52, 0.62], [0.951, 0.35, 0.4], [1, 0.28, 0.3]]; }
   if (spec.body.build === 'heavy' || spec.body.build === 'giant') { H.jaw = Math.max(H.jaw, f === 'warrior' ? 0.84 : 0.88); }
   // sculpt strength per face: heavy brows and hard cheekbones on the rugged shapes, softer on the round and V-line ones
-  const SC = { warrior: [1.8, 1.5, 1], chiseled: [1.4, 1.3, 0.5], boxy: [1.5, 1.1, 0], square: [1.25, 1.1, 0], gaunt: [1.2, 1.4, 1.3], diamond: [1, 1.5, 0.4], long: [1.1, 1.1, 0.4],
+  const SC = { warrior: [1.6, 0.8, 0.35], chiseled: [1.4, 1.3, 0.5], boxy: [1.5, 1.1, 0], square: [1.25, 1.1, 0], gaunt: [1.2, 1.4, 1.3], diamond: [1, 1.5, 0.4], long: [1.1, 1.1, 0.4],
     sharp: [1, 1.2, 0.3], round: [0.6, 0.7, 0], soft: [0.6, 0.7, 0], heart: [0.7, 1, 0], vline: [0.65, 0.9, 0], wide: [1.1, 1, 0], pear: [1, 0.9, 0] }[f];
   if (SC) [H.brow, H.cheek, H.hollow] = SC;
   if (D.bust) { H.brow *= 0.55; H.hollow *= 0.5; }
@@ -1831,23 +1834,23 @@ function headShape(spec, D) {
 }
 /** smooth bump: 1 at c, 0 beyond +-w */
 function hB(x, c, w) { const q = (x - c) / w; return q * q < 1 ? (1 - q * q) * (1 - q * q) : 0; }
+/** head cross-section at height t (0 chin .. 1 crown) as [x factor, z factor] of rx / rz. Shared by the head mesh and the hair. */
+function headW(H, t) {
+  const P = H.outline || (t < 0.5 && H.prof);
+  if (P) { let i = 0; while (i < P.length - 2 && t > P[i + 1][0]) i++; const f = clamp((t - P[i][0]) / (P[i + 1][0] - P[i][0]), 0, 1); return [lerp(P[i][1], P[i + 1][1], f), lerp(P[i][2], P[i + 1][2], f)]; }
+  const r = Math.sin(clamp(t, 0, 1) * Math.PI);
+  return [r * headJF(H, t), r];
+}
 /** head width factor at height t (0 chin .. 1 crown): jaw taper below, optional temple taper above. Shared with the hair. */
 function headJF(H, t) {
   if (t < 0.5) return lerp(H.jaw, 1, Math.pow(smooth(clamp(t / 0.5, 0, 1)), H.jp || 1));
   return H.temple && t > 0.6 ? lerp(1, H.temple, smooth(clamp((t - 0.6) / 0.4, 0, 1))) : 1;
 }
 function headPoint(H, a, t, k = 1) {
-  const phi = -Math.PI / 2 + t * Math.PI;
-  let r = Math.cos(phi);
-  const y = H.cy + Math.sin(phi) * H.ry;
-  const jf = headJF(H, t);
+  const phi = -Math.PI / 2 + t * Math.PI, sp = Math.sin(phi);
+  const y = H.cy + sp * H.ry * (sp > 0 ? H.top || 1 : 1);   // H.top: a taller cranium above the head's centre line
   const s = Math.sin(a), c = Math.cos(a);
-  let wx = r * jf, wz = r;
-  if (H.prof && t < 0.5) { // explicit lower-face outline (width, depth) instead of the round ellipse: cheekbones, a hard jaw angle, a broad flat chin
-    const P = H.prof; let i = 0; while (i < P.length - 2 && t > P[i + 1][0]) i++;
-    const f = clamp((t - P[i][0]) / (P[i + 1][0] - P[i][0]), 0, 1);
-    wx = lerp(P[i][1], P[i + 1][1], f); wz = lerp(P[i][2], P[i + 1][2], f);
-  }
+  const [wx, wz] = headW(H, t);   // round ellipse with a jaw taper, or an explicit outline (H.prof below the eyes, H.outline everywhere)
   let x = s * wx * H.rx * k;
   let z = c * wz * (c > 0 ? H.rzF : H.rzB) * (t < 0.5 ? lerp(0.85, 1, t / 0.5) : 1) * k;
   if (c > 0) { // sculpted face: cheekbones and the hollows under them push the surface in and out radially
@@ -1869,20 +1872,20 @@ function headPoint(H, a, t, k = 1) {
 function headGeo(H, noEars) {
   const g = new GB();
   // denser where the face is: rows bunch up around the nose, eyes and brow; 32 columns so the nose gets a real ridge
-  const TS = [0.06, 0.1, 0.14, 0.18, 0.22, 0.26, 0.3, 0.33, 0.36, 0.385, 0.41, 0.44, 0.47, 0.5, 0.53, 0.56, 0.59, 0.62, 0.655, 0.7, 0.76, 0.83, 0.9, 0.96, 1];
+  const TS = [0.06, 0.1, 0.14, 0.18, 0.22, 0.26, 0.3, 0.33, 0.36, 0.385, 0.41, 0.44, 0.47, 0.5, 0.53, 0.56, 0.59, 0.62, 0.655, 0.7, 0.735, 0.77, 0.81, 0.85, 0.9, 0.95, 1];
   const segs = 32, rings = TS.length - 1, rows = [];
   const tA = TS[0];
   for (let i = 0; i <= rings; i++) {
     const t = TS[i], row = [];
     for (let j = 0; j <= segs; j++) {
       const a = -Math.PI + j / segs * TAU;
-      const p = i === rings ? new THREE.Vector3(0, H.cy + H.ry, H.z - 0.005) : headPoint(H, a, t);
+      const p = i === rings ? new THREE.Vector3(0, H.cy + H.ry * (H.top || 1), H.z - 0.005) : headPoint(H, a, t);
       row.push(g.v(p.x, p.y, p.z, uvOf(REG.head, j / segs, t)));
     }
     rows.push(row);
   }
   for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) g.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]);
-  const c = g.v(0, headPoint(H, 0, tA).y - 0.01, H.z, uvOf(REG.neck, 0.5, 0.5));
+  const c = g.v(0, headPoint(H, 0, tA).y - (H.outline ? 0.003 : 0.01), H.z, uvOf(REG.neck, 0.5, 0.5));   // an explicit outline ends in a flat chin
   for (let j = 0; j < segs; j++) g.tri(c, rows[0][j + 1], rows[0][j]);
   // ears (a full lucha hood covers them)
   if (!noEars) for (const s of [-1, 1]) {
