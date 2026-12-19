@@ -23,6 +23,14 @@ window.addEventListener('load', () => {
     });
     Options.crt = false; Options.dither = false; R.frame(null, null, 0); window.DONE = true; return;
   }
+  if (q.get('mode') === 'atlas') { // texture regions of the first fighter, nearest-neighbour enlarged
+    const spec = JSON.parse(JSON.stringify(base)); spec[key] = vals[0];
+    const fm = buildFighterModel(spec, cols, 3), ctx = R.fgCtx, regs = (q.get('regs') || 'head').split(',');
+    ctx.fillStyle = '#3a3a4a'; ctx.fillRect(0, 0, 640, 360); ctx.imageSmoothingEnabled = false;
+    let x = 4;
+    for (const r of regs) { const g = REG[r], k = Math.min(352 / g[3], (636 - x) / g[2] / (regs.length > 1 ? 1.4 : 1)); ctx.drawImage(fm.canvas, g[0], g[1], g[2], g[3], x, 4, g[2] * k, g[3] * k); x += g[2] * k + 6; }
+    Options.crt = false; Options.dither = false; R.frame(null, null, 0); window.DONE = true; return;
+  }
   const scene = new THREE.Scene();
   const n = vals.length, perRow = +(q.get('per') || Math.min(n, shot === 'head' ? 6 : 6)), rows = Math.ceil(n / perRow);
   const gap = shot === 'head' ? 0.4 : shot === 'upper' ? 0.8 : 1.0, rowH = shot === 'head' ? 0.42 : shot === 'upper' ? 1.6 : 2.0;

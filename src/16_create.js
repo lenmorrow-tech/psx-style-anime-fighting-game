@@ -200,13 +200,14 @@ function cafRows(scene) {
   const b = scene.build, S = b.spec, C = b.colors, body = S.body;
   const choice = (label, arr, get, set, o = {}) => Object.assign({ label, kind: 'choice', vals: arr, get, set }, o);
   const part = (label, key) => choice(label, PARTS[key === 'acc1' || key === 'acc2' ? 'acc' : key], () => S[key], v => { S[key] = v; const gc = GARMENT_COLORS[key] && GARMENT_COLORS[key][v]; if (gc) Object.assign(C, gc); }, PART_NAMES_BY_KEY[key] ? { fmt: v => PART_NAMES_BY_KEY[key][v] || nice(v) } : {});
-  const num = (label, key, min, max, step) => ({ label, kind: 'num', min, max, step, get: () => body[key], set: v => { body[key] = +v.toFixed(2); } });
+  const num = (label, key, min, max, step) => ({ label, kind: 'num', min, max, step, get: () => body[key] ?? DEFAULT_SPEC.body[key] ?? 1, set: v => { body[key] = +v.toFixed(2); } });
   const col = (label, key, list = SWATCHES) => ({ label, kind: 'color', vals: list, get: () => C[key], set: v => { C[key] = v; } });
   switch (CAF_TABS[scene.tab]) {
     case 'BODY': return [
       choice('BUILD', PARTS.build, () => body.build, v => { body.build = v; }),
       num('HEIGHT', 'height', 0.86, 1.14, 0.02), num('SHOULDERS', 'shoulders', 0.8, 1.25, 0.03), num('WAIST', 'waist', 0.8, 1.25, 0.03),
-      num('ARMS', 'arms', 0.85, 1.2, 0.03), num('LEGS', 'legs', 0.88, 1.14, 0.02), num('HEAD SIZE', 'head', 0.88, 1.18, 0.02), num('CHEST', 'bust', 0, 1, 0.25),
+      num('ARMS', 'arms', 0.85, 1.2, 0.03), num('LEGS', 'legs', 0.88, 1.14, 0.02), num('HEAD SIZE', 'head', 0.88, 1.18, 0.02),
+      num('NECK', 'neck', 0.8, 1.35, 0.05), num('NECK LENGTH', 'neckLen', 0.8, 1.3, 0.05), num('HAND SIZE', 'hand', 0.85, 1.4, 0.05), num('CHEST', 'bust', 0, 1, 0.25),
       col('SKIN TONE', 'skin', SKIN_TONES),
     ];
     case 'FACE': return [
@@ -378,7 +379,7 @@ class CreateScene {
   randomize() {
     const b = this.build, S = b.spec, r = Math.random;
     const pk = a => a[(r() * a.length) | 0];
-    S.body = { height: +(0.88 + r() * 0.24).toFixed(2), build: pk(PARTS.build), shoulders: +(0.85 + r() * 0.35).toFixed(2), waist: +(0.85 + r() * 0.3).toFixed(2), legs: +(0.92 + r() * 0.18).toFixed(2), head: +(0.92 + r() * 0.2).toFixed(2), arms: +(0.9 + r() * 0.25).toFixed(2), bust: pk([0, 0, 0.5, 1]) };
+    S.body = { height: +(0.88 + r() * 0.24).toFixed(2), build: pk(PARTS.build), shoulders: +(0.85 + r() * 0.35).toFixed(2), waist: +(0.85 + r() * 0.3).toFixed(2), legs: +(0.92 + r() * 0.18).toFixed(2), head: +(0.92 + r() * 0.2).toFixed(2), arms: +(0.9 + r() * 0.25).toFixed(2), neck: +(0.85 + r() * 0.35).toFixed(2), neckLen: +(0.9 + r() * 0.2).toFixed(2), hand: +(0.95 + r() * 0.25).toFixed(2), bust: pk([0, 0, 0.5, 1]) };
     for (const k of ['face', 'eyes', 'brows', 'mouth', 'scar', 'facialHair', 'facePaint', 'hair', 'headwear', 'top', 'outer', 'bottom', 'belt', 'hands', 'feet']) S[k] = pk(PARTS[k]);
     S.acc1 = pk(PARTS.acc); S.acc2 = r() < 0.5 ? 'none' : pk(PARTS.acc);
     if (r() < 0.7) S.facialHair = 'none'; if (r() < 0.6) S.facePaint = 'none';

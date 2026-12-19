@@ -76,15 +76,17 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
   const m = D.m;
   const radial = (cx = 0, cz = 0) => p => V3(p.x - cx, 0, p.z - cz);
   /* --- body surface helpers (match buildFighterModel ring stacks) */
-  const chestRings = [
-    [-0.035, D.chestW * 0.88, D.chestD * 0.95, D.chestD * 0.92], [0.07, D.chestW * 0.98, D.chestD * 1.05 + D.bust * 0.06, D.chestD], [0.16, D.chestW * 1.04, D.chestD * 1.08 + D.bust * 0.05, D.chestD * 1.05],
-    [D.chestH - 0.03, D.chestW * 1.02 + 0.01 * m, D.chestD * 0.82, D.chestD * 0.9], [D.chestH + 0.012, D.neckR * 1.9 + 0.02 * (m - 1), D.neckR * 1.4, D.neckR * 1.4]];
+  const chestRingsL = chestRings(D).map(r => [r.y, r.rx, r.rz, r.rzb != null ? r.rzb : r.rz]);
   const ringAt = (rings, y) => { // interpolated [rx, rz, rzb]
     if (y <= rings[0][0]) return rings[0].slice(1);
     for (let i = 1; i < rings.length; i++) if (y <= rings[i][0]) { const a = rings[i - 1], b = rings[i], t = (y - a[0]) / (b[0] - a[0]); return [lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(a[3], b[3], t)]; }
     return rings[rings.length - 1].slice(1);
   };
-  const chestFront = (x, y, off = 0) => { const [rx, rz] = ringAt(chestRings, y); const k = clamp(x / rx, -0.98, 0.98); return V3(x, y, rz * Math.sqrt(1 - k * k) + off); };
+  const chestFront = (x, y, off = 0) => { // a point on the front of the (sculpted) chest
+    const [rx, rz] = ringAt(chestRingsL, y); const k = clamp(x / rx, -0.98, 0.98); let z = rz * Math.sqrt(1 - k * k);
+    if (D.chestSc) z = D.chestSc(x, y, z)[2];
+    return V3(x, y, z + off);
+  };
   const S = 'slab';
   // hem radii around the hips (match the pelvis ring) for jackets / untucked knits
   const pk = D.pantsK || 1;
@@ -204,7 +206,7 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
     if (outer === 'leather') for (const p of ['l', 'r']) { const g = new GB(); for (let i = 0; i < 4; i++) spikeGeo(g, V3((i - 1.5) * 0.022, 0.035 + D.rUp * 0.9, (i % 2) * 0.012 - 0.006), [0, 1, 0], 0.022, 0.008, REG.metal, 4, 1); add(J[p + 'Arm'], g.build(), { noOutline: true }); }
     // puffer: quilted puff rings on chest / arms + high collar
     if (outer === 'puffer') {
-      for (let i = 0; i < 3; i++) { const y = -0.02 + i * 0.085, [rx, rz, rzb] = ringAt(chestRings, y + 0.04); ring(J.chest, [{ y, rx: rx * 1.08 + 0.01, rz: rz * 1.1 + 0.01, rzb: rzb * 1.1 + 0.01 }, { y: y + 0.042, rx: rx * 1.16 + 0.02, rz: rz * 1.2 + 0.022, rzb: rzb * 1.2 + 0.02 }, { y: y + 0.085, rx: rx * 1.08 + 0.01, rz: rz * 1.1 + 0.01, rzb: rzb * 1.1 + 0.01 }], REG.outer, 10); }
+      for (let i = 0; i < 3; i++) { const y = -0.02 + i * 0.085, [rx, rz, rzb] = ringAt(chestRingsL, y + 0.04); ring(J.chest, [{ y, rx: rx * 1.08 + 0.01, rz: rz * 1.1 + 0.01, rzb: rzb * 1.1 + 0.01 }, { y: y + 0.042, rx: rx * 1.16 + 0.02, rz: rz * 1.2 + 0.022, rzb: rzb * 1.2 + 0.02 }, { y: y + 0.085, rx: rx * 1.08 + 0.01, rz: rz * 1.1 + 0.01, rzb: rzb * 1.1 + 0.01 }], REG.outer, 10); }
       for (const p of ['l', 'r']) {
         for (let i = 0; i < 3; i++) { const y = 0.02 - i * 0.095; ring(J[p + 'Arm'], [{ y, rx: D.rUp * 1.3, rz: D.rUp * 1.3 }, { y: y - 0.047, rx: D.rUp * 1.55, rz: D.rUp * 1.55 }, { y: y - 0.095, rx: D.rUp * 1.3, rz: D.rUp * 1.3 }], REG.outer, 8); }
         for (let i = 0; i < 2; i++) { const y = 0.0 - i * 0.09; ring(J[p + 'Fore'], [{ y, rx: D.rFore * 1.3, rz: D.rFore * 1.3 }, { y: y - 0.045, rx: D.rFore * 1.5, rz: D.rFore * 1.5 }, { y: y - 0.09, rx: D.rFore * 1.25, rz: D.rFore * 1.25 }], REG.outer, 8); }
@@ -249,26 +251,30 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
     const y = bottom === 'shorts' ? -0.2 : -0.1, pk = D.pantsK || 1;
     ring(J[p + 'Thigh'], [{ y: y + 0.03, rx: D.rTh * 1.08 * pk, rz: D.rTh * 1.12 * pk }, { y, rx: D.rTh * 1.16 * pk, rz: D.rTh * 1.2 * pk }, { y: y - 0.01, rx: D.rTh * 1.06 * pk, rz: D.rTh * 1.1 * pk }], REG.pelvis, 8, { vmap: v => 0.05 + v * 0.3 });
   }
-  if (bottom === 'fightshorts') for (const p of ['l', 'r']) { // loose baggy fight-shorts leg ending just above the knee over the leggings
-    const pk = D.pantsK || 1, yT = -0.16, rT = D.rTh * 0.98 * pk * 1.1, yK = -D.thigh + 0.06, rK = D.rCalf * 1.1 * Math.max(1, pk * 0.98) * 1.1;
-    const legR = y => y > yT ? lerp(D.rTh * pk, rT, clamp(y / yT, 0, 1)) : lerp(rT, rK, clamp((y - yT) / (yK - yT), 0, 1));
+  if (bottom === 'fightshorts') for (const p of ['l', 'r']) { // fight-shorts leg cut to the thigh: a little room, roomier on the outside, ending above the knee
+    const pk = D.pantsK || 1, side = p === 'l' ? 1 : -1, kR = D.rCalf * Math.max(1, pk * 0.98);
+    // the thigh's own ring radii (buildFighterModel), piecewise linear in y: [y, rx, rz]
+    const TH = [[0, D.rTh * pk, D.rTh * 1.02 * pk], [-0.16, D.rTh * 0.98 * pk * 1.1, D.rTh * 1.04 * pk * 1.1], [-D.thigh + 0.06, kR * 1.1, kR * 1.14]];
+    const thAt = y => { let i = 0; while (i < TH.length - 2 && y < TH[i + 1][0]) i++; const a = TH[i], b = TH[i + 1], t = clamp((y - a[0]) / (b[0] - a[0]), 0, 1); return [lerp(a[1], b[1], t), lerp(a[2], b[2], t)]; };
     const tv = y => (y + D.thigh + 0.042) / (0.102 + D.thigh);   // joint-space y -> thigh-texture v
-    const y1 = -0.07, y2 = -D.thigh + 0.12, y3 = -D.thigh + 0.085;
-    const R1 = { y: y1, rx: legR(y1) + 0.004, rz: legR(y1) * 1.04 + 0.004 }, R2 = { y: y2, rx: legR(y2) + 0.03, rz: legR(y2) * 1.04 + 0.032 };
-    ring(J[p + 'Thigh'], [R1, R2, { y: y3, rx: legR(y2) + 0.036, rz: legR(y2) * 1.04 + 0.038 }],
-      REG.thigh, 12, { vmap: v => tv(lerp(y3, y1, v)), ...(p === 'r' ? { u0: 1, u1: 0 } : {}) });
+    const y1 = -0.07, yM = -0.16, y2 = -D.thigh + 0.12, y3 = -D.thigh + 0.1;
+    const shell = (y, ease) => { const [rx, rz] = thAt(y); return { y, rx: rx * 1.05 + 0.008 + ease, rxo: rx * 1.05 + 0.016 + ease * 1.4, rz: rz * 1.05 + 0.01 + ease }; };
+    const RS = [shell(y1, 0), shell(yM, 0.002), shell(y2, 0.008)];
+    ring(J[p + 'Thigh'], [...RS, Object.assign(shell(y3, 0.004), { y: y3 })],   // the hem band turns back in a touch
+      REG.thigh, 12, { side, vmap: v => tv(lerp(y3, y1, v)), ...(p === 'r' ? { u0: 1, u1: 0 } : {}) });
     if (p === 'l') { // the dragon: a decal laid on the front facets of the left leg only (painted sideways in REG.spare)
       const SEG = 12, aA = -0.32, aB = 0.98, yHi = y1 - 0.004, yLo = y2 + 0.008;
-      const vert = (j, rr) => { const a = -Math.PI + j / SEG * TAU; return [Math.sin(a) * rr.rx, Math.cos(a) * rr.rz]; };
-      const onShell = (a, y) => {   // a point on the faceted 12-gon cone, pushed just off its facet
-        const f = clamp((y - y1) / (y2 - y1), 0, 1), q = (a + Math.PI) / TAU * SEG, j = Math.floor(q), w = q - j;
+      const vert = (j, rr) => { const a = -Math.PI + j / SEG * TAU, sn = Math.sin(a); return [sn * (sn * side > 0 ? rr.rxo : rr.rx), Math.cos(a) * rr.rz]; };
+      const onShell = (a, y) => {   // a point on the faceted 12-gon shell, pushed just off its facet
+        let i = 0; while (i < RS.length - 2 && y < RS[i + 1].y) i++;
+        const RA = RS[i], RB = RS[i + 1], f = clamp((y - RA.y) / (RB.y - RA.y), 0, 1), q = (a + Math.PI) / TAU * SEG, j = Math.floor(q), w = q - j;
         const at = rr => { const v0 = vert(j, rr), v1 = vert(j + 1, rr); return [lerp(v0[0], v1[0], w), lerp(v0[1], v1[1], w), v1[0] - v0[0], v1[1] - v0[1]]; };
-        const A0 = at(R1), B0 = at(R2), x = lerp(A0[0], B0[0], f), z = lerp(A0[1], B0[1], f), ex = lerp(A0[2], B0[2], f), ez = lerp(A0[3], B0[3], f);
+        const A0 = at(RA), B0 = at(RB), x = lerp(A0[0], B0[0], f), z = lerp(A0[1], B0[1], f), ex = lerp(A0[2], B0[2], f), ez = lerp(A0[3], B0[3], f);
         let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if (nx * x + nz * z < 0) { nx = -nx; nz = -nz; }
         return V3(x + nx * 0.0035, y, z + nz * 0.0035);
       };
       const cols = [aA]; for (let j = 0; j <= SEG; j++) { const a = -Math.PI + j / SEG * TAU; if (a > aA + 1e-3 && a < aB - 1e-3) cols.push(a); } cols.push(aB);   // a column on every facet edge keeps the decal flat on the facets
-      const rows = [yHi, lerp(yHi, yLo, 0.5), yLo], g = new GB(), idx = [];
+      const rows = [yHi, yM, lerp(yM, yLo, 0.5), yLo], g = new GB(), idx = [];   // a row at the middle ring keeps it on the bend
       for (const y of rows) idx.push(cols.map(a => g.v(...onShell(a, y).toArray(), uvOf(REG.spare, (yHi - y) / (yHi - yLo), 1 - (a - aA) / (aB - aA)))));
       for (let r = 0; r < rows.length - 1; r++) for (let c = 0; c < cols.length - 1; c++) g.quad(idx[r][c], idx[r + 1][c], idx[r + 1][c + 1], idx[r][c + 1]);
       add(J.lThigh, g.build(), { noOutline: true });

@@ -74,6 +74,9 @@ function drawPortrait(ctx, x, y, size, look, o = {}) {
     fillStroke([[22, 86], [40, 82], [42, 88], [26, 92]], null, 1.2, false);       // collarbone / trap lines
     fillStroke([[78, 86], [60, 82], [58, 88], [74, 92]], null, 1.2, false);
     ctx.fillStyle = skinSh; ctx.fillRect(2, 93, 20, 8);
+    if (spec.scar === 'slash' && !spec.body.bust) { // the long chest slash starts at his left collarbone and runs down across the sternum
+      for (const [w, col, d] of [[2.2, celShadow(skin, 0.62), 0], [0.8, rgba(mixHex(skin, '#ffffff', 0.25), 0.85), 1]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(64 + d, 79); ctx.quadraticCurveTo(54 + d, 88, 41 + d, 102); ctx.stroke(); }
+    }
     if (has('tattoo')) { ctx.fillStyle = '#1a1428'; for (let i = 0; i < 4; i++) { const x = 6 + i * 4, y = 92 - i * 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 3, y - 7); ctx.lineTo(x + 2, y - 1); ctx.lineTo(x + 6, y - 4); ctx.lineTo(x + 4, y + 3); ctx.fill(); } }
     if (top === 'sportsbra') { fillStroke([[30, 101], [34, 92], [66, 92], [70, 101]], C.accent, 1.6); fillStroke([[34, 92], [32, 80], [36, 80], [38, 92]], C.accent, 1.2); fillStroke([[66, 92], [68, 80], [64, 80], [62, 92]], C.accent, 1.2); }
     if (top === 'bandage') for (let i = 0; i < 3; i++) fillStroke([[18, 92 + i * 3], [82, 90 + i * 3], [82, 92 + i * 3], [18, 94 + i * 3]], C.wrap, 0.8);
@@ -180,7 +183,7 @@ function drawPortrait(ctx, x, y, size, look, o = {}) {
     curve([[47, 80], [53, 80], [53, 85], [47, 85]], C.metal, 1);
   }
   /* ------------------------------------------------ neck */
-  const neckW = 9 + bulk * 0.6;
+  const neckW = (9 + bulk * 0.6) * clamp(spec.body.neck || 1, 0.75, 1.4);
   fillStroke([[50 - neckW, 66], [50 + neckW, 64], [52 + neckW, 80], [48 - neckW, 81]], skin);
   fillStroke([[50 - neckW, 66], [50 + neckW, 64], [52 + neckW, 72], [48 - neckW, 74]], skinSh, 0);
   for (const f of afterNeck) f();
@@ -232,13 +235,14 @@ function drawPortrait(ctx, x, y, size, look, o = {}) {
   /* brows */
   if (spec.brows !== 'none' && expr !== 'ko') {
     const B = spec.brows;
-    const th = B === 'thick' || B === 'straight' ? 3.2 : B === 'bushy' ? 4.4 : B === 'thin' ? 1.5 : B === 'arched' ? 1.9 : 2.4;
-    const raise = (expr === 'hurt' ? -2 : expr === 'win' ? -1 : 0) - (['round', 'wide', 'sparkle'].includes(spec.eyes) ? 4.5 : ['narrow', 'sleepy', 'sharp', 'hooded', 'tired', 'cat'].includes(spec.eyes) ? 1.5 : 3);
-    const inner = expr === 'hurt' || B === 'worried' ? -3 : (angry || spec.eyes === 'sharp' || spec.eyes === 'cat' ? 3 : spec.eyes === 'droopy' ? -1.5 : 0);
-    const arch = B === 'arched' ? 4 : B === 'straight' ? -2.4 : 0;
+    const th = B === 'thick' || B === 'straight' ? 3.2 : B === 'bushy' ? 4.4 : B === 'heavy' ? 4.2 : B === 'thin' ? 1.5 : B === 'arched' ? 1.9 : 2.4;
+    const raise = (expr === 'hurt' ? -2 : expr === 'win' ? -1 : 0) + (B === 'heavy' ? 1.2 : 0) - (['round', 'wide', 'sparkle'].includes(spec.eyes) ? 4.5 : ['narrow', 'sleepy', 'sharp', 'hooded', 'tired', 'cat', 'stern'].includes(spec.eyes) ? 1.5 : 3);
+    const inner = expr === 'hurt' || B === 'worried' ? -3 : B === 'heavy' ? 4 : (angry || spec.eyes === 'sharp' || spec.eyes === 'cat' || spec.eyes === 'stern' ? 3 : spec.eyes === 'droopy' ? -1.5 : 0);
+    const arch = B === 'arched' ? 4 : B === 'straight' ? -2.4 : B === 'heavy' ? -1.2 : 0;
     ctx.strokeStyle = shade(hair, -0.3); ctx.lineWidth = th;
     ctx.beginPath(); ctx.moveTo(32, 40 + raise); ctx.quadraticCurveTo(38, 37 + raise - arch, 46, 40 + raise + inner); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(56, 40 + raise + inner); ctx.quadraticCurveTo(62, 37 + raise - arch, 67, 39 + raise); ctx.stroke();
+    if (B === 'heavy' && expr !== 'hurt') { ctx.strokeStyle = rgba(shade(skin, -0.45), 0.8); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(49.5, 36 + raise); ctx.lineTo(50, 40 + raise); ctx.moveTo(52.5, 36 + raise); ctx.lineTo(52, 40 + raise); ctx.stroke(); }   // furrow between the brows
     if (B === 'bushy') { ctx.lineWidth = 1; for (let i = 0; i < 6; i++) { const x = 33 + i * 2.2; ctx.beginPath(); ctx.moveTo(x, 39 + raise); ctx.lineTo(x + 1.2, 36.4 + raise - (i % 2)); ctx.stroke(); } }
     if (B === 'slit') { ctx.strokeStyle = skin; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(36.5, 41 + raise); ctx.lineTo(38.5, 35 + raise); ctx.stroke(); ctx.beginPath(); ctx.moveTo(38.6, 41 + raise); ctx.lineTo(40.6, 35.4 + raise); ctx.stroke(); }
   }
@@ -255,7 +259,7 @@ function drawPortrait(ctx, x, y, size, look, o = {}) {
   if (spec.scar === 'nose') { ctx.fillStyle = '#f4ece0'; ctx.fillRect(48, 54, 14, 4); ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.strokeRect(48, 54, 14, 4); }
   if (spec.scar === 'cross') { ctx.beginPath(); ctx.moveTo(32, 54); ctx.lineTo(42, 64); ctx.moveTo(42, 54); ctx.lineTo(32, 64); ctx.stroke(); }
   if (spec.scar === 'slash') {   // straight down through the near (right) eye: forehead, split brow, then the cheek
-    const seg = (w, col, dx) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(37.6 + dx, 30); ctx.lineTo(39.2 + dx, 41.5); ctx.moveTo(40.8 + dx, 53.5); ctx.lineTo(43.4 + dx, 70); ctx.stroke(); };
+    const seg = (w, col, dx) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(38.6 + dx, 30); ctx.lineTo(39.4 + dx, 41.5); ctx.moveTo(40 + dx, 53.5); ctx.quadraticCurveTo(39.8 + dx, 62, 35.4 + dx, 73); ctx.stroke(); };
     seg(1.6, celShadow(skin, 0.62), 0); seg(0.6, rgba(mixHex(skin, '#ffffff', 0.25), 0.8), 1.2);
     ctx.strokeStyle = '#b8586a'; ctx.lineWidth = 1.4;
   }
@@ -375,9 +379,9 @@ function drawEyes(ctx, spec, C, expr, fillStroke, curve) {
       continue;
     }
     const sz = e.far ? 0.82 : 1;
-    const h = ({ round: 9, narrow: 4.6, cold: 6, sleepy: 5.4, sharp: 4.4, droopy: 6.6, wide: 10, hooded: 5, cat: 5.2, sparkle: 10, beady: 6.4, tired: 5 }[style] || 7) * sz;
+    const h = ({ round: 9, narrow: 4.6, cold: 6, sleepy: 5.4, sharp: 4.4, droopy: 6.6, wide: 10, hooded: 5, cat: 5.2, sparkle: 10, beady: 6.4, tired: 5, stern: 4.2 }[style] || 7) * sz;
     const lid = expr === 'win' ? 2 : 0, side = e.far ? 1 : -1;        // side: which way the outer corner points
-    const tilt = style === 'sharp' || style === 'cat' ? 2.8 : (style === 'fierce' || style === 'glowing' || style === 'cold' || expr === 'shout') ? 1.8 : style === 'droopy' ? -1.8 : style === 'sleepy' || style === 'tired' ? -0.6 : 0;
+    const tilt = style === 'sharp' || style === 'cat' ? 2.8 : (style === 'fierce' || style === 'glowing' || style === 'cold' || style === 'stern' || expr === 'shout') ? 1.8 : style === 'droopy' ? -1.8 : style === 'sleepy' || style === 'tired' ? -0.6 : 0;
     // eye socket shading + lid crease
     // sclera (almond: inner corner lower when the eye is tilted)
     const pIn = [x - side * w, y + tilt * 0.4], pOut = [x + side * w, y - tilt * 0.3];
@@ -389,7 +393,7 @@ function drawEyes(ctx, spec, C, expr, fillStroke, curve) {
     // iris: dark rim, top shadow, bright lower crescent, pupil, catch-lights
     const ic = style === 'glowing' ? C.glow : C.eye;
     const big = style === 'round' || style === 'wide' || style === 'sparkle';
-    const irx = (style === 'cold' || style === 'sharp' ? 0.36 : style === 'beady' ? 0.24 : big ? 0.58 : style === 'cat' ? 0.44 : 0.5) * w, iry = h * (big ? 0.62 : style === 'beady' ? 0.42 : 0.78);
+    const irx = (style === 'cold' || style === 'sharp' || style === 'stern' ? 0.36 : style === 'beady' ? 0.24 : big ? 0.58 : style === 'cat' ? 0.44 : 0.5) * w, iry = h * (big ? 0.62 : style === 'beady' ? 0.42 : style === 'stern' ? 0.95 : 0.78);
     const ix = x + side * 0.6, iy = y - h * 0.18;
     ctx.fillStyle = shade(ic, -0.45); ctx.beginPath(); ctx.ellipse(ix, iy, irx, iry, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = ic; ctx.beginPath(); ctx.ellipse(ix, iy + 0.4, irx - 0.8, iry - 0.8, 0, 0, TAU); ctx.fill();
@@ -398,8 +402,8 @@ function drawEyes(ctx, spec, C, expr, fillStroke, curve) {
     ctx.fillStyle = style === 'glowing' ? '#ffffff' : '#0c0810'; ctx.beginPath(); ctx.ellipse(ix, iy, irx * (style === 'cat' ? 0.13 : style === 'cold' || style === 'sharp' ? 0.25 : 0.38), iry * (style === 'cat' ? 0.95 : 0.5), 0, 0, TAU); ctx.fill();
     if (style === 'sparkle') { ctx.fillStyle = '#ffffff'; const sx = ix - side * irx * 0.25, sy = iy + iry * 0.1, r = 2.2 * sz; ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, rr = k % 2 ? r * 0.35 : r; ctx.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }
     if (style === 'wide' || style === 'sparkle') { ctx.fillStyle = rgba('#ffffff', 0.85); ctx.beginPath(); ctx.arc(ix - side * irx * 0.2, iy - iry * 0.05, 0.9 * sz, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(ix + side * irx * 0.45, iy + iry * 0.15, 0.6 * sz, 0, TAU); ctx.fill(); }
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ix + side * irx * 0.35, iy - iry * 0.4, 1.5 * sz, 1.9 * sz, 0, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(ix - side * irx * 0.4, iy + iry * 0.42, 0.8 * sz, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ix + side * irx * 0.35, iy - iry * 0.4, (style === 'stern' ? 0.9 : 1.5) * sz, (style === 'stern' ? 1 : 1.9) * sz, 0, 0, TAU); ctx.fill();
+    if (style !== 'stern') { ctx.beginPath(); ctx.arc(ix - side * irx * 0.4, iy + iry * 0.42, 0.8 * sz, 0, TAU); ctx.fill(); }
     if (style === 'glowing') { ctx.fillStyle = rgba(C.glow, 0.5); ctx.beginPath(); ctx.arc(ix, iy, irx * 1.4, 0, TAU); ctx.fill(); }
     ctx.restore();
     if (style === 'glowing') { ctx.fillStyle = rgba(C.glow, 0.25); ctx.beginPath(); ctx.ellipse(x, y - 1, w * 1.5, h, 0, 0, TAU); ctx.fill(); }
@@ -475,6 +479,12 @@ function drawMouth(ctx, spec, expr, fillStroke, curve, skinSh) {
     return;
   }
   if (spec.mouth === 'frown') { ctx.beginPath(); ctx.moveTo(mx - 5, my + 2); ctx.quadraticCurveTo(mx, my - 1, mx + 5, my + 1.5); ctx.stroke(); return; }
+  if (spec.mouth === 'stern') { // a set, flat line with the corners pressed in, a shadow under the lower lip
+    ctx.beginPath(); ctx.moveTo(mx - 6, my + 0.6); ctx.lineTo(mx + 6, my - 0.2); ctx.stroke();
+    ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(mx - 6.4, my - 0.6); ctx.lineTo(mx - 6, my + 1.8); ctx.moveTo(mx + 6.4, my - 1.2); ctx.lineTo(mx + 6, my + 1.2); ctx.stroke();
+    ctx.fillStyle = rgba(skinSh, 0.85); ctx.beginPath(); ctx.ellipse(mx, my + 3.4, 3.6, 0.9, 0, 0, TAU); ctx.fill();
+    return;
+  }
   if (spec.mouth === 'fangs') { ctx.beginPath(); ctx.moveTo(mx - 6, my); ctx.lineTo(mx + 6, my - 1); ctx.stroke(); ctx.fillStyle = '#fff'; fillStroke([[mx - 4, my], [mx - 2.5, my + 3.5], [mx - 1, my]], '#fff', 0.8); fillStroke([[mx + 2, my - 0.4], [mx + 3.5, my + 3], [mx + 5, my - 0.6]], '#fff', 0.8); return; }
   ctx.beginPath(); ctx.moveTo(mx - 5, my); ctx.quadraticCurveTo(mx, my + 0.6, mx + 5, my - 0.6); ctx.stroke();
   ctx.fillStyle = rgba(mixHex(skinSh, '#c04050', 0.35), 0.8); ctx.beginPath(); ctx.ellipse(mx, my + 3, 3.4, 1.1, 0, 0, TAU); ctx.fill();

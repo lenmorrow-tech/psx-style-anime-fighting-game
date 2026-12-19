@@ -15,9 +15,9 @@ const POSE_LEN = JOINTS.length * 3 + 3;
 const PARTS = {
   build: ['slim', 'athletic', 'toned', 'muscular', 'heavy', 'giant'],
   face: ['oval', 'sharp', 'round', 'square', 'long', 'heart', 'diamond', 'vline', 'wide', 'chiseled', 'soft', 'gaunt', 'pear', 'boxy', 'warrior'],
-  eyes: ['fierce', 'round', 'narrow', 'sleepy', 'glowing', 'cold', 'sharp', 'droopy', 'wide', 'hooded', 'cat', 'sparkle', 'beady', 'tired'],
-  brows: ['thick', 'thin', 'angry', 'none', 'arched', 'bushy', 'slit', 'straight', 'worried'],
-  mouth: ['neutral', 'smirk', 'frown', 'fangs', 'grin', 'gritted', 'pout', 'open', 'smile', 'snarl', 'tongue'],
+  eyes: ['fierce', 'round', 'narrow', 'sleepy', 'glowing', 'cold', 'sharp', 'droopy', 'wide', 'hooded', 'cat', 'sparkle', 'beady', 'tired', 'stern'],
+  brows: ['thick', 'thin', 'angry', 'none', 'arched', 'bushy', 'slit', 'straight', 'worried', 'heavy'],
+  mouth: ['neutral', 'smirk', 'frown', 'fangs', 'grin', 'gritted', 'pout', 'open', 'smile', 'snarl', 'tongue', 'stern'],
   scar: ['none', 'eye', 'cheek', 'nose', 'cross', 'stitches', 'slash'],
   facialHair: ['none', 'stubble', 'goatee', 'beard', 'mustache'],
   facePaint: ['none', 'warpaint', 'tiger', 'tears', 'kabuki', 'eyeblack', 'calavera'],
@@ -50,7 +50,7 @@ const SKIN_TONES = [
 const NATURAL_SKIN = 28;
 
 const DEFAULT_SPEC = {
-  body: { height: 1, build: 'athletic', shoulders: 1, waist: 1, legs: 1, head: 1, arms: 1, bust: 0 },
+  body: { height: 1, build: 'athletic', shoulders: 1, waist: 1, legs: 1, head: 1, arms: 1, bust: 0, neck: 1, neckLen: 1, hand: 1 },
   face: 'oval', eyes: 'fierce', brows: 'thick', mouth: 'neutral', scar: 'none', facialHair: 'none', facePaint: 'none',
   hair: 'spiky', headwear: 'none', top: 'gi', outer: 'none', bottom: 'gipants', belt: 'blackbelt', hands: 'wraps',
   feet: 'barefoot', acc1: 'none', acc2: 'none',
@@ -151,7 +151,9 @@ function ringStack(rings, segs, reg, opt = {}) {
       const jag = r.jag ? (j % segs === 0 ? 0 : (rng() - 0.3) * r.jag) : 0;
       const vy = (r.y - ymin) / ((ymax - ymin) || 1);
       const pl = r.pl ? (j % 2 ? 1 - r.pl : 1 + r.pl * 0.25) : 1;   // knife pleats: alternate ridge / valley verts
-      row.push(g.v((r.x || 0) + s * rxs * pl, r.y - Math.abs(jag), (r.z || 0) + c * rz * pl, uvOf(reg, lerp(u0, u1, j / segs), opt.vmap ? opt.vmap(vy) : vy)));
+      let px = (r.x || 0) + s * rxs * pl, py = r.y - Math.abs(jag), pz = (r.z || 0) + c * rz * pl;
+      if (opt.sculpt) [px, py, pz] = opt.sculpt(px, py, pz);   // muscle relief etc.
+      row.push(g.v(px, py, pz, uvOf(reg, lerp(u0, u1, j / segs), opt.vmap ? opt.vmap(vy) : vy)));
     }
     idx.push(row);
   }
@@ -235,23 +237,79 @@ function bodyDims(spec) {
   const b = spec.body;
   const build = { slim: [0.86, 0.94, 0.9, 0], athletic: [1, 1, 1, 0], toned: [1.1, 1.05, 1.0, 0], muscular: [1.22, 1.1, 1.02, 0], heavy: [1.32, 1.16, 1.3, 0.05], giant: [1.42, 1.24, 1.15, 0.02] }[b.build] || [1, 1, 1, 0];
   const [m, sh, w, belly] = build;
-  const lg = b.legs || 1, hd = b.head || 1, armsK = b.arms || 1;
+  const lg = b.legs || 1, hd = b.head || 1, armsK = b.arms || 1, nk = b.neck || 1, nl = b.neckLen || 1;
   const D = {
     H: (b.height || 1) * (b.build === 'giant' ? 1.12 : 1),
     m, belly, bust: b.bust || 0,
     thigh: 0.43 * lg, shin: 0.42 * lg, ankle: 0.075,
     hipW: 0.088 * (w * 0.5 + 0.5) * (b.bust ? 1.06 : 1),
-    abd: 0.2, chestH: 0.27, neckH: 0.075, hd,
+    abd: 0.2, chestH: 0.27, neckH: 0.075 * nl, hd, handK: clamp(b.hand || 1, 0.8, 1.5),
     shW: 0.185 * sh * (b.shoulders || 1) * (b.bust ? 0.93 : 1),
     upperArm: 0.285, forearm: 0.25,
     rUp: 0.05 * m * armsK, rFore: 0.044 * m * armsK, rTh: 0.083 * (m * 0.6 + 0.4), rCalf: 0.056 * (m * 0.6 + 0.4),
     chestW: 0.16 * sh * (b.shoulders || 1) * (b.bust ? 0.92 : 1), chestD: 0.1 * (m * 0.5 + 0.5),
     waistW: 0.122 * w * (b.waist || 1), waistD: 0.09 * w * (b.waist || 1),
-    neckR: 0.042 * (m * 0.5 + 0.5),
+    neckR: 0.042 * (m * 0.5 + 0.5) * nk,
   };
   D.hipY = D.thigh + D.shin + D.ankle;
   D.height = D.hipY + 0.03 + D.abd + D.chestH + D.neckH + 0.27 * hd;
   return D;
+}
+
+/** The chest ring profile (chest-joint space). Extra rings between the old five keep the same silhouette
+ *  when nothing is sculpted; the trapezius ring rounds the slope from the neck to the shoulders. */
+function chestRings(D) {
+  const W = D.chestW, Dd = D.chestD, m = D.m, H = D.chestH, b = D.bust;
+  const k = D.bust ? 0 : (D.torsoK || 0);
+  const top = { y: H + 0.012, rx: D.neckR * 1.9 + 0.02 * (m - 1), rz: D.neckR * 1.4 };
+  const R = [
+    { y: -0.035, rx: W * 0.88, rz: Dd * 0.95, rzb: Dd * 0.92 },
+    { y: 0.07, rx: W * 0.98, rz: Dd * 1.05 + b * 0.06, rzb: Dd * 1.0 },
+    { y: 0.16, rx: W * 1.04, rz: Dd * 1.08 + b * 0.05, rzb: Dd * 1.05 },
+    { y: H - 0.03, rx: W * 1.02 + 0.01 * m, rz: Dd * 0.82, rzb: Dd * 0.9 },
+  ];
+  const at = y => { // linear in y between the key rings
+    for (let i = 1; i < R.length; i++) if (y <= R[i].y) { const a = R[i - 1], c = R[i], t = (y - a.y) / (c.y - a.y); return { y, rx: lerp(a.rx, c.rx, t), rz: lerp(a.rz, c.rz, t), rzb: lerp(a.rzb, c.rzb, t) }; }
+    return Object.assign({}, R[R.length - 1], { y });
+  };
+  const L = R[R.length - 1];
+  return [R[0], at(0.02), R[1], at(0.115), R[2], at(0.2), L,
+    { y: lerp(L.y, top.y, 0.55) + 0.004 * k, rx: lerp(L.rx, top.rx, 0.5) + 0.01 * k, rz: lerp(L.rz, top.rz, 0.55), rzb: lerp(L.rzb, top.rz, 0.45) + 0.012 * k },   // trapezius
+    top];
+}
+/** Muscle relief for the chest ring stack (chest-joint space): pecs with a sharp underside and a sternum groove,
+ *  lats flaring under the armpits, shoulder blades and a spine groove at the back. k = 0 leaves it smooth. */
+function chestSculpt(D, k) {
+  if (!(k > 0)) return null;
+  const W = D.chestW, H = D.chestH, pec = D.bust ? 0 : 1;
+  return (x, y, z) => {
+    const ax = Math.abs(x) / W, sx = x < 0 ? -1 : 1;
+    let dx = 0, dz = 0;
+    if (z > 0) {
+      const shelf = 0.11 + 0.04 * ax * ax;                                      // under-pec line rises toward the armpit (painted to match)
+      const up = clamp((y - shelf + 0.014) / 0.028, 0, 1);
+      const fall = 1 - clamp((y - 0.17) / (H - 0.17), 0, 1);                    // flattens into the collarbone
+      dz += 0.026 * k * pec * hB(ax, 0.42, 0.52) * up * (0.3 + 0.7 * fall);
+      dz -= 0.007 * k * pec * hB(ax, 0, 0.14) * clamp((y - 0.03) / 0.05, 0, 1) * (1 - clamp((y - H + 0.06) / 0.05, 0, 1));   // sternum
+    } else {
+      dz -= 0.016 * k * hB(ax, 0.46, 0.42) * hB(y, 0.15, 0.11);                  // shoulder blades
+      dz += 0.007 * k * hB(ax, 0, 0.16) * hB(y, 0.08, 0.2);                       // spine groove
+    }
+    dx += sx * W * 0.13 * k * hB(ax, 1.0, 0.45) * hB(y, 0.1, 0.13);              // lats
+    return [x + dx, y, z + dz];
+  };
+}
+/** Abdomen: the two columns of the six-pack stand slightly proud, obliques pulled in a touch at the waist. */
+function absSculpt(D, k) {
+  if (!(k > 0)) return null;
+  const W = D.waistW;
+  return (x, y, z) => {
+    const ax = Math.abs(x) / W;
+    let dz = 0, dx = 0;
+    if (z > 0) dz += 0.008 * k * hB(ax, 0.22, 0.3) * hB(y, 0.09, 0.15) - 0.004 * k * hB(ax, 0, 0.12) * hB(y, 0.1, 0.16);
+    dx -= (x < 0 ? -1 : 1) * W * 0.05 * k * hB(ax, 1, 0.5) * hB(y, 0.02, 0.08);   // a leaner waist above the hips
+    return [x + dx, y, z + dz];
+  };
 }
 
 /* ============================================================ ATLAS PAINTER */
@@ -510,24 +568,46 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
       else { rect(R, 0, 0, 1, 0.16, shade(O, -0.12)); ribs(R, O, 0, 0.16, 2, 0.5); }
     }
   };
+  /** Braxton's old knife wounds: one long slash from the left collarbone, across the sternum, down to the right
+   *  of the abs, crossed by a shorter one below the right pec. Points are [u around the body, height above the
+   *  spine joint]; each region paints the part of the cut that lies on it (chest y >= 0.165, abdomen below). */
+  const bodySlash = (R, part) => {
+    const cuts = [[[0.6, 0.45], [0.565, 0.385], [0.531, 0.32], [0.471, 0.2], [0.4, 0.12], [0.372, 0.055]],
+      [[0.4, 0.34], [0.448, 0.285], [0.5, 0.228], [0.548, 0.17], [0.585, 0.125]]];
+    const toV = ys => part === 'torso' ? (ys - 0.165) / 0.317 : (ys + 0.04) / 0.27;
+    const du = 1.1 / R[2];   // ~1 texel across
+    clipReg(R);
+    for (const P of cuts) {   // a raised welt: dark edges, a pale ridge down the middle
+      const L = P.map(([u, ys]) => [u, toV(ys)]);
+      line(R, L, celShadow(skinCol, 0.62), 3);
+      line(R, L.map(([u, v]) => [u + du * 0.2, v]), mixHex(skinCol, '#ffffff', 0.28), 1);
+    }
+    ctx.restore();
+  };
   {
     const R = REG.torso;
     const bare = ['none', 'rolledgi', 'bandage', 'sportsbra', 'harness', 'mesh'].includes(top);
     skin(R);
     if (bare || top === 'crop' || top === 'tank') { // muscle definition
-      const mk = spec.body.bust ? 0.6 : 1;
-      line(R, [[0.38, 0.75], [0.44, 0.62], [0.5, 0.6]], skinSh, 1);
-      line(R, [[0.62, 0.75], [0.56, 0.62], [0.5, 0.6]], skinSh, 1);
-      if (mk > 0.7) { line(R, [[0.36, 0.58], [0.46, 0.5], [0.5, 0.52]], ink, 1); line(R, [[0.64, 0.58], [0.54, 0.5], [0.5, 0.52]], ink, 1); }
-      line(R, [[0.4, 0.88], [0.47, 0.85]], skinSh, 1); line(R, [[0.6, 0.88], [0.53, 0.85]], skinSh, 1); // collarbones
-      line(R, [[0.5, 0.5], [0.5, 0.05]], skinSh, 1);
-      line(R, [[0.08, 0.7], [0.08, 0.2]], ink, 1); line(R, [[0.92, 0.7], [0.92, 0.2]], ink, 1); // shoulder blades / lats
-    }
-    if (bare && spec.scar === 'slash' && !spec.body.bust) {   // an old X cut across the pecs
-      for (const L of [[[0.625, 0.86], [0.5, 0.66], [0.385, 0.44]], [[0.375, 0.84], [0.5, 0.66], [0.6, 0.47]]]) {
-        line(R, L, celShadow(skinCol, 0.6), 2); line(R, L.map(([u, v]) => [u + 0.012, v - 0.008]), mixHex(skinCol, '#ffffff', 0.2), 1);
+      if (spec.body.bust) {
+        line(R, [[0.38, 0.75], [0.44, 0.62], [0.5, 0.6]], skinSh, 1);
+        line(R, [[0.62, 0.75], [0.56, 0.62], [0.5, 0.6]], skinSh, 1);
+        line(R, [[0.5, 0.5], [0.5, 0.05]], skinSh, 1);
+      } else for (const sx of [-1, 1]) {   // pecs: drawn on the sculpted shelf (chestSculpt), shadow under, light on top
+        const U = d => 0.5 + sx * d;
+        line(R, [[U(0.17), 0.53], [U(0.12), 0.5], [U(0.05), 0.47], [U(0.012), 0.455]], rgba(celShadow(skinCol, 0.5), 0.9), 2);   // shade under the pec
+        line(R, [[U(0.185), 0.575], [U(0.14), 0.545], [U(0.07), 0.5], [U(0.015), 0.48]], ink, 1);                                 // lower edge
+        line(R, [[U(0.03), 0.62], [U(0.1), 0.66], [U(0.16), 0.7]], rgba(shade(skinCol, 0.16), 0.85), 2);                         // light across the top
+        line(R, [[U(0.008), 0.5], [U(0.008), 0.8]], rgba(skinSh, 0.8), 1);                                                         // sternum
+        line(R, [[U(0.2), 0.72], [U(0.19), 0.6]], rgba(skinSh, 0.8), 1);                                                           // where the pec meets the delt
+        for (let i = 0; i < 3; i++) line(R, [[U(0.215 + i * 0.012), 0.42 - i * 0.07], [U(0.19 + i * 0.012), 0.37 - i * 0.07]], rgba(skinSh, 0.85), 1);   // serratus
       }
+      line(R, [[0.4, 0.88], [0.47, 0.85]], skinSh, 1); line(R, [[0.6, 0.88], [0.53, 0.85]], skinSh, 1); // collarbones
+      if (!spec.body.bust) line(R, [[0.5, 0.43], [0.5, 0.05]], skinSh, 1);
+      line(R, [[0.08, 0.7], [0.08, 0.2]], ink, 1); line(R, [[0.92, 0.7], [0.92, 0.2]], ink, 1); // shoulder blades / lats
+      if (!spec.body.bust) for (const u of [0.045, 0.955]) line(R, [[u, 0.78], [u + (u < 0.5 ? 0.03 : -0.03), 0.5]], rgba(skinSh, 0.7), 1);   // shoulder-blade edge
     }
+    if (bare && spec.scar === 'slash' && !spec.body.bust) bodySlash(R, 'torso');
     if (has('tattoo')) { tattoo(R, 0.62, 0.55); tattoo(R, 0.05, 0.5, 0.8); }
     if (top === 'sportsbra' || (bare && spec.body.bust && top !== 'mesh')) {
       rect(R, 0, 0.45, 1, 0.78, A); line(R, [[0, 0.45], [1, 0.45]], ink, 1);
@@ -723,6 +803,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
         line(R, [[0.5, 1], [0.5, 0.1]], skinSh, 1);
         line(R, [[0.34, 0.9], [0.38, 0.1]], skinSh, 1); line(R, [[0.66, 0.9], [0.62, 0.1]], skinSh, 1);
       }
+      if (spec.scar === 'slash' && !spec.body.bust && ['none', 'rolledgi', 'harness', 'mesh', 'crop'].includes(top) && !CLOSED_OUTER.includes(outer)) bodySlash(R, 'abdomen');
       if (top === 'bandage') wraps(R, 0.4, 1, C.wrap);
       if (top === 'mesh') mesh(R);
       if (top === 'harness') { rect(R, 0, 0.6, 1, 0.68, '#2a1c1c'); line(R, [[0, 0.6], [1, 0.6]], ink, 1); }
@@ -1208,6 +1289,7 @@ const EYE_SHAPES = {
   sparkle: { w: 9, h: 8, iw: 7, tilt: 0, lash: 2, wing: 1, lower: 2, shine: 1, sparkle: 1 },
   beady: { w: 9, h: 5, iw: 2, tilt: 0, lash: 1, wing: 1, lower: 1 },
   tired: { w: 10, h: 4, iw: 5, tilt: -1, lash: 2, wing: 1, lower: 1, lid: 1, bags: 1 },
+  stern: { w: 10, h: 3, iw: 4, tilt: 1, lash: 2, wing: 1, lower: 1, stern: 1 },   // narrowed, the brow pressing down on it
 };
 /** one anime eye drawn texel by texel. s = -1 / +1 side, ex = eye center x, ey = eye bottom row */
 function paintEye(ctx, ex, ey, s, style, C, T, o = {}) {
@@ -1254,6 +1336,7 @@ function paintEye(ctx, ex, ey, s, style, C, T, o = {}) {
   if (style === 'sleepy') px(-half, top, mixHex(C.skin, ink, 0.4), w);                       // heavy lid
   // lid crease above the lash
   px(-half + 2, top - E.lash - 2 + (E.tilt > 0 ? 1 : 0), T.sh, w - 2);
+  if (E.stern) px(-half + 1, ey + 2, rgba(T.sh, 0.6), w - 2);   // squint crease under the eye
   // lower lid: soft line on the outer half, ink tick at the corner
   px(0, ey + 1, T.sh, half + 1);
   px(half - 1 + (E.lower > 1 ? 0 : 1), ey + 1, ink, E.lower > 1 ? 2 : 1);
@@ -1331,9 +1414,16 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
     for (let y = my + 2; y < chinY; y++) { const t = (y - my - 2) / (chinY - my - 2); ctx.fillRect(Math.round(cx + 18 - t * 10), y, 3, 1); }
     ctx.fillStyle = sh;
     ctx.fillRect(cx - 5, Math.round(chinY) - 1, 10, 1);                                           // under-chin
-    // cheek blush and cheekbone highlight
-    ctx.fillStyle = T.blush; for (const s of [-1, 1]) { ctx.fillRect(cx + s * 12 - 3, ey + 4, 6, 1); ctx.fillRect(cx + s * 12 - 2, ey + 5, 4, 1); }
+    // cheek blush and cheekbone highlight (hard, serious faces skip the blush and get creases instead)
+    const tough = spec.face === 'warrior' || spec.brows === 'heavy' || spec.eyes === 'stern';
+    if (!tough) { ctx.fillStyle = T.blush; for (const s of [-1, 1]) { ctx.fillRect(cx + s * 12 - 3, ey + 4, 6, 1); ctx.fillRect(cx + s * 12 - 2, ey + 5, 4, 1); } }
     ctx.fillStyle = rgba(T.hi, 0.6); ctx.fillRect(cx + 12, ey + 3, 3, 1);
+    if (tough) {
+      ctx.fillStyle = rgba(T.sh, 0.85);
+      for (const s of [-1, 1]) for (let k = 0; k < 5; k++) ctx.fillRect(cx + s * (5 + Math.round(k * 0.5)) - (s < 0 ? 1 : 0), ey + 8 + k, 1, 1);   // nasolabial folds, nose wing to mouth corner
+      ctx.fillStyle = rgba(T.sh2, 0.8); ctx.fillRect(cx - 2, ey - 7, 1, 3); ctx.fillRect(cx + 1, ey - 7, 1, 3);                    // furrow between the brows
+      ctx.fillStyle = rgba(T.sh, 0.55); for (const s of [-1, 1]) ctx.fillRect(s > 0 ? cx + 5 : cx - 16, ey - 6, 11, 1);           // brow ridge throws a shadow on the lid
+    }
     if (spec.face === 'warrior') { ctx.fillStyle = rgba(T.sh, 0.35); for (const s of [-1, 1]) for (let k = 0; k < 6; k++) ctx.fillRect(cx + s * (16 - k * 0.8) - (s < 0 ? 2 : 0), ey + 5 + k, 2, 1); }   // soft shadow under the sculpted cheekbones
     if (spec.face === 'gaunt') { ctx.fillStyle = rgba(T.sh, 0.75); for (const s of [-1, 1]) for (let k = 0; k < 6; k++) ctx.fillRect(cx + s * (14 - k * 0.5) - (s < 0 ? 2 : 0), ey + 6 + k, 2, 1); }   // hollow cheeks
   }
@@ -1355,18 +1445,19 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
     const ex = cx + s * 11;
     paintEye(ctx, ex, ey, s, eyeStyle, C, T);
     if (spec.brows !== 'none' && !lucha) {
-      const thick = spec.brows === 'thick' || spec.brows === 'straight' ? 2 : spec.brows === 'bushy' ? 3 : 1;
+      const heavy = spec.brows === 'heavy';   // a thick, low bar pressing down on the eye, angled hard toward the nose
+      const thick = spec.brows === 'thick' || spec.brows === 'straight' ? 2 : spec.brows === 'bushy' || heavy ? 3 : 1;
       const worried = spec.brows === 'worried';
-      const angry = !worried && (spec.brows === 'angry' || eyeStyle === 'fierce' || eyeStyle === 'glowing' || eyeStyle === 'sharp' || eyeStyle === 'cat');
-      const archK = spec.brows === 'arched' ? 3.4 : spec.brows === 'straight' ? 0.4 : eyeStyle === 'droopy' ? 1 : 2;
-      const by0 = ey - E.h - E.lash - 3, n = 11;
+      const angry = !worried && (heavy || spec.brows === 'angry' || eyeStyle === 'fierce' || eyeStyle === 'glowing' || eyeStyle === 'sharp' || eyeStyle === 'cat' || eyeStyle === 'stern');
+      const archK = spec.brows === 'arched' ? 3.4 : spec.brows === 'straight' ? 0.4 : heavy ? 0.7 : eyeStyle === 'droopy' ? 1 : 2;
+      const by0 = ey - E.h - E.lash - (heavy ? 1 : 3), n = heavy ? 12 : 11;
       ctx.fillStyle = shade(C.hair, -0.25);
       let prev = null;
       for (let i = 0; i < n; i++) {               // i = 0 at the inner end, near the nose
         const t = i / (n - 1);
         const y = Math.round(by0 - Math.sin(t * Math.PI * 0.8) * archK + (angry ? (1 - t) * 3 - 1 : 0) + (worried ? -(1 - t) * 3 + 1 : 0) + (eyeStyle === 'droopy' ? t * 2 - 1 : 0));
         const th = (t < 0.25 ? thick + (thick > 1 ? 1 : 0) : t > 0.8 ? (spec.brows === 'bushy' ? 2 : 1) : thick);
-        const x = s > 0 ? cx + 4 + i : cx - 5 - i;
+        const x = s > 0 ? cx + (heavy ? 3 : 4) + i : cx - (heavy ? 4 : 5) - i;
         if (spec.brows === 'slit' && s > 0 && (i === 6 || i === 7)) { prev = null; continue; }   // shaved slit
         const y0 = prev == null ? y : Math.min(y, prev), y1 = prev == null ? y + th : Math.max(y + th, prev + 1);
         ctx.fillRect(x, y0, 1, y1 - y0);
@@ -1378,6 +1469,10 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
   const lipLine = (x0, x1, y) => { ctx.fillStyle = ink; ctx.fillRect(x0, y, x1 - x0, 1); ctx.fillStyle = T.sh2; ctx.fillRect(x0 - 1, y, 1, 1); ctx.fillRect(x1, y, 1, 1); };
   if (spec.mouth === 'smirk') { lipLine(cx - 3, cx + 3, my); ctx.fillStyle = ink; ctx.fillRect(cx + 3, my - 1, 2, 1); ctx.fillStyle = T.sh2; ctx.fillRect(cx + 5, my - 2, 1, 1); }
   else if (spec.mouth === 'frown') { lipLine(cx - 3, cx + 3, my); ctx.fillStyle = ink; ctx.fillRect(cx - 5, my + 1, 2, 1); ctx.fillRect(cx + 3, my + 1, 2, 1); }
+  else if (spec.mouth === 'stern') { // set jaw: a long flat line, corners pressed in, no lip colour
+    lipLine(cx - 4, cx + 4, my); ctx.fillStyle = ink; ctx.fillRect(cx - 5, my + 1, 1, 1); ctx.fillRect(cx + 4, my + 1, 1, 1);
+    ctx.fillStyle = T.sh2; ctx.fillRect(cx - 6, my + 1, 1, 1); ctx.fillRect(cx + 5, my + 1, 1, 1);
+  }
   else if (spec.mouth === 'fangs') {
     ctx.fillStyle = ink; ctx.fillRect(cx - 5, my - 1, 10, 4);
     ctx.fillStyle = '#5a1420'; ctx.fillRect(cx - 4, my, 8, 2);
@@ -1411,7 +1506,7 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
   else lipLine(cx - 3, cx + 3, my);
   if (!lucha) {
     const lipDrop = spec.mouth === 'fangs' || spec.mouth === 'gritted' ? 2 : spec.mouth === 'grin' ? 1 : spec.mouth === 'open' ? 3 : spec.mouth === 'tongue' ? 2 : 0;
-    ctx.fillStyle = T.lip; ctx.fillRect(cx - 2, my + 1 + lipDrop, 4, spec.mouth === 'pout' ? 2 : 1);           // lower lip
+    ctx.fillStyle = spec.mouth === 'stern' ? rgba(T.sh, 0.7) : T.lip; ctx.fillRect(cx - 2, my + 1 + lipDrop, 4, spec.mouth === 'pout' ? 2 : 1);           // lower lip
     ctx.fillStyle = sh; ctx.fillRect(cx - 2, my + 3 + (lipDrop ? Math.min(2, lipDrop) - 1 : 0) + (spec.mouth === 'pout' ? 1 : 0), 4, 1);              // lip shadow
     ctx.fillStyle = rgba(T.hi, 0.7); ctx.fillRect(cx - 1, my - 2, 2, 1);                                    // philtrum light
   }
@@ -1456,13 +1551,16 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
   if (spec.scar === 'cheek') { for (let i = 0; i < 8; i++) ctx.fillRect(cx - 14 + i, ey + 5 + (i >> 1), 1, 1); }
   if (spec.scar === 'nose') { ctx.fillStyle = '#efe8dc'; ctx.fillRect(cx - 4, ey + 4, 9, 2); }
   if (spec.scar === 'cross') { for (let i = 0; i < 7; i++) { ctx.fillRect(cx - 14 + i, ey + 3 + i, 1, 1); ctx.fillRect(cx - 8 - i, ey + 3 + i, 1, 1); } }
-  if (spec.scar === 'slash') { // one long old cut straight down through the right eye: forehead, split brow, lid, cheek
-    const sc = celShadow(skin, 0.6), sl = mixHex(skin, '#ffffff', 0.22), eTop = ey - E.h - (E.lash || 0) - 1;
-    for (let y = ey - 18; y <= ey + 10; y++) {
-      const x = Math.round(cx - 12 - (y - ey) * 0.12);
+  if (spec.scar === 'slash') { // one long old cut over the right eye: forehead, split brow, lid, then slanting down the cheek to the jaw
+    const sc = celShadow(skin, 0.62), sl = mixHex(skin, '#ffffff', 0.22), eTop = ey - E.h - (E.lash || 0) - 1;
+    const K = [[-9, -18], [-11, -8], [-12, -2], [-12.5, 3], [-14.5, 9], [-17, 15], [-19.5, 21]];   // [dx, dy] from (cx, ey)
+    for (let y = ey - 18; y <= ey + 21; y++) {
+      const dy = y - ey; let i = 0; while (i < K.length - 2 && dy > K[i + 1][1]) i++;
+      const f = (dy - K[i][1]) / (K[i + 1][1] - K[i][1]), x = Math.round(cx + lerp(K[i][0], K[i + 1][0], f));
       if (y >= eTop && y <= ey + 1) continue;   // the eye itself survived
-      const w = y < ey - 15 || y > ey + 7 ? 1 : 2;
+      const w = dy < -15 || dy > 17 ? 1 : 2;
       ctx.fillStyle = sc; ctx.fillRect(x, y, w, 1); ctx.fillStyle = sl; ctx.fillRect(x + w, y, 1, 1);
+      if (dy > 3 && dy < 17 && dy % 3 === 0) { ctx.fillStyle = sc; ctx.fillRect(x - 1, y, 1, 1); }   // where it slants, the edge steps
     }
   }
   if (spec.scar === 'stitches') { ctx.fillStyle = ink; ctx.fillRect(cx + 10, ey + 2, 1, 9); for (let i = 0; i < 4; i++) ctx.fillRect(cx + 9, ey + 3 + i * 2, 3, 1); }
@@ -1595,7 +1693,7 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
     const p = s > 0 ? 'l' : 'r';
     mk(p + 'Arm', J.chest, s * D.shW, D.chestH - 0.055, -0.01);
     mk(p + 'Fore', J[p + 'Arm'], 0, -D.upperArm, 0);
-    mk(p + 'Hand', J[p + 'Fore'], 0, -D.forearm, 0);
+    mk(p + 'Hand', J[p + 'Fore'], 0, -D.forearm, 0).scale.setScalar(D.handK);   // HAND SIZE: the fist and its gear scale together
     mk(p + 'Thigh', J.hips, s * D.hipW, -0.045, 0);
     mk(p + 'Shin', J[p + 'Thigh'], 0, -D.thigh, 0);
     mk(p + 'Foot', J[p + 'Shin'], 0, -D.shin, 0);
@@ -1612,7 +1710,7 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
   const top = spec.top, outer = spec.outer, bottom = spec.bottom;
   const m = D.m;
   /* --- pelvis */
-  const pantsK = { gipants: 1.25, kenpo: 1.5, hakama: 1.7, cargo: 1.18, jeans: 1.08, tights: 1.0, shorts: 1.12, tattered: 1.14, fightshorts: 1.2, trunks: 1.04, sweats: 1.16, baggy: 1.42, skirt: 1.04, camo: 1.18, ripped: 1.07, trackpants: 1.12, leatherpants: 1.03, plaidskirt: 1.04 }[bottom] || 1;
+  const pantsK = { gipants: 1.25, kenpo: 1.5, hakama: 1.7, cargo: 1.18, jeans: 1.08, tights: 1.0, shorts: 1.12, tattered: 1.14, fightshorts: 1.08, trunks: 1.04, sweats: 1.16, baggy: 1.42, skirt: 1.04, camo: 1.18, ripped: 1.07, trackpants: 1.12, leatherpants: 1.03, plaidskirt: 1.04 }[bottom] || 1;
   D.pantsK = pantsK;
   const HAK = bottom === 'hakama';
   if (HAK) add(J.hips, ringStack([   // hakama: pleated panels flare out from a high waist
@@ -1627,20 +1725,21 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
     { y: -0.01, rx: D.waistW * 1.08 + 0.01, rz: D.waistD * 1.05 + D.belly * 0.5, rzb: D.waistD * 1.1 },
     { y: 0.06, rx: D.waistW * 1.02, rz: D.waistD + D.belly * 0.6, rzb: D.waistD },
   ], 8, REG.pelvis, { capStart: true }));
+  /* --- torso muscle: how much of the sculpted chest / back shows (build, and what covers it) */
+  {
+    const bare = ['none', 'rolledgi', 'bandage', 'harness', 'mesh'].includes(top) ? 1 : ['tank', 'crop', 'sportsbra', 'jersey'].includes(top) ? 0.7 : 0.3;
+    const cover = CLOSED_OUTER.includes(outer) ? 0.3 : OPEN_OUTER.includes(outer) ? 0.75 : 1;
+    D.torsoK = ({ slim: 0.25, athletic: 0.6, toned: 0.78, muscular: 1, heavy: 0.5, giant: 1.05 }[spec.body.build] ?? 0.6) * bare * cover;
+  }
   /* --- abdomen */
   add(J.spine, ringStack([
     { y: -0.04, rx: D.waistW, rz: D.waistD + D.belly * 0.6, rzb: D.waistD },
     { y: D.abd * 0.5, rx: D.waistW * 1.0 + D.belly * 0.4, rz: D.waistD * 1.02 + D.belly * 1.5, rzb: D.waistD * 0.98 },
     { y: D.abd + 0.03, rx: D.chestW * 0.9, rz: D.chestD * 0.98 + D.belly * 0.6, rzb: D.chestD * 0.95 },
-  ], 8, REG.abdomen));
-  /* --- chest */
-  add(J.chest, ringStack([
-    { y: -0.035, rx: D.chestW * 0.88, rz: D.chestD * 0.95, rzb: D.chestD * 0.92 },
-    { y: 0.07, rx: D.chestW * 0.98, rz: D.chestD * 1.05 + D.bust * 0.06, rzb: D.chestD * 1.0 },
-    { y: 0.16, rx: D.chestW * 1.04, rz: D.chestD * 1.08 + D.bust * 0.05, rzb: D.chestD * 1.05 },
-    { y: D.chestH - 0.03, rx: D.chestW * 1.02 + 0.01 * m, rz: D.chestD * 0.82, rzb: D.chestD * 0.9 },
-    { y: D.chestH + 0.012, rx: D.neckR * 1.9 + 0.02 * (m - 1), rz: D.neckR * 1.4 },
-  ], 8, REG.torso, { capEnd: true }));
+  ], 16, REG.abdomen, { sculpt: absSculpt(D, D.bust ? 0 : D.torsoK) }));
+  /* --- chest: pecs, lats, traps and shoulder blades are sculpted into the rings */
+  D.chestSc = chestSculpt(D, D.torsoK);
+  add(J.chest, ringStack(chestRings(D), 20, REG.torso, { capEnd: true, sculpt: D.chestSc }));
   /* --- neck */
   add(J.neck, ringStack([
     { y: -0.02, rx: D.neckR * 1.15, rz: D.neckR * 1.1 },
@@ -1662,8 +1761,9 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
     // musK is how much of it shows: more for muscular builds, less for slim ones and under sleeves
     const mu = k => 1 + (k - 1) * musK, ua = D.upperArm;
     add(J[p + 'Arm'], ringStack([
-      { y: 0.045, rx: ru * 0.55, rz: ru * 0.55 },
-      { y: 0.022, rx: ru * 1.08, rxo: ru * mu(1.34), rz: ru * mu(1.12) },
+      { y: 0.056, rx: ru * 0.42, rz: ru * 0.42 },
+      { y: 0.043, rx: ru * 0.86, rxo: ru * mu(1.02), rz: ru * mu(0.9) },                // rounded top of the deltoid
+      { y: 0.02, rx: ru * 1.08, rxo: ru * mu(1.36), rz: ru * mu(1.14) },
       { y: -0.03, rx: ru * 1.06, rxo: ru * mu(1.5), rz: ru * mu(1.24), rzb: ru * mu(1.16) },
       { y: -0.085, rx: ru * 0.98, rxo: ru * mu(1.16), rz: ru * mu(1.26), rzb: ru * mu(1.26) },
       { y: -0.14, rx: ru * 0.96, rxo: ru * 1.0, rz: ru * mu(1.46), rzb: ru * mu(1.3) },
@@ -1671,7 +1771,7 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
       { y: -ua + 0.03, rx: D.rFore * 1.02, rz: D.rFore * 0.98 },
       { y: -ua, rx: D.rFore * 1.0, rz: D.rFore * 1.0 },
       { y: -ua - 0.03, rx: D.rFore * 0.6, rz: D.rFore * 0.6 },
-    ], 8, REG.upper, { capStart: true, capEnd: true, side: s, vmap: v => clamp(v * 1.08 - 0.04, 0, 1), ...mir }));
+    ], 10, REG.upper, { capStart: true, capEnd: true, side: s, vmap: v => clamp(v * 1.08 - 0.04, 0, 1), ...mir }));
     const wrapK = spec.hands === 'bracers' ? 1.25 : spec.hands === 'wraps' || spec.hands === 'tape' ? 1.06 : 1;
     // forearm: thick near the elbow (brachioradialis on the outer side), tapering to a narrow wrist
     add(J[p + 'Fore'], ringStack([
