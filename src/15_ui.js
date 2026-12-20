@@ -357,6 +357,8 @@ class SelectScene {
     this.scene3 = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 50); this.cam.position.set(0, 1.05, 5.6); this.cam.lookAt(0, 0.98, 0);
     this.previews = [null, null]; this.cache = new Map();
+    // zoom: 0 = both fighters full body, 1 = upper body, 2 = face of the focused fighter
+    this.zoomT = 0; this.zoomZ = 0; this.zHover = null; this.zoomFocus = 0; this.camUp = null; this.camFace = null; this.slideX = [-0.62, 0.62];
     this.shadows = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.5), psxMat({ map: FXTex.shadow, transparent: true, unlit: true, tint: '#000', opacity: 0.6 })); m.rotation.x = -Math.PI / 2; this.scene3.add(m); return m; });
   }
   enter() { Music.play('select'); }
@@ -400,6 +402,7 @@ class SelectScene {
       else if (UI.hit(m, px, 222, 186, 14) && !ms.cpu) { ms.modern = !ms.modern; SFX.play('move'); }
       else for (let k = 0, st = palStep(ms.def); k < ms.def.palettes.length; k++) if (UI.hit(m, px + 9 + k * st, 206, st - 2, 14)) { ms.palette = k; SFX.play('spray'); }
     }
+    this.updateZoom(ev);
     if (UI.backButton(R.fgCtx, ev) && ev.mouse.click) this.back(this.sequential ? this.slots[this.active] : this.slots[0]);
     if (this.slots.every(s => this.slotDone(s))) {
       if (this.mode === 'team') {
@@ -498,6 +501,57 @@ class SelectScene {
     const x0 = UI_W / 2 - (inRow * (w + gap) - gap) / 2, y0 = UI_H - 12 - rows * (h + gap);
     return [x0 + (i % cols) * (w + gap), y0 + row * (h + gap), w, h];
   }
+  /* ---------------- zoom on the 3D preview: + / - buttons, level pips, mouse wheel, +/- keys, RT / LT */
+  zoomRects() {
+    const x = UI_W - 124, y = 12;
+    return { out: [x, y, 26, 20], in: [x + 82, y, 26, 20], pips: [0, 1, 2].map(i => [x + 29 + i * 14 + 2, y + 4, 14, 12]) };
+  }
+  zoomStep(d) {
+    const cur = this.zoomT, nt = d > 0 ? Math.min(2, Math.floor(cur + 1e-3) + 1) : Math.max(0, Math.ceil(cur - 1e-3) - 1);
+    if (nt === cur) return;
+    this.zoomT = nt; SFX.play('move');
+  }
+  /** which slot's fighter the zoom frames: the one being picked, or (two players picking at once) whoever zoomed last */
+  zoomSlot() { return this.sequential ? this.active : this.zoomFocus; }
+  updateZoom(ev) {
+    const m = ev.mouse, zr = this.zoomRects();
+    this.zHover = UI.hit(m, ...zr.in) ? 'in' : UI.hit(m, ...zr.out) ? 'out' : null;
+    const pip = zr.pips.findIndex(r => UI.hit(m, ...r));
+    if (!this.sequential) {
+      if (ev.p1.zoomIn || ev.p1.zoomOut) this.zoomFocus = 0;
+      else if (ev.p2.zoomIn || ev.p2.zoomOut) this.zoomFocus = 1;
+      else if (m.wheel) this.zoomFocus = m.x < UI_W / 2 ? 0 : 1;
+    }
+    if (m.click && this.zHover) this.zoomStep(this.zHover === 'in' ? 1 : -1);
+    else if (m.click && pip >= 0 && pip !== this.zoomT) { this.zoomT = pip; SFX.play('move'); }
+    if (ev.any.zoomIn) this.zoomStep(1);
+    if (ev.any.zoomOut) this.zoomStep(-1);
+    if (m.wheel) this.zoomT = clamp(this.zoomT - m.wheel * 0.25, 0, 2);
+  }
+  renderZoom(ctx) {
+    const zr = this.zoomRects(), lv = Math.round(this.zoomT), names = ['FULL BODY', 'UPPER BODY', 'FACE'];
+    inkText(ctx, 'ZOOM', zr.out[0] - 5, zr.out[1] + 10, 8, '#ffffff', 'right', { lw: 2, italic: false });
+    const btn = (r, sign, on, hov) => {
+      UI.plate(ctx, r[0], r[1], r[2], r[3], !on ? '#17121f' : hov ? '#ff3fa4' : '#2a2238', { slant: 4 });
+      const cx = r[0] + r[2] / 2 - 1, cy = r[1] + r[3] / 2 - 2, col = on ? '#ffffff' : '#5a5468';
+      ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round';
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx + 4.5, cy + 4.5); ctx.lineTo(cx + 7.5, cy + 7.5); ctx.stroke();
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillRect(cx - 3, cy - 1, 6, 2); if (sign > 0) ctx.fillRect(cx - 1, cy - 3, 2, 6);
+      ctx.restore();
+    };
+    btn(zr.out, -1, this.zoomT > 0, this.zHover === 'out');
+    btn(zr.in, 1, this.zoomT < 2, this.zHover === 'in');
+    const py = zr.pips[0][1] + 6;
+    ctx.fillStyle = '#0b0710'; ctx.fillRect(zr.pips[0][0] + 7, py - 1, 28, 2);
+    zr.pips.forEach((r, i) => {
+      const x = r[0] + 7, on = i === lv;
+      ctx.fillStyle = '#0b0710'; ctx.fillRect(x - 4, py - 4, 8, 8);
+      ctx.fillStyle = on ? '#ffd23a' : '#3a3050'; ctx.fillRect(x - 3, py - 3, 6, 6);
+    });
+    inkText(ctx, names[lv], zr.pips[1][0] + 7, zr.out[1] + 30, 7, '#ffd23a', 'center', { lw: 2, italic: false });
+    inkText(ctx, 'WHEEL / + -', zr.out[0] - 5, zr.out[1] + 30, 7, '#9a9ab0', 'right', { lw: 2, italic: false });
+  }
   okRect(i) { return i === 0 ? [34, 246, 110, 16] : [UI_W - 144, 246, 110, 16]; }
   render(time) {
     const bg = R.bgCtx, ctx = R.fgCtx;
@@ -586,13 +640,21 @@ class SelectScene {
     if (s && s.phase === 'look') hint = '◀▶ costume • ▲▼ color • HP classic/modern • CONFIRM ready';
     if (s && s.cpu && s.phase === 'char') hint = 'Choose your opponent';
     inkText(ctx, hint, UI_W / 2, 56, 8, '#c8c8d8', 'center', { lw: 2, italic: false });
+    this.renderZoom(ctx);
     UI.backButton(ctx, null);
-    // 3D previews
+    // 3D previews. Zooming slides the framed fighter to the middle and the other one off its side,
+    // and turns the framed fighter toward the camera for the close-ups.
+    this.zoomZ += (this.zoomT - this.zoomZ) * 0.16;
+    if (Math.abs(this.zoomT - this.zoomZ) < 1e-3) this.zoomZ = this.zoomT;
+    const z = this.zoomZ, ez = k => k * k * (3 - 2 * k), k1 = ez(Math.min(1, z)), k2 = ez(clamp(z - 1, 0, 1)), focus = this.zoomSlot();
     for (let i = 0; i < 2; i++) {
-      const p = this.previews[i];
+      const p = this.previews[i], L = i === 0, base = L ? -0.62 : 0.62;
+      const goal = base + ((i === focus ? 0 : L ? -2.6 : 2.6) - base) * k1;
+      this.slideX[i] += (goal - this.slideX[i]) * 0.14;
       if (!p) { this.shadows[i].visible = false; continue; }
-      const L = i === 0, x = L ? -0.62 : 0.62;
+      const x = this.slideX[i];
       p.h.position.set(x, 0, 0); p.h.scale.x = L ? 1 : -1;
+      p.fm.root.rotation.y = YAW + 0.25 + (i === focus ? (0.55 - YAW - 0.25) * (0.3 * k1 + 0.7 * k2) : 0);
       const s = this.slots[i], ready = s && s.phase === 'ready';
       if (ready) { P_from(p.P, Pose.from(WIN_POSES[p.def.style][0], stanceBase(p.def.style))); Pose.add(p.P, 'chest', Math.sin(Game.t * 2) * 2, 0, 0); }
       else poseIdle(p.P, p.def.style, (Game.t - p.t0) * 60);
@@ -600,6 +662,26 @@ class SelectScene {
       p.h.updateMatrixWorld(true); updateDangles(p.fm, null);
       this.shadows[i].visible = true; this.shadows[i].position.set(x, 0.01, 0.1);
     }
+    // camera: at zoom 0 exactly the classic two-fighter framing; then waist up and face of the framed fighter,
+    // whose head and chest are tracked softly so the idle bob and a newly hovered fighter glide into place
+    const fp = this.previews[focus];
+    if (fp) {
+      const D = fp.fm.dims, S = (D.H || 1) * (fp.fm.root.scale.y || 1), hd = D.hd || 1, J = fp.fm.J;
+      const hp = J.head.getWorldPosition(new THREE.Vector3()), sp = J.spine.getWorldPosition(new THREE.Vector3()), top = hp.y + 0.27 * hd * S;
+      const upNow = new THREE.Vector3((hp.x + sp.x) / 2, (sp.y + top) / 2 + 0.04 * S, (hp.z + sp.z) / 2);
+      const faceNow = new THREE.Vector3(hp.x, hp.y + 0.11 * hd * S, hp.z);
+      const dU = (D.abd + D.chestH + D.neckH + 0.3 * hd + 0.05) * S * 4.0, dF = 0.27 * hd * S * 6.8;
+      if (!this.camUp) { this.camUp = upNow; this.camFace = faceNow; this.dU = dU; this.dF = dF; }
+      this.camUp.lerp(upNow, 0.12); this.camFace.lerp(faceNow, 0.12); this.dU += (dU - this.dU) * 0.12; this.dF += (dF - this.dF) * 0.12;
+    }
+    const d0 = 5.6; let T = new THREE.Vector3(0, 0.98, 0), dist = d0;
+    if (this.camUp && z > 0) {
+      if (z <= 1) { T.lerp(this.camUp, k1); dist = d0 * Math.pow(this.dU / d0, k1); }
+      else { T = this.camUp.clone().lerp(this.camFace, k2); dist = this.dU * Math.pow(this.dF / this.dU, k2); }
+    }
+    // the framed point sits in the window between the header and the grid, a little above screen centre
+    const lift = this.camUp ? 0.045 * k1 : 0;
+    this.cam.position.set(T.x, T.y + 0.0125 * dist, T.z + dist); this.cam.lookAt(T.x, T.y - lift * dist, T.z);
     PSXU.uDarken.value = 0;
     PSXU.uLightDir.value.set(0.4, 0.8, 0.6).normalize(); PSXU.uLightCol.value.set('#d8d0c8'); PSXU.uAmbient.value.set('#5a4a6a'); PSXU.uRimCol.value.set('#ff6a9a').multiplyScalar(0.6);
     PSXU.uFogNear.value = 50; PSXU.uFogFar.value = 100;
