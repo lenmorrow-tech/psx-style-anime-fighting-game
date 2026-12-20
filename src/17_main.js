@@ -53,7 +53,7 @@ const Main = {
 };
 
 /* expose for debugging / automated tests */
-window.CK = { Game, Main, R, Options, ROSTER, STAGES, Battle, SelectScene, CreateScene, MainMenuScene, TitleScene, IntroGate, IntroScene, OptionsScene, HowToScene, BattleScene, VSScene, ArcadeRun, WarningScene, ContinueScene, EndingScene, ResultScene, GameOverScene, MenuInput, Keys, AudioSys, Music };
+window.CK = { Game, Main, R, Options, ROSTER, STAGES, Battle, SelectScene, CreateScene, MainMenuScene, TitleScene, IntroGate, IntroScene, OptionsScene, HowToScene, BattleScene, VSScene, ArcadeRun, WarningScene, ContinueScene, EndingScene, ResultScene, GameOverScene, SurvivalRun, TimeAttackRun, TeamRun, RunBreakScene, RunResultScene, MenuInput, Keys, AudioSys, Music };
 
 /* survive a page reload on republish: custom fighters + options ride along in the host's hot snapshot */
 function bootGame(d) {

@@ -31,7 +31,7 @@ const HAIR_INFO = {
   shaggy: { line: 'crop', gloss: 'zig' }, fringe: { line: 'crop', gloss: 'zig' }, wild: { line: 'crop', gloss: 'zig' }, tousled: { line: 'mop', gloss: 'soft' }, hightop: { line: 'high', tex: 'shave', shave: true, coil: true }, sidepart: { line: 'std' },
   pixie: { line: 'std' }, sidetail: { line: 'std' }, twists: { line: 'crop', tex: 'curl' },
 };
-const HAT_WEAR = ['capback', 'beanie', 'snapback', 'durag', 'bucket'];
+const HAT_WEAR = ['capback', 'beanie', 'snapback', 'durag', 'bucket', 'flatcap'];
 function hairInfo(style) { return HAIR_INFO[style] || { line: 'std' }; }
 /** hairline height (head t) at head angle a (0 = front, +-PI = back) */
 function hairlineFn(key) {
@@ -263,7 +263,7 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
     }
     case 'slick': {
       cap({ k: 1.035 });
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < (hat ? 0 : 7); i++) {   // under a hat the swept-back strands would cut through the crown
         const q = (i - 3) * 0.2, th0 = 0.72 - Math.abs(q) * 0.25;
         lay(s => [dQT(q * (1 + s * 0.15), lerp(th0, 3.55, s)), 1.04 + 0.035 * Math.sin(Math.PI * Math.min(1, s * 1.3)) + s * s * 0.06], { w: 0.05, flat: 0.32, n: 8, taper: 1.3, bulge: 0.1, flick: [0, 0.006, -0.012] });
       }
@@ -756,6 +756,11 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
     band(0.645, 0.69, 1.14, REG.trim);
     brim(fwd ? 0 : Math.PI, 0.67, 0.12, 0.085, 1.14, REG.trim, fwd ? 0.18 : -0.05);
     const bt = S(_HV(0, 1, 0), 1.21); const kn = new GB(); sphereGeo(kn, bt, 0.012, REG.trim, 5, 2); g.merge(kn);
+  }
+  if (hw === 'flatcap') { // newsboy / ivy cap: low flat crown that slopes forward over a short stiff brim
+    dome(0.66, 1.14, 1.17, REG.accent, { peak: -0.08, tf: a => 0.66 + (Math.cos(a) > 0.3 ? -0.01 : 0.02), bump: (a, f) => f * 0.1 * Math.max(0, Math.cos(a)) ** 1.5 });
+    band(0.645, 0.685, 1.14, REG.accent);
+    brim(0, 0.668, 0.075, 0.08, 1.15, REG.accent, 0.42);
   }
   if (hw === 'beanie') {
     dome(0.64, 1.13, 1.28, REG.accent, { peak: 0.04 });

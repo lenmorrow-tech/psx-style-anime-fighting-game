@@ -53,14 +53,14 @@ const SPECIAL_INPUTS = ['236P', '236K', '214P', '214K', '623P', '623K', '421P', 
 const CMD_INPUTS = ['6MP', '6HP', '6LK', '6MK', '6HK', '4MP', '4HP', '4MK', '4HK'];
 const MODERN_SLOTS = ['N', 'F', 'D', 'B'];
 const ROUTE_TOKENS = ['—', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'cLP', 'cMP', 'cHP', 'cLK', 'cMK', 'cHK', 'jMP', 'jHP', 'jMK', 'jHK', 'CMD', 'SP1', 'SP2', 'SP3', 'SP4', 'SUPER', 'ULT'];
-const THEME_IDS = ['custom', 'hayato', 'volt', 'grimm', 'pim', 'shiki', 'deuce', 'nova', 'bao', 'rook', 'tora', 'iara', 'moth', 'sora', 'dozer', 'echo', 'braxton', 'boss'];
+const THEME_IDS = ['custom', 'hayato', 'volt', 'grimm', 'pim', 'shiki', 'deuce', 'nova', 'bao', 'rook', 'tora', 'iara', 'moth', 'sora', 'dozer', 'echo', 'braxton', 'lin', 'remy', 'tala', 'boss'];
 const PART_NAMES = { gi: 'Karate gi', torngi: 'Torn gi', sleevelessgi: 'Sleeveless gi', rolledgi: 'Rolled gi', tshirt: 'T-shirt', sportsbra: 'Sports bra', gipants: 'Gi pants', kenpo: 'Baggy gi pants', tattered: 'Tattered shorts', fightshorts: 'Dragon fight shorts', shinwraps: 'Shin wraps', wild: 'Wild spikes', tousled: 'Tousled crop', warrior: 'Warrior', slash: 'Long slash', zori: 'Wrapped zori', capback: 'Backwards cap', blackbelt: 'Black belt', champ: 'Champion belt',
   snapback: 'Snapback cap', durag: 'Durag', luchamask: 'Lucha mask', buttonup: 'Open shirt', qipao: 'Tang jacket', mesh: 'Mesh top', jersey: 'Jersey', turtleneck: 'Turtleneck', kimono: 'Kimono',
   bomber: 'Bomber jacket', leather: 'Leather jacket', varsity: 'Varsity jacket', haori: 'Haori', puffer: 'Puffer jacket', track: 'Track jacket', baggy: 'Baggy jeans', camo: 'Camo pants', ripped: 'Ripped jeans',
   chainbelt: 'Chain belt', mawashi: 'Mawashi', utility: 'Utility belt', mma: 'MMA gloves', hightops: 'High-tops', combat: 'Combat boots', wrestling: 'Wrestling boots', geta: 'Geta sandals', tabi: 'Tabi',
   headphones: 'Headphones', dogtags: 'Dog tags', spikecollar: 'Spike collar', shoulderpad: 'Shoulder pad', eyeblack: 'Eye black', calavera: 'Calavera', kabuki: 'Kabuki lines', warpaint: 'War paint',
   flannel: 'Flannel shirt', sweater: 'Cable sweater', denim: 'Denim jacket', gakuran: 'Gakuran', parka: 'Fur parka', windbreaker: 'Windbreaker',
-  trackpants: 'Track pants', leatherpants: 'Leather pants', plaidskirt: 'Plaid skirt', slides: 'Slides + socks', skate: 'Skate shoes', bucket: 'Bucket hat', boxing: 'Boxing gloves', messy: 'Messy spikes', crop: 'Spiky crop', shaggy: 'Shaggy spikes', hightop: 'Hi-top fade', sidepart: 'Side part', sidetail: 'Side ponytail', twists: 'Sponge twists', fringe: 'Cropped fringe',
+  trackpants: 'Track pants', leatherpants: 'Leather pants', plaidskirt: 'Plaid skirt', slides: 'Slides + socks', skate: 'Skate shoes', bucket: 'Bucket hat', flatcap: 'Flat cap', sticks: 'Rattan sticks', cane: 'Walking cane', boxing: 'Boxing gloves', messy: 'Messy spikes', crop: 'Spiky crop', shaggy: 'Shaggy spikes', hightop: 'Hi-top fade', sidepart: 'Side part', sidetail: 'Side ponytail', twists: 'Sponge twists', fringe: 'Cropped fringe',
   facialHair: 'Facial hair', spacebuns: 'Space buns', topknot: 'Topknot', fauxhawk: 'Faux-hawk', pompadour: 'Pompadour', cornrows: 'Cornrows', undercut: 'Undercut', hime: 'Hime cut', wolf: 'Wolf cut', curtains: 'Curtain bangs', bob: 'Bob',
   vline: 'V-line', droopy: 'Droopy (tareme)', hooded: 'Hooded', gritted: 'Gritted teeth', grin: 'Big grin', open: 'Battle yell', slit: 'Slit brow', bushy: 'Bushy' };
 /** picking a garment in the editor dresses it in its natural colour (still editable on the COLORS tab) */
@@ -218,7 +218,7 @@ function cafRows(scene) {
     ];
     case 'HAIR': return [part('HAIR STYLE', 'hair'), col('HAIR COLOR', 'hair', HAIR_COLS), part('HEADWEAR', 'headwear')];
     case 'OUTFIT': return [part('TOP', 'top'), part('OUTER LAYER', 'outer'), part('BOTTOM', 'bottom'), part('BELT', 'belt'), part('HANDS', 'hands'),
-      part('FEET', 'feet'), part('ACCESSORY 1', 'acc1'), part('ACCESSORY 2', 'acc2')];
+      part('FEET', 'feet'), part('ACCESSORY 1', 'acc1'), part('ACCESSORY 2', 'acc2'), part('WEAPON', 'weapon')];
     case 'COLORS': return [choice('QUICK COLORWAY', ['—'].concat(Object.keys(COLOR_PRESETS)), () => (Object.keys(COLOR_PRESETS).find(k => COLOR_PRESETS[k].every((c, i) => C[COLOR_KEYS[i]] === c)) || '—'),
         v => { if (COLOR_PRESETS[v]) COLOR_PRESETS[v].forEach((c, i) => { C[COLOR_KEYS[i]] = c; }); }, { fmt: v => v === '—' ? '— custom —' : v }),
       col('PRIMARY', 'primary'), col('SECONDARY', 'secondary'), col('ACCENT', 'accent'), col('OUTER LAYER', 'outer'),
@@ -383,6 +383,7 @@ class CreateScene {
     S.body = { height: +(0.88 + r() * 0.24).toFixed(2), build: pk(PARTS.build), shoulders: +(0.85 + r() * 0.35).toFixed(2), waist: +(0.85 + r() * 0.3).toFixed(2), legs: +(0.92 + r() * 0.18).toFixed(2), head: +(0.92 + r() * 0.2).toFixed(2), arms: +(0.9 + r() * 0.25).toFixed(2), neck: +(0.85 + r() * 0.35).toFixed(2), neckLen: +(0.9 + r() * 0.2).toFixed(2), hand: +(0.95 + r() * 0.25).toFixed(2), bust: pk([0, 0, 0.5, 1]) };
     for (const k of ['face', 'eyes', 'brows', 'mouth', 'scar', 'facialHair', 'facePaint', 'hair', 'headwear', 'top', 'outer', 'bottom', 'belt', 'hands', 'feet']) S[k] = pk(PARTS[k]);
     S.acc1 = pk(PARTS.acc); S.acc2 = r() < 0.5 ? 'none' : pk(PARTS.acc);
+    S.weapon = b.style === 'escrima' && r() < 0.7 ? 'sticks' : r() < 0.88 ? 'none' : pk(PARTS.weapon);
     if (r() < 0.7) S.facialHair = 'none'; if (r() < 0.6) S.facePaint = 'none';
     Object.assign(b.colors, { skin: r() < 0.88 ? pk(SKIN_TONES.slice(0, NATURAL_SKIN)) : pk(SKIN_TONES), hair: pk(HAIR_COLS), eye: pk(EYE_COLS), primary: pk(SWATCHES), secondary: pk(SWATCHES), accent: pk(SWATCHES), outer: pk(SWATCHES), wrap: pk(['#f2efe6', '#e8e8e8', '#1a1a22', '#ff3a3a']), glow: pk(['#58d8ff', '#ffcc33', '#ff3fa4', '#7cff4a', '#b34dff', '#ff3a3a']) });
     if (r() < 0.35) { const pr = COLOR_PRESETS[pk(Object.keys(COLOR_PRESETS))]; pr.forEach((c, i) => { b.colors[COLOR_KEYS[i]] = c; }); }

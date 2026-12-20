@@ -84,6 +84,23 @@ const NORMALS = {
   calfKick: N('Calf Kick', 'lowKick', 'L', 6, 3, 11, 40, [0.64, 0.36, 0.52, 0.3], { lvl: 'low' }),
   overhand: N('Overhand Right', 'hook', 'H', 17, 3, 16, 88, [0.6, 1.36, 0.56, 0.42], { lvl: 'overhead', cmd: true, mv: [[2, 0.04, 0], [12, 0, 0]] }),
   dripDrop: N('Drip Drop', 'axeKick', 'M', 16, 3, 15, 70, [0.66, 1.1, 0.5, 0.6], { lvl: 'overhead', cmd: true }),
+  /* ---- wing chun */
+  vjab: N('Sun Fist', 'vfist', 'L', 4, 2, 7, 28, [0.62, 1.34, 0.5, 0.2], { rapid: true }),
+  chainStraight: N('Chain Punch', 'chainPunch', 'M', 5, 9, 12, 0, null, { hits: [{ s: 5, e: 6, dmg: 22, push: 0.05 }, { s: 8, e: 9, dmg: 22, push: 0.05 }, { s: 11, e: 13, dmg: 28 }].map(h => Object.assign({ box: [0.62, 1.32, 0.52, 0.26] }, h)) }),
+  biuPalm: N('Biu Ma Palm', 'palm', 'H', 9, 4, 19, 100, [0.68, 1.3, 0.54, 0.32], { push: 0.5, mv: [[2, 0.05], [10, 0]] }),
+  shinStop: N('Shin Stop Kick', 'lowFront', 'L', 5, 3, 10, 34, [0.64, 0.36, 0.5, 0.28], { lvl: 'low' }),
+  tanDa: N('Tan Da', 'tanDa', 'M', 10, 3, 14, 72, [0.62, 1.2, 0.5, 0.3], { cmd: true, inv: [1, 9, 'upper'] }),
+  /* ---- savate */
+  chasseBas: N('Chassé Bas', 'chasseBas', 'L', 6, 3, 11, 38, [0.74, 0.44, 0.56, 0.3], { lvl: 'low' }),
+  fouetteM: N('Fouetté Médian', 'fouette', 'M', 8, 3, 15, 70, [0.78, 1.08, 0.56, 0.3]),
+  fouetteH: N('Fouetté Figure', 'fouetteHigh', 'H', 10, 4, 20, 108, [0.82, 1.42, 0.6, 0.34]),
+  /* ---- kali escrima: rattan reaches further than a fist */
+  stickFlick: N('Witik Flick', 'stickFlick', 'L', 5, 2, 8, 32, [0.8, 1.38, 0.62, 0.26], { rapid: true }),
+  stickSlash: N('Forehand Strike', 'stickSlash', 'M', 7, 3, 13, 62, [0.82, 1.3, 0.68, 0.5]),
+  stickCross: N('Sinawali Cross', 'stickCross', 'H', 10, 4, 19, 106, [0.8, 1.2, 0.68, 0.6]),
+  redondaN: N('Redonda', 'redonda', 'H', 10, 8, 18, 0, null, { hits: [{ s: 10, e: 12, dmg: 52 }, { s: 15, e: 17, dmg: 58 }].map(h => Object.assign({ box: [0.72, 1.25, 0.92, 0.46] }, h)) }),
+  jStickSmash: N('Air Double Smash', 'jHammer', 'H', 8, 5, 2, 98, [0.66, -0.25, 0.68, 0.58], { posture: 'air', lvl: 'air' }),
+  stickOH: N('Payong Overhead', 'stickOH', 'M', 16, 3, 14, 72, [0.78, 1.3, 0.62, 0.6], { lvl: 'overhead', cmd: true }),
 };
 for (const k in NORMALS) NORMALS[k].id = k;
 
@@ -137,12 +154,21 @@ const NORMAL_SETS = {
   mma: { LP: 'jab', MP: 'elbow', HP: 'hook', LK: 'calfKick', MK: 'knee', HK: 'highKick',
     cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
     jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jRound' },
+  wingchun: { LP: 'vjab', MP: 'chainStraight', HP: 'biuPalm', LK: 'shinStop', MK: 'pushKick', HK: 'sideKick',
+    cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
+    jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jKick' },
+  savate: { LP: 'jab', MP: 'straight', HP: 'hook', LK: 'chasseBas', MK: 'fouetteM', HK: 'fouetteH',
+    cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
+    jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jRound' },
+  escrima: { LP: 'stickFlick', MP: 'stickSlash', HP: 'stickCross', LK: 'lowKick', MK: 'roundhouse', HK: 'redondaN',
+    cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
+    jLP: 'jJab', jMP: 'jPunch', jHP: 'jStickSmash', jLK: 'jKnee', jMK: 'jKick', jHK: 'jRound' },
   boss: { LP: 'backfist', MP: 'palm', HP: 'lariatArm', LK: 'frontKick', MK: 'sideKick', HK: 'spinKick',
     cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
     jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jDive' },
 };
 /* Command normals: [input, normalId] */
-const CMD_NORMALS = ['overhead', 'axeKick', 'stepKick', 'hammerOH', 'swayBlow', 'stomp', 'shoulder', 'spinBack', 'kneeH', 'handKick', 'cranePeck', 'flyingCross', 'banchoButt', 'chapa', 'dripDrop', 'overhand'];
+const CMD_NORMALS = ['overhead', 'axeKick', 'stepKick', 'hammerOH', 'swayBlow', 'stomp', 'shoulder', 'spinBack', 'kneeH', 'handKick', 'cranePeck', 'flyingCross', 'banchoButt', 'chapa', 'dripDrop', 'overhand', 'tanDa', 'stickOH'];
 
 /* ------------------------------------------------------------- SPECIALS
    Each special: base fields + vary {L,M,H,EX} overrides. beh selects the runtime behavior.
@@ -369,6 +395,57 @@ const SPECIALS = {
     tele: { where: 'behind' }, vary: { L: { tele: { where: 'back' } }, M: { tele: { where: 'front' } }, EX: { tele: { where: 'behind' }, inv: [1, 26], recovery: 6 } } },
   rewind: { name: 'Rewind', anim: 'counter', beh: 'counter', startup: 3, active: 20, recovery: 18, posture: 'stand',
     counter: { dmg: 150, window: [3, 22], col: '#c04dff', text: 'REWIND!' }, vary: { L: { counter: { window: [3, 16] } }, H: { counter: { window: [3, 26], dmg: 170 } }, EX: { counter: { window: [1, 28], dmg: 200 }, recovery: 10 } } },
+  /* ---- wing chun */
+  chainRush: { name: 'Yat Chi Chain Rush', anim: 'chainPunch', beh: 'multi', startup: 8, active: 24, recovery: 16, posture: 'stand', kd: 'none', mv: [[4, 0.03], [30, 0]],
+    hits: [8, 11, 14, 17, 20, 23, 27].map((s, i) => ({ s, e: s + 1, dmg: i === 6 ? 44 : 20, box: [0.64, 1.3, 0.58, 0.3], push: 0.012, kd: i === 6 ? 'soft' : 'none', fx: i === 6 ? 'rumble' : null })),
+    vary: { L: { active: 14, mv: [[4, 0.025], [20, 0]], hits: [8, 11, 14, 18].map((s, i) => ({ s, e: s + 1, dmg: i === 3 ? 40 : 22, box: [0.64, 1.3, 0.58, 0.3], push: 0.015, kd: i === 3 ? 'soft' : 'none' })) },
+      H: { mv: [[4, 0.04], [30, 0]] },
+      EX: { armor: [1, 10, 1], active: 32, mv: [[4, 0.04], [38, 0]], hits: [8, 11, 14, 17, 20, 23, 26, 29, 34].map((s, i) => ({ s, e: s + 1, dmg: i === 8 ? 50 : 18, box: [0.66, 1.3, 0.6, 0.3], push: 0.01, kd: i === 8 ? 'hard' : 'none', launch: i === 8 ? [0.07, 0.13] : null, fx: i === 8 ? 'rumble' : null })) } } },
+  bongSau: { name: 'Bong Sau Deflect', anim: 'bongSau', beh: 'counter', startup: 3, active: 20, recovery: 18, posture: 'stand',
+    counter: { dmg: 150, window: [3, 22], col: '#ff3366', text: 'BONG SAU!' }, vary: { L: { counter: { window: [3, 16] } }, H: { counter: { window: [3, 26], dmg: 170 } }, EX: { counter: { window: [1, 28], dmg: 200 }, recovery: 10 } } },
+  biuJee: { name: 'Biu Jee Rising Elbow', anim: 'biuElbow', beh: 'rising', startup: 5, active: 10, recovery: 17, posture: 'stand', inv: [1, 5], kd: 'hard', antiAir: true,
+    rise: { vx: 0.03, vy: 0.11 }, hits: [{ s: 5, e: 11, dmg: 104, box: [0.4, 1.5, 0.5, 0.8], launch: [0.04, 0.15] }],
+    vary: { L: { rise: { vx: 0.02, vy: 0.09 }, hits: [{ s: 5, e: 10, dmg: 90, box: [0.4, 1.45, 0.5, 0.8], launch: [0.03, 0.13] }] }, H: { rise: { vx: 0.04, vy: 0.14 }, hits: [{ s: 5, e: 12, dmg: 116, box: [0.4, 1.55, 0.5, 0.85], launch: [0.04, 0.17] }] },
+      EX: { inv: [1, 12], hits: [{ s: 5, e: 7, dmg: 56, box: [0.4, 1.35, 0.5, 0.7], kd: 'none' }, { s: 9, e: 12, dmg: 66, box: [0.4, 1.6, 0.5, 0.85], launch: [0.04, 0.18] }] } } },
+  lapSau: { name: 'Lap Sau Pull', anim: 'grab', beh: 'cmdgrab', startup: 5, active: 3, recovery: 30, posture: 'stand',
+    grab: { range: 0.9, dmg: 165, script: 'forward' }, vary: { L: { grab: { range: 0.8, dmg: 150 } }, H: { startup: 7, grab: { range: 1.02, dmg: 180 } }, EX: { inv: [1, 6], grab: { range: 1.08, dmg: 205, script: 'ddt' } } } },
+  heelRush: { name: 'Centreline Heel', anim: 'pushKick', beh: 'rush', startup: 11, active: 5, recovery: 18, posture: 'stand', kd: 'soft',
+    rush: { vx: 0.12, from: 2, to: 13 }, hits: [{ s: 11, e: 15, dmg: 92, box: [0.72, 1.0, 0.56, 0.4], push: 0.5 }],
+    vary: { L: { rush: { vx: 0.09 } }, H: { rush: { vx: 0.15 }, hits: [{ s: 11, e: 15, dmg: 104, box: [0.72, 1.0, 0.56, 0.4], push: 0.55 }] }, EX: { armor: [1, 12, 1], rush: { vx: 0.16 }, hits: [{ s: 11, e: 15, dmg: 120, box: [0.74, 1.0, 0.6, 0.42], launch: [0.08, 0.12] }] } } },
+  /* ---- savate */
+  capToss: { name: 'Casquette Volante', anim: 'backfist', beh: 'projectile', startup: 12, active: 1, recovery: 30, posture: 'stand',
+    proj: { f: 12, type: 'cap', dmg: 62, speed: 0.08, hits: 1, size: [0.4, 0.22], y: 1.4, life: 120, color: 'accent', hitstun: 20, blockstun: 16 },
+    vary: { L: { proj: { speed: 0.06, y: 1.0 } }, H: { proj: { speed: 0.105 } }, EX: { proj: { speed: 0.1, hits: 2, dmg: 46, color: '#ffffff' }, recovery: 24 } } },
+  chasseLance: { name: 'Chassé Lancé', anim: 'sideKick', beh: 'rush', startup: 12, active: 6, recovery: 18, posture: 'stand', kd: 'soft',
+    rush: { vx: 0.14, from: 2, to: 15 }, hits: [{ s: 12, e: 17, dmg: 100, box: [0.84, 1.02, 0.62, 0.32], push: 0.45 }],
+    vary: { L: { rush: { vx: 0.1 } }, H: { rush: { vx: 0.18 }, hits: [{ s: 12, e: 17, dmg: 112, box: [0.84, 1.02, 0.62, 0.32], push: 0.5 }] }, EX: { armor: [1, 12, 1], rush: { vx: 0.18 }, hits: [{ s: 12, e: 17, dmg: 128, box: [0.86, 1.02, 0.66, 0.34], launch: [0.08, 0.13] }] } } },
+  balayage: { name: 'Balayage', anim: 'sweep', beh: 'rush', startup: 8, active: 10, recovery: 18, posture: 'stand', kd: 'trip', lowProfile: true,
+    rush: { vx: 0.11, from: 2, to: 16 }, hits: [{ s: 8, e: 17, dmg: 78, box: [0.82, 0.16, 0.7, 0.26], lvl: 'low' }],
+    vary: { L: { rush: { vx: 0.08 } }, H: { rush: { vx: 0.14 } }, EX: { rush: { vx: 0.15 }, inv: [1, 8], hits: [{ s: 8, e: 17, dmg: 104, box: [0.82, 0.16, 0.72, 0.26], lvl: 'low', launch: [0.03, 0.14] }] } } },
+  reversTournant: { name: 'Revers Tournant', anim: 'spinKick', beh: 'rising', startup: 6, active: 10, recovery: 18, posture: 'stand', inv: [1, 5], kd: 'hard', antiAir: true,
+    rise: { vx: 0.03, vy: 0.13 }, hits: [{ s: 6, e: 12, dmg: 108, box: [0.6, 1.5, 0.7, 0.8], launch: [0.04, 0.16] }],
+    vary: { L: { rise: { vx: 0.02, vy: 0.11 }, hits: [{ s: 6, e: 11, dmg: 92, box: [0.6, 1.45, 0.7, 0.8], launch: [0.03, 0.14] }] }, H: { rise: { vx: 0.04, vy: 0.16 }, hits: [{ s: 6, e: 12, dmg: 120, box: [0.6, 1.55, 0.72, 0.85], launch: [0.04, 0.18] }] },
+      EX: { inv: [1, 12], hits: [{ s: 6, e: 8, dmg: 58, box: [0.6, 1.35, 0.7, 0.7], kd: 'none' }, { s: 10, e: 13, dmg: 68, box: [0.6, 1.6, 0.72, 0.85], launch: [0.04, 0.19] }] } } },
+  piqueDive: { name: 'Piqué Dive', anim: 'dive', beh: 'dive', startup: 5, active: 40, recovery: 10, posture: 'air', airOnly: true, kd: 'none',
+    dive: { vx: 0.13, vy: -0.15 }, hits: [{ s: 5, e: 44, dmg: 74, box: [0.46, -0.7, 0.46, 0.4], lvl: 'air' }],
+    vary: { L: { dive: { vx: 0.09, vy: -0.18 } }, H: { dive: { vx: 0.17, vy: -0.12 } }, EX: { dive: { vx: 0.15, vy: -0.15 }, hits: [{ s: 5, e: 44, dmg: 98, box: [0.46, -0.7, 0.5, 0.4], lvl: 'air', launch: [0.05, 0.12] }] } } },
+  /* ---- kali escrima */
+  sinawaliWeave: { name: 'Sinawali Weave', anim: 'sinawali', beh: 'multi', startup: 8, active: 22, recovery: 16, posture: 'stand', kd: 'none', mv: [[4, 0.02], [26, 0]],
+    hits: [8, 12, 16, 20, 25].map((s, i) => ({ s, e: s + 2, dmg: i === 4 ? 46 : 26, box: [0.8, 1.25, 0.72, 0.6], push: 0.03, kd: i === 4 ? 'soft' : 'none', fx: i === 4 ? 'rumble' : null })),
+    vary: { L: { active: 12, hits: [8, 12, 16].map((s, i) => ({ s, e: s + 2, dmg: i === 2 ? 40 : 28, box: [0.8, 1.25, 0.7, 0.6], push: 0.04, kd: i === 2 ? 'soft' : 'none' })) },
+      EX: { armor: [1, 10, 1], active: 30, hits: [8, 11, 14, 17, 20, 23, 26, 31].map((s, i) => ({ s, e: s + 2, dmg: i === 7 ? 52 : 22, box: [0.82, 1.25, 0.74, 0.62], push: 0.02, kd: i === 7 ? 'hard' : 'none', launch: i === 7 ? [0.07, 0.13] : null, fx: i === 7 ? 'rumble' : null })) } } },
+  redondaSpin: { name: 'Redonda Cyclone', anim: 'redonda', beh: 'spin', startup: 8, active: 22, recovery: 14, posture: 'stand', kd: 'soft',
+    spin: { vx: 0.05, y: 0 }, hits: [{ s: 8, e: 12, dmg: 46, box: [0.6, 1.25, 1.1, 0.5] }, { s: 16, e: 20, dmg: 46, box: [0.6, 1.25, 1.1, 0.5] }, { s: 24, e: 28, dmg: 52, box: [0.6, 1.25, 1.1, 0.5] }],
+    vary: { L: { spin: { vx: 0.03 } }, H: { spin: { vx: 0.07 } }, EX: { inv: [1, 8], spin: { vx: 0.07 } } } },
+  abanikoRise: { name: 'Rising Abaniko', anim: 'abaniko', beh: 'rising', startup: 5, active: 11, recovery: 17, posture: 'stand', inv: [1, 5], kd: 'hard', antiAir: true,
+    rise: { vx: 0.025, vy: 0.14 }, hits: [{ s: 5, e: 11, dmg: 104, box: [0.56, 1.55, 0.62, 0.9], launch: [0.04, 0.16] }],
+    vary: { L: { rise: { vx: 0.02, vy: 0.11 }, hits: [{ s: 5, e: 10, dmg: 90, box: [0.56, 1.5, 0.6, 0.85], launch: [0.03, 0.14] }] }, H: { rise: { vx: 0.035, vy: 0.17 }, hits: [{ s: 5, e: 12, dmg: 116, box: [0.56, 1.6, 0.62, 0.95], launch: [0.04, 0.18] }] },
+      EX: { inv: [1, 13], hits: [{ s: 5, e: 7, dmg: 54, box: [0.56, 1.4, 0.6, 0.8], kd: 'none' }, { s: 9, e: 13, dmg: 70, box: [0.56, 1.7, 0.62, 0.95], launch: [0.04, 0.2] }] } } },
+  tapiTapi: { name: 'Tapi-Tapi Check', anim: 'tapi', beh: 'counter', startup: 3, active: 20, recovery: 18, posture: 'stand',
+    counter: { dmg: 150, window: [3, 22], col: '#40ffd0', text: 'TAPI-TAPI!' }, vary: { L: { counter: { window: [3, 16] } }, H: { counter: { window: [3, 26], dmg: 170 } }, EX: { counter: { window: [1, 28], dmg: 200 }, recovery: 10 } } },
+  lightningDrop: { name: 'Lightning Drop', anim: 'stickDive', beh: 'dive', startup: 6, active: 40, recovery: 10, posture: 'air', airOnly: true, kd: 'none',
+    dive: { vx: 0.09, vy: -0.19 }, hits: [{ s: 6, e: 46, dmg: 80, box: [0.6, -0.3, 0.62, 0.6], lvl: 'overhead' }],
+    vary: { L: { dive: { vx: 0.05, vy: -0.21 } }, H: { dive: { vx: 0.13, vy: -0.16 } }, EX: { dive: { vx: 0.11, vy: -0.19 }, hits: [{ s: 6, e: 46, dmg: 102, box: [0.62, -0.3, 0.66, 0.6], lvl: 'overhead', kd: 'hard', launch: [0.03, 0.12] }] } } },
 };
 
 /* ---------------------------------------------------------- SUPER ARTS (1 bar) */
@@ -412,6 +489,12 @@ const SUPERS = {
     proc: 'flurry' },
   dropTheBass: { name: 'Drop the Bass', anim: 'scratch', beh: 'projectile', startup: 12, active: 1, recovery: 38, inv: [1, 12],
     proj: { f: 12, type: 'beam', dmg: 44, speed: 0, hits: 7, size: [5.5, 0.6], y: 1.2, life: 42, color: 'glow', hitstun: 26, blockstun: 18, interval: 6, beam: true } },
+  centrelineStorm: { name: 'Centreline Storm', anim: 'chainPunch', beh: 'rush', startup: 7, active: 32, recovery: 20, inv: [1, 7], kd: 'hard',
+    rush: { vx: 0.16, from: 1, to: 12, stopOnHit: true }, hits: [7, 10, 13, 16, 19, 22, 25, 28, 31, 36].map((s, i) => ({ s, e: s + 1, dmg: i === 9 ? 80 : 30, box: [0.66, 1.3, 0.62, 0.4], push: 0.015, kd: i === 9 ? 'hard' : 'none', launch: i === 9 ? [0.09, 0.14] : null, fx: i === 9 ? 'rumble' : null })) },
+  rafaleParis: { name: 'Rafale de Paris', anim: 'rafale', beh: 'multi', startup: 6, active: 36, recovery: 18, inv: [1, 7], kd: 'hard', mv: [[2, 0.03], [36, 0]],
+    hits: Array.from({ length: 10 }, (_, i) => ({ s: 6 + i * 3.6 | 0, e: (7 + i * 3.6) | 0, dmg: i === 9 ? 70 : 28, box: [0.8, 0.5 + (i % 3) * 0.45, 0.62, 0.36], lvl: i % 3 === 0 && i < 9 ? 'low' : 'mid', push: 0.02, kd: i === 9 ? 'hard' : 'none', launch: i === 9 ? [0.07, 0.17] : null })) },
+  bagyoStorm: { name: 'Bagyo Storm', anim: 'sinawali', beh: 'rush', startup: 7, active: 32, recovery: 20, inv: [1, 7], kd: 'hard',
+    rush: { vx: 0.17, from: 1, to: 12, stopOnHit: true }, hits: [7, 10, 13, 16, 19, 22, 25, 28, 31, 36].map((s, i) => ({ s, e: s + 1, dmg: i === 9 ? 84 : 29, box: [0.82, 1.25, 0.76, 0.62], push: 0.015, kd: i === 9 ? 'hard' : 'none', launch: i === 9 ? [0.08, 0.16] : null, fx: i === 9 ? 'rumble' : null })) },
 };
 for (const k in SUPERS) Object.assign(SUPERS[k], { id: k, kind: 'super', posture: 'stand', cost: 100 });
 
@@ -451,6 +534,12 @@ const ULTIMATES = {
     rush: { vx: 0.22, from: 1, to: 12 }, hits: [{ s: 8, e: 13, dmg: 60, box: [0.74, 1.3, 0.72, 0.6] }], total: 490 },
   finalMix: { name: 'Final Mixtape', anim: 'scratch', cine: 'mixtape', startup: 9, active: 6, recovery: 34, inv: [1, 15],
     rush: { vx: 0.22, from: 2, to: 14 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.75, 1.25, 0.8, 0.8] }], total: 480 },
+  dummyRequiem: { name: 'Wooden Dummy Requiem', anim: 'chainPunch', cine: 'dummy', startup: 8, active: 6, recovery: 34, inv: [1, 15],
+    rush: { vx: 0.21, from: 1, to: 12 }, hits: [{ s: 8, e: 13, dmg: 60, box: [0.7, 1.3, 0.72, 0.6] }], total: 480 },
+  parisFinale: { name: 'Grand Finale Parisien', anim: 'sideKick', cine: 'paris', startup: 9, active: 6, recovery: 34, inv: [1, 15],
+    rush: { vx: 0.21, from: 2, to: 14 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.84, 1.05, 0.72, 0.6] }], total: 480 },
+  rattanMonsoon: { name: 'Thousand Rattan Monsoon', anim: 'sinawali', cine: 'rattan', startup: 8, active: 6, recovery: 34, inv: [1, 15],
+    rush: { vx: 0.22, from: 1, to: 12 }, hits: [{ s: 8, e: 13, dmg: 60, box: [0.82, 1.25, 0.8, 0.7] }], total: 480 },
 };
 for (const k in ULTIMATES) Object.assign(ULTIMATES[k], { id: k, kind: 'ultimate', posture: 'stand', cost: 300, beh: ULTIMATES[k].beh || (ULTIMATES[k].spin ? 'spin' : 'rush') });
 

@@ -358,6 +358,25 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
     }
   }
 
+  /* ================================================== WEAPONS: held through the fist */
+  if (spec.weapon === 'sticks' || spec.weapon === 'cane') {
+    // hand +z is the thumb side of the fist: the shaft leaves past the thumb, angled a little toward the fingers like a hammer grip
+    const d = [0, -0.22, 1];
+    for (const p of spec.weapon === 'cane' ? ['r'] : ['l', 'r']) {
+      const c = [0, -0.052, 0.004], n = Math.hypot(...d), u = d.map(v => v / n);
+      const at = k => c.map((v, i) => v + u[i] * k);
+      const g = new GB();
+      if (spec.weapon === 'sticks') {
+        rodGeo(g, at(-0.11), at(0.6), 0.0135, 0.012, REG.weapon, 6);
+      } else { // walking cane: dark shaft with a curled metal-capped crook at the pommel end
+        rodGeo(g, at(-0.06), at(0.78), 0.012, 0.0105, REG.weapon, 6);
+        sphereGeo(g, V3(...at(-0.075)), 0.022, REG.metal, 7, 4);
+        sphereGeo(g, V3(...at(0.79)), 0.013, REG.metal, 6, 3);
+      }
+      add(J[p + 'Hand'], g.build());
+    }
+  }
+
   /* ================================================== FEET: soles & extras */
   for (const p of ['l', 'r']) {
     const fk = BIG_SHOES.includes(feet) ? (feet === 'skate' ? 1.2 : 1.15) : 1;

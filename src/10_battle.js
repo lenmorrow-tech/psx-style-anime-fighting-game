@@ -121,7 +121,8 @@ class Battle {
   startMatch() {
     this.phase = 'intro'; this.pf = 0;
     this.placeFighters();
-    for (const f of this.fighters) { f.setState('intro'); f.roundsWon = 0; f.dmgBase = 0; f.meter = this.training ? 300 : 0; f.updateDamageLevel(); }
+    for (const f of this.fighters) { const pc = f.slot ? this.cfg.p2 : this.cfg.p1; f.setState('intro'); f.roundsWon = 0; f.dmgBase = 0; f.meter = this.training ? 300 : pc.startMeter || 0; f.updateDamageLevel(); }
+    this.fightFrames = 0;
     if (this.training) { this.phase = 'fight'; this.inputLocked = false; this.timer = 99; this.fighters.forEach(f => f.setState('idle')); }
   }
   placeFighters() {
@@ -131,6 +132,8 @@ class Battle {
     this.timer = this.timerMax; this.timerSub = 0;
     this.projectiles.forEach(p => this.removeProj(p)); this.projectiles.length = 0;
     this.camPos.set(0, 1.6, 7.2);
+    // run modes (survival, team) carry health from the last fight into the first round of this one
+    if (this.round <= 1) for (const f of this.fighters) { const pc = f.slot ? this.cfg.p2 : this.cfg.p1; if (pc.startHp != null) f.hp = clamp(Math.round(pc.startHp), 1, f.maxHp); }
   }
   nextRound() {
     this.round++;
@@ -158,6 +161,7 @@ class Battle {
         break;
       }
       case 'fight':
+        this.fightFrames++;
         if (!this.training && this.timerMax > 0 && !this.freeze && !this.cine) {
           if (++this.timerSub >= 60) { this.timerSub = 0; this.timer--; if (this.timer <= 10 && this.timer > 0) SFX.play('tick'); }
           if (this.timer <= 0) { this.timeUp(); }
@@ -198,7 +202,8 @@ class Battle {
   winnerVoice(w) { const t = this.winnerText(w); return t === 'YOU WIN' ? 'You win!' : t === 'YOU LOSE' ? 'You lose' : this.fighters[w].def.name + ' wins!'; }
   finish() {
     if (this.result) return;
-    this.result = { winner: this.matchWinner, stats: this.stats, perfect: this.perfect };
+    const [a, b] = this.fighters;
+    this.result = { winner: this.matchWinner, stats: this.stats, perfect: this.perfect, hp: [a.hp, b.hp], maxHp: [a.maxHp, b.maxHp], meter: [a.meter, b.meter], fightFrames: this.fightFrames };
     if (this.cfg.onEnd) this.cfg.onEnd(this.result);
   }
   koTriggered(loser) {

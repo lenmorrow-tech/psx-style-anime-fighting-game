@@ -4,7 +4,7 @@
    orbiting camera angles, multi-hit choreography and a big finisher.
    ========================================================================== */
 
-const CINE_DMG = { flurry: 470, titan: 520, wheel: 460, eclipse: 500, knockout: 480, riot: 470, cypher: 470, crane: 480, lucha: 520, bancho: 510, roda: 480, tag: 480, skyline: 480, dohyo: 520, mixtape: 480, octagon: 490 };
+const CINE_DMG = { flurry: 470, titan: 520, wheel: 460, eclipse: 500, knockout: 480, riot: 470, cypher: 470, crane: 480, lucha: 520, bancho: 510, roda: 480, tag: 480, skyline: 480, dohyo: 520, mixtape: 480, octagon: 490, dummy: 480, paris: 490, rattan: 490 };
 /** DOZER's overhead press: both arms locked straight up, wide base */
 const SUMO_LIFT = { root: [0, -0.1, 0], hips: [6, -40, 0], chest: [-12, 14, 0], head: [-26, 20, 0], lArm: [-172, 0, 22], lFore: [-26, 0, 0], lHand: [-30, 0, 0], rArm: [-172, 0, -22], rFore: [-26, 0, 0], rHand: [-30, 0, 0], ikL: [0.23, 0, 0.2], ikR: [-0.23, 0, -0.18] };
 const _atkPoseCache = new Map();
@@ -33,7 +33,7 @@ class Cine {
     const room = this.dir > 0 ? STAGE_HALF - 2.4 : -STAGE_HALF + 2.4;
     if ((this.dir > 0 && att.x > room) || (this.dir < 0 && att.x < room)) this.x0 = room;
     for (const p of B.projectiles) B.removeProj(p); B.projectiles.length = 0;
-    this.len = { flurry: 250, titan: 230, wheel: 230, eclipse: 260, knockout: 240, riot: 230, cypher: 235, crane: 240, lucha: 225, bancho: 235, roda: 240, tag: 245, skyline: 240, dohyo: 232, mixtape: 240, octagon: 245 }[this.type] || 240;
+    this.len = { flurry: 250, titan: 230, wheel: 230, eclipse: 260, knockout: 240, riot: 230, cypher: 235, crane: 240, lucha: 225, bancho: 235, roda: 240, tag: 245, skyline: 240, dohyo: 232, mixtape: 240, octagon: 245, dummy: 240, paris: 240, rattan: 240 }[this.type] || 240;
     SFX.play('ultimate');
     B.stage.hype(1.5);
   }
@@ -566,6 +566,127 @@ class Cine {
       v.y = 0; v.cinePose.set(genPose('lie', v.style, v.D));
       if (t >= 216) { a.x = lerp(a.x, v.x - d * 1.2, 0.1); a.cinePose.set(Pose.from(WIN_POSES.mma[0], stanceBase(a.style))); }
       this.setCam(a.x - d * 1.5, 1.3, 4.6, (a.x + v.x) / 2, 0.8, 0, 38, 0.1);
+    }
+  }
+  run_dummy(t, a, v, d, S) { // LIN: Wooden Dummy Requiem: chain punches up the centreline, the dummy drills, a one-inch finish
+    const x0 = this.x0, RED = '#ff3366', GOLD = '#ffcc33', N = 32;
+    if (t < 20) { // close the distance with a straight vertical fist
+      a.x = lerp(a.x, x0, 0.2); v.x = a.x + d * this.gap;
+      atkPose(a, 'vfist', clamp(t / 9, 0, 1), a.cinePose); v.cinePose.set(genPose('hitHigh', v.style, v.D));
+      if (t === 9) { this.hit(N, { col: RED }); this.B.fx.ring(v.x, 1.25, RED, 1.2); }
+      this.setCam(a.x - d * 1.2, 1.25, 3.2, (a.x + v.x) / 2, 1.2, 0, 34);
+    } else if (t < 118) { // the chain: a punch every four frames, walking them backwards down the street
+      const k = (t - 20) / 98, step = (t - 20) % 4;
+      a.x = lerp(a.x, x0 + d * k * 2.2 * S, 0.2); v.x = lerp(v.x, a.x + d * this.gap * 0.82, 0.35);
+      atkPose(a, 'chainPunch', 0.42 + ((t * 0.12) % 0.5), a.cinePose);
+      v.cinePose.set(genPose('hitMid', v.style, v.D)); Pose.add(v.cinePose, 'head', 8 + Math.sin(t * 1.3) * 10, Math.sin(t * 0.9) * 14, 0); Pose.add(v.cinePose, 'chest', -10, 0, 0);
+      if (step === 2 && t > 24) { this.hit(N, { dy: 0.05 + Math.sin(t) * 0.12, col: (t >> 2) % 2 ? RED : GOLD, shake: 2 }); if (Math.random() < 0.35) this.B.fx.burst(v.x, 1.25 * S, GOLD, 3, 0.04); }
+      if (t === 60) this.B.fx.pop('YAT CHI!', v.x, 2.3 * S, { color: RED, len: 46 });
+      const ang = (t - 20) * 0.012 * d;
+      this.setCam(a.x - d * 0.3 + Math.sin(ang) * 2.6, 1.3, Math.cos(ang) * 2.6 + 0.4, (a.x + v.x) / 2, 1.2, 0, 36, 0.12);
+      a.auraT = 10;
+    } else if (t < 178) { // dummy drills: tan sau, bong sau, lap and strike, each a beat apart
+      const seq = ['tanDa', 'bongSau', 'biuElbow', 'tanDa', 'vfist', 'biuElbow'], i = Math.min(5, Math.floor((t - 118) / 10)), k = ((t - 118) % 10) / 10;
+      atkPose(a, seq[i], k < 0.6 ? k / 0.6 : 1, a.cinePose);
+      v.x = lerp(v.x, a.x + d * this.gap * 0.8, 0.3); v.cinePose.set(genPose(i % 2 ? 'hitHigh' : 'hitMid', v.style, v.D));
+      if ((t - 118) % 10 === 5) { this.hit(N, { col: i % 2 ? GOLD : RED, dy: i === 2 || i === 5 ? 0.25 : 0 }); this.B.shake(4); }
+      if (t === 120) this.B.fx.pop('MOOK JONG!', a.x, 2.4 * S, { color: GOLD, len: 50 });
+      this.setCam(a.x + d * 1.2, 0.9, 2.8, (a.x + v.x) / 2, 1.25, 0, 40, 0.2);
+    } else if (t < 214) { // the one-inch punch: fist on the sternum, a breath, and everything at once
+      const k = clamp((t - 178) / 16, 0, 1);
+      atkPose(a, 'vfist', t < 196 ? 0.35 : 1, a.cinePose); Pose.add(a.cinePose, 'root', 0, -0.04 * k, 0);
+      if (t < 198) { v.x = lerp(v.x, a.x + d * this.gap * 0.72, 0.3); v.cinePose.set(genPose('hitMid', v.style, v.D)); }
+      if (t === 196) { this.hit(N, { final: true, col: RED, dy: 0.05 }); this.B.fx.ring(v.x, 1.2 * S, RED, 5); this.B.fx.ring(v.x, 1.2 * S, GOLD, 3); this.B.fx.pop('ONE INCH.', v.x, 2.4 * S, { color: '#ffffff', len: 60 }); }
+      if (t >= 196) { const q = (t - 196) / 18; v.x += d * 0.22 * (1 - q); v.y = Math.sin(q * Math.PI) * 0.6; v.cinePose.set(genPose('thrown', v.style, v.D)); v.cineRot = q * 80; }
+      this.setCam(a.x - d * 0.2, 1.15, 2.2 + (t > 196 ? (t - 196) * 0.08 : 0), a.x + d * 0.5, 1.2, 0, t < 196 ? 30 : 40, 0.2);
+    } else { // she settles back into her stance; the opponent stays down
+      v.y = 0; v.cineRot = 0; v.cinePose.set(genPose('lie', v.style, v.D));
+      a.cinePose.set(Pose.from(WIN_POSES.wingchun[0], stanceBase(a.style)));
+      this.setCam(a.x - d * 1.6, 1.3, 4.4, (a.x + v.x) / 2, 0.9, 0, 38, 0.1);
+    }
+  }
+  run_paris(t, a, v, d, S) { // REMY: Grand Finale Parisien: chasse, a rafale of fouettes, the cap, the spinning heel and a dive
+    const x0 = this.x0, BLUE = '#c8d2ff', ROSE = '#ff5a8a', N = 20;
+    if (t < 20) {
+      a.x = lerp(a.x, x0, 0.2); v.x = a.x + d * this.gap * 1.15;
+      atkPose(a, 'sideKick', clamp(t / 10, 0, 1), a.cinePose); v.cinePose.set(genPose('hitMid', v.style, v.D));
+      if (t === 10) { this.hit(N, { col: BLUE, dy: -0.2 }); this.B.fx.ring(v.x, 1.0, BLUE, 1.3); }
+      this.setCam(a.x - d * 1.3, 1.1, 3.6, (a.x + v.x) / 2, 1.1, 0, 36);
+    } else if (t < 100) { // low, middle, high, low, middle, high: the shoe tip always finds a gap
+      const seq = ['chasseBas', 'fouette', 'fouetteHigh'], i = Math.floor((t - 20) / 8), k = ((t - 20) % 8) / 8;
+      atkPose(a, seq[i % 3], k < 0.55 ? k / 0.55 : 1 - (k - 0.55) * 0.8, a.cinePose);
+      v.x = lerp(v.x, a.x + d * this.gap * 1.05, 0.3);
+      v.cinePose.set(genPose(i % 3 === 2 ? 'hitHigh' : 'hitMid', v.style, v.D));
+      if ((t - 20) % 8 === 4) this.hit(N, { col: i % 2 ? BLUE : ROSE, dy: [-0.75, -0.2, 0.35][i % 3] });
+      if (t === 44) this.B.fx.pop('RAFALE!', v.x, 2.3 * S, { color: BLUE, len: 46 });
+      const ang = (t - 20) * -0.014 * d;
+      this.setCam(a.x + d * 0.5 + Math.sin(ang) * 3.0, 0.9, Math.cos(ang) * 3.0 + 0.3, (a.x + v.x) / 2, 1.0, 0, 38, 0.12);
+    } else if (t < 140) { // tip the cap into their eyes, then the spinning back heel
+      const k = (t - 100) / 40;
+      if (k < 0.4) { atkPose(a, 'backfist', k / 0.4, a.cinePose); if (t === 106) { this.B.fx.pop('CHAPEAU!', a.x + d * 0.6, 2.2 * S, { color: ROSE, len: 44 }); this.B.fx.burst(v.x, 1.6 * S, ROSE, 8, 0.05); this.hit(N, { col: ROSE, dy: 0.4 }); } }
+      else { atkPose(a, 'spinKick', clamp((k - 0.4) / 0.35, 0, 1), a.cinePose); if (k < 0.75) Pose.add(a.cinePose, 'hips', 0, (k - 0.4) / 0.35 * -360, 0); if (t === 128) { this.hit(N, { col: BLUE, dy: 0.35 }); this.B.fx.ring(v.x, 1.5 * S, BLUE, 2.2); this.B.shake(8); } }
+      v.cinePose.set(genPose(t > 128 ? 'airHit' : 'hitHigh', v.style, v.D)); if (t > 128) { v.y = lerp(v.y, 1.1 * S, 0.18); v.x = lerp(v.x, a.x + d * this.gap * 1.25, 0.2); }
+      this.setCam(a.x + d * 1.4, 1.2, 3.2, (a.x + v.x) / 2, 1.3, 0, 40, 0.2);
+    } else if (t < 192) { // up after them, and the pique dive brings everyone back down
+      a.cineRot = 0;
+      const k = (t - 140) / 52;
+      if (k < 0.45) { a.y = Math.sin(k / 0.45 * Math.PI / 2) * 2.0 * S; a.x = lerp(a.x, v.x - d * 0.6 * S, 0.08); a.cinePose.set(genPose('jumpTuck', a.style, a.D)); }
+      else { atkPose(a, 'dive', 1, a.cinePose); a.y = Math.max(0, a.y - 0.14 * S); a.x += d * 0.05; if (t % 5 === 0 && a.y > 0.4) this.hit(N, { col: t % 10 ? BLUE : ROSE, dy: 0.1 }); }
+      v.y = Math.max(0, lerp(v.y, k < 0.5 ? 1.6 * S : 0, 0.12)); v.cinePose.set(genPose('airHit', v.style, v.D));
+      this.setCam(a.x + d * 2.4, 1.6 + a.y * 0.4, 4.4, (a.x + v.x) / 2, 0.8 + a.y * 0.5, 0, 44, 0.15);
+    } else if (t < 214) { // the finale: a full chasse frontal through the chest
+      a.y = 0; a.cineRot = 0; v.y = 0;
+      atkPose(a, 'sideKick', clamp((t - 192) / 8, 0, 1), a.cinePose);
+      if (t < 200) { v.x = lerp(v.x, a.x + d * this.gap * 1.1, 0.3); v.cinePose.set(genPose('dizzy', v.style, v.D)); }
+      if (t === 200) { this.hit(N, { final: true, col: BLUE, dy: -0.15 }); this.B.fx.ring(v.x, 1.0, BLUE, 5); this.B.fx.burst(v.x, 1.0, ROSE, 18, 0.08); this.B.fx.pop('FIN.', v.x, 2.4 * S, { color: '#ffffff', len: 60 }); }
+      if (t >= 200) { const q = (t - 200) / 14; v.x += d * 0.2 * (1 - q); v.y = Math.sin(q * Math.PI) * 0.5; v.cinePose.set(genPose('thrown', v.style, v.D)); v.cineRot = q * 90; }
+      this.setCam(a.x - d * 0.8, 0.8, 3.0, (a.x + v.x) / 2, 1.0, 0, 34, 0.25);
+    } else { // he tips the cap
+      v.y = 0; v.cineRot = 0; v.cinePose.set(genPose('lie', v.style, v.D));
+      a.cinePose.set(Pose.from(WIN_POSES.savate[0], stanceBase(a.style)));
+      this.setCam(a.x - d * 1.6, 1.4, 4.4, (a.x + v.x) / 2, 1.0, 0, 38, 0.1);
+    }
+  }
+  run_rattan(t, a, v, d, S) { // TALA: Thousand Rattan Monsoon: the weave, the cyclone, the lightning drop and one last overhead
+    const x0 = this.x0, TEAL = '#40ffd0', SUN = '#ffd23a', N = 34;
+    if (t < 18) {
+      a.x = lerp(a.x, x0, 0.2); v.x = a.x + d * this.gap * 1.1;
+      atkPose(a, 'stickFlick', clamp(t / 8, 0, 1), a.cinePose); v.cinePose.set(genPose('hitHigh', v.style, v.D));
+      if (t === 8) { this.hit(N, { col: TEAL, dy: 0.3 }); this.B.fx.ring(v.x, 1.5, TEAL, 1.2); }
+      this.setCam(a.x - d * 1.2, 1.3, 3.4, (a.x + v.x) / 2, 1.25, 0, 34);
+    } else if (t < 112) { // sinawali: two sticks, one rhythm, no gaps
+      a.x = lerp(a.x, x0 + d * (t - 18) / 94 * 1.4 * S, 0.2); v.x = lerp(v.x, a.x + d * this.gap * 1.05, 0.3);
+      atkPose(a, 'sinawali', 0.5 + ((t % 8) / 8) * 0.5, a.cinePose);
+      v.cinePose.set(genPose(t % 8 < 4 ? 'hitHigh' : 'hitMid', v.style, v.D)); Pose.add(v.cinePose, 'head', 0, Math.sin(t * 1.1) * 16, 0);
+      if (t % 4 === 1 && t > 20) { this.hit(N, { col: t % 8 < 4 ? TEAL : SUN, dy: t % 8 < 4 ? 0.3 : -0.1, shake: 2 }); if (t % 12 === 1) this.B.fx.burst(v.x, 1.3 * S, TEAL, 4, 0.05); }
+      if (t === 50) this.B.fx.pop('SINAWALI!', v.x, 2.3 * S, { color: TEAL, len: 48 });
+      const ang = (t - 18) * 0.02 * d;
+      this.setCam(a.x + d * 0.4 + Math.sin(ang) * 2.8, 1.2, Math.cos(ang) * 2.8 + 0.4, (a.x + v.x) / 2, 1.2, 0, 38, 0.12);
+      a.auraT = 10;
+    } else if (t < 148) { // redonda cyclone: both sticks out like rotor blades
+      const k = (t - 112) / 36;
+      atkPose(a, 'redonda', 1, a.cinePose); Pose.add(a.cinePose, 'hips', 0, -k * 720, 0);
+      v.x = lerp(v.x, a.x + d * this.gap * 0.95, 0.25); v.cinePose.set(genPose('hitMid', v.style, v.D)); v.y = lerp(v.y, 0.5 * S * k, 0.2);
+      if ((t - 112) % 6 === 3) { this.hit(N, { col: SUN, dy: 0.1 }); this.B.fx.ring(a.x, 1.2 * S, TEAL, 1.6); }
+      this.setCam(a.x + d * 1.8, 0.7, 3.6, a.x + d * 0.4, 1.1, 0, 42, 0.2);
+    } else if (t < 194) { // up with them, then the lightning drop
+      a.cineRot = 0;
+      const k = (t - 148) / 46;
+      if (k < 0.4) { a.y = Math.sin(k / 0.4 * Math.PI / 2) * 2.2 * S; a.cinePose.set(genPose('jumpTuck', a.style, a.D)); v.y = lerp(v.y, 2.0 * S, 0.15); v.cinePose.set(genPose('airHit', v.style, v.D)); if (t === 160) this.hit(N, { col: TEAL, dy: 0.2 }); }
+      else { atkPose(a, 'stickDive', 1, a.cinePose); a.y = Math.max(0, a.y - 0.16 * S); v.y = Math.max(0, v.y - 0.16 * S); v.cinePose.set(genPose('airHit', v.style, v.D)); if (t % 4 === 0 && v.y > 0.3) this.hit(N, { col: t % 8 ? TEAL : SUN, dy: 0.2 }); }
+      v.x = lerp(v.x, a.x + d * this.gap * 0.8, 0.2);
+      if (t === 186) { this.B.fx.dust(v.x, 0, d, 2.4); this.B.shake(10); this.B.fx.ring(v.x, 0.2, TEAL, 4); }
+      this.setCam(a.x + d * 2.6, 1.8 + a.y * 0.4, 4.6, (a.x + v.x) / 2, 0.9 + a.y * 0.5, 0, 46, 0.15);
+    } else if (t < 218) { // one last overhead from full extension
+      a.y = 0; v.y = 0;
+      atkPose(a, 'stickOH', clamp((t - 194) / 8, 0, 1), a.cinePose);
+      v.cinePose.set(genPose(t < 202 ? 'sit' : 'lie', v.style, v.D));
+      if (t === 202) { this.hit(N, { final: true, col: TEAL, dy: -0.6 }); this.B.fx.ring(v.x, 0.4, TEAL, 6); this.B.fx.burst(v.x, 0.6, SUN, 20, 0.09); this.B.fx.pop('BAGYO!', v.x, 2.4 * S, { color: TEAL, len: 60 }); }
+      this.setCam(a.x - d * 0.6, 0.6, 2.8, (a.x + v.x) / 2, 0.8, 0, 36, 0.25);
+    } else { // sticks crossed, a bow to lola
+      v.cinePose.set(genPose('lie', v.style, v.D));
+      a.cinePose.set(Pose.from(WIN_POSES.escrima[0], stanceBase(a.style)));
+      this.setCam(a.x - d * 1.6, 1.3, 4.4, (a.x + v.x) / 2, 0.9, 0, 38, 0.1);
     }
   }
   finish() {

@@ -280,6 +280,9 @@ class TitleScene {
 /* ------------------------------------------------------------ main menu */
 const MAIN_ITEMS = [
   { id: 'arcade', label: 'ARCADE', desc: 'Fight through the underground ladder and face the Black Sun.' },
+  { id: 'survival', label: 'SURVIVAL', desc: 'Endless fights. Health carries over with a small heal. How long can you last?' },
+  { id: 'timeattack', label: 'TIME ATTACK', desc: 'Six one-round fights against the clock. Losing costs a 10 second penalty.' },
+  { id: 'team', label: 'TEAM BATTLE', desc: 'Pick three fighters. 3 vs 3 elimination: the winner stays in with their health.' },
   { id: 'versus', label: 'VERSUS CPU', desc: 'One match against a CPU fighter of your choice.' },
   { id: 'versus2', label: 'VERSUS 2P', desc: 'Local head-to-head. P1: WASD + UIO/JKL   P2: Arrows + Numpad 7-9 / 4-6.' },
   { id: 'training', label: 'TRAINING', desc: 'Hitboxes, frame data, dummy settings and infinite meter.' },
@@ -292,13 +295,13 @@ class MainMenuScene {
   enter() { Music.play('title'); }
   update(ev) {
     this.t += 1 / 60;
-    const r = UI.list(ev, MAIN_ITEMS.length, this.sel, i => [40, 70 + i * 34, 230, 26]);
+    const r = UI.list(ev, MAIN_ITEMS.length, this.sel, i => [40, 56 + i * 25, 230, 21]);
     this.sel = r.sel;
     if (r.back) { SFX.play('cancel'); Game.go(new TitleScene()); return; }
     if (r.act) {
       SFX.play('confirm');
       const id = MAIN_ITEMS[this.sel].id;
-      if (id === 'arcade') Game.go(new SelectScene('arcade'));
+      if (['arcade', 'survival', 'timeattack', 'team'].includes(id)) Game.go(new SelectScene(id));
       else if (id === 'versus') Game.go(new SelectScene('versus'));
       else if (id === 'versus2') Game.go(new SelectScene('versus2'));
       else if (id === 'training') Game.go(new SelectScene('training'));
@@ -315,11 +318,12 @@ class MainMenuScene {
     ctx.fillStyle = g; ctx.fillRect(0, 0, UI_W, UI_H);
     drawGraffiti(ctx, 'CONCRETE KINGS', 150, 36, 28, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], drips: false });
     MAIN_ITEMS.forEach((it, i) => {
-      const y = 70 + i * 34, sel = i === this.sel;
+      const y = 56 + i * 25, sel = i === this.sel;
       const x = 40 + (sel ? 10 + Math.sin(this.t * 6) * 2 : 0);
-      UI.plate(ctx, x, y, 230, 26, sel ? '#ff3fa4' : 'rgba(30,24,44,0.92)', { slant: 10 });
-      inkText(ctx, it.label, x + 18, y + 13, sel ? 17 : 15, sel ? '#ffffff' : '#c8c8d8', 'left', { lw: 3 });
-      if (sel) drawGraffiti(ctx, '▶', x - 14, y + 13, 16, { fill: ['#ffd23a', '#ff7a1a'], drips: false });
+      UI.plate(ctx, x, y, 230, 21, sel ? '#ff3fa4' : 'rgba(30,24,44,0.92)', { slant: 9 });
+      inkText(ctx, it.label, x + 18, y + 11, sel ? 15 : 13, sel ? '#ffffff' : '#c8c8d8', 'left', { lw: 3 });
+      if (['survival', 'timeattack', 'team'].includes(it.id)) inkText(ctx, 'NEW', x + 222, y + 11, 8, '#5affff', 'right', { lw: 2 });
+      if (sel) drawGraffiti(ctx, '▶', x - 14, y + 11, 14, { fill: ['#ffd23a', '#ff7a1a'], drips: false });
     });
     UI.plate(ctx, 30, UI_H - 46, 580, 28, 'rgba(11,7,16,0.9)', { slant: 8 });
     inkText(ctx, MAIN_ITEMS[this.sel].desc, 46, UI_H - 32, 10, '#ffffff', 'left', { lw: 0, italic: false, weight: 700, family: 'Verdana, sans-serif' });
@@ -331,17 +335,20 @@ class MainMenuScene {
 
 /* ------------------------------------------------------------ character select */
 const RANDOM_DEF = { id: 'random', name: 'RANDOM', random: true };
+const SOLO_MODES = ['arcade', 'survival', 'timeattack', 'team'];
+const MODE_LABELS = { arcade: 'ARCADE', versus: 'VERSUS CPU', versus2: 'VERSUS 2P', training: 'TRAINING', survival: 'SURVIVAL', timeattack: 'TIME ATTACK', team: 'TEAM BATTLE • PICK 3' };
 class SelectScene {
   constructor(mode, o = {}) {
     this.mode = mode; this.t = 0; this.o = o;
     this.defs = allFighters(true);
-    if (mode === 'arcade') this.defs = this.defs.filter(d => !d.boss);
+    if (SOLO_MODES.includes(mode)) this.defs = this.defs.filter(d => !d.boss);
+    this.team = [];
     this.cells = this.defs.concat([RANDOM_DEF]);
     this.cols = Math.min(11, Math.max(7, Math.ceil(this.cells.length / 2)));
     const two = mode === 'versus2';
     const mk = (i, ctrl, cpu) => ({ cursor: Math.min(i, this.cells.length - 1), phase: 'char', costume: 0, palette: 0, modern: Options.control[i] === 'modern', ctrl, cpu, def: null, lookSel: 0 });
     this.slots = [mk(0, two ? 'p1' : 'any', false)];
-    if (mode !== 'arcade') this.slots.push(mk(1, two ? 'p2' : 'any', !two));
+    if (!SOLO_MODES.includes(mode)) this.slots.push(mk(1, two ? 'p2' : 'any', !two));
     if (o.preset != null) { const idx = this.cells.findIndex(c => c.id === o.preset); if (idx >= 0) this.slots[0].cursor = idx; }
     this.active = 0;           // for sequential (1-player) selection
     this.sequential = !two;
@@ -395,7 +402,13 @@ class SelectScene {
     }
     if (UI.backButton(R.fgCtx, ev) && ev.mouse.click) this.back(this.sequential ? this.slots[this.active] : this.slots[0]);
     if (this.slots.every(s => this.slotDone(s))) {
-      if (this.mode === 'arcade') this.startArcade();
+      if (this.mode === 'team') {
+        const s = this.slots[0]; this.team.push({ def: s.def, costume: s.costume, palette: s.palette, modern: s.modern });
+        if (this.team.length < 3) { s.phase = 'char'; s.def = null; Announcer.say(this.team.length === 1 ? 'Pick your second fighter' : 'Pick your anchor', { pitch: 0.6 }); }
+        else Game.go(new TeamRun(this.team).next());
+      } else if (this.mode === 'survival') { const s = this.slots[0]; Game.go(new SurvivalRun({ def: s.def, costume: s.costume, palette: s.palette, modern: s.modern }).next()); }
+      else if (this.mode === 'timeattack') { const s = this.slots[0]; Game.go(new TimeAttackRun({ def: s.def, costume: s.costume, palette: s.palette, modern: s.modern }).next()); }
+      else if (this.mode === 'arcade') this.startArcade();
       else { this.phase = 'stage'; const opp = this.slots[1].def; this.stageIdx = Math.max(0, STAGE_LIST.indexOf(opp.stage || 'alley')); SFX.play('confirm'); }
     }
   }
@@ -403,6 +416,7 @@ class SelectScene {
     SFX.play('cancel');
     if (s.phase === 'look') { s.phase = 'char'; return; }
     if (s.phase === 'char') {
+      if (this.mode === 'team' && this.team.length) { const p = this.team.pop(); s.def = p.def; s.costume = p.costume; s.palette = p.palette; s.phase = 'look'; return; }
       if (this.sequential && this.active > 0) { this.active--; this.slots[this.active].phase = 'look'; return; }
       Game.go(new MainMenuScene(0));
     }
@@ -500,7 +514,14 @@ class SelectScene {
       this.previewFor(i, d, s.phase === 'char' ? 0 : s.costume, s.phase === 'char' ? 0 : s.palette);
     });
     // header
-    const label = { arcade: 'ARCADE', versus: 'VERSUS CPU', versus2: 'VERSUS 2P', training: 'TRAINING' }[this.mode];
+    const label = MODE_LABELS[this.mode];
+    if (this.mode === 'team') for (let k = 0; k < 3; k++) { // the team picked so far
+      const x = UI_W - 134 + k * 40, y = 62, p = this.team[k];
+      ctx.fillStyle = '#0b0710'; ctx.fillRect(x - 2, y - 2, 38, 38);
+      if (p) ctx.drawImage(getPortrait(p.def.id + ':' + p.costume + ':' + p.palette, fighterLook(p.def, p.costume, p.palette), 46, 'neutral', 0, p.def.color), x, y, 34, 34);
+      else { ctx.fillStyle = k === this.team.length ? '#3a2a4a' : '#1a1424'; ctx.fillRect(x, y, 34, 34); inkText(ctx, String(k + 1), x + 17, y + 17, 14, '#8a7aa0', 'center', { lw: 2 }); }
+    }
+    if (this.mode === 'team') inkText(ctx, 'YOUR TEAM', UI_W - 16, 54, 8, '#ffd23a', 'right', { lw: 2 });
     drawGraffiti(ctx, 'SELECT YOUR FIGHTER', UI_W / 2, 22, 22, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], drips: false });
     inkText(ctx, label, UI_W / 2, 44, 10, '#5affff', 'center', { lw: 3 });
     // grid
@@ -798,6 +819,18 @@ const ENDINGS = {
     'The Black Sun hits the canvas and does not get up. Braxton stands over him for a long second, then offers a wrapped hand. The old king does not take it.',
     'Back in Detroit the Iron Pit fills up every Friday. Kids from three neighborhoods train under Braxton for free: boxing on Mondays, Muay Thai on Wednesdays, wrestling until they can\'t stand.',
     '"Everybody wants the belt. Nobody wants the rounds that come before it."'] },
+  lin: { title: 'THE SHORTEST ROAD', beats: [
+    'The Black Sun swings wide one last time. Lin steps inside it, takes the centreline and does not stop punching until the throne room is quiet.',
+    'Back on Spadina the herbal shop opens at nine like always. Her grandmother asks why her knuckles are taped. Lin says she was practising. It is not a lie.',
+    '"Ten thousand punches. I only needed the last one."'] },
+  remy: { title: 'LE DERNIER M\u00c9TRO', beats: [
+    'The old king goes down and his crown rolls across the floor. R\u00e9my picks it up, weighs it in one hand, and leaves it on the throne with a single red rose.',
+    'At dawn a cap is found on the railing of the Pont des Arts, folded around a note: THE UNDERGROUND IS FREE. SIGNED, LE CHAT NOIR. The police keep the cap. They never find the cat.',
+    '"A gentleman never takes the crown. He only proves he could have."'] },
+  tala: { title: 'LAST TRIP TO DIVISORIA', beats: [
+    'Two rattan sticks, one rhythm, no gaps. When the Black Sun finally falls, Tala taps him once on the shoulder with the tip of her stick: lesson over.',
+    'Next morning the jeepney runs its first trip with a new sign painted on the side: TWIN RATTAN EXPRESS. Lola rides up front for free, and tells every passenger how it happened. She gets it wrong on purpose.',
+    '"Lola, your rules worked. All hundred of them."'] },
   vanta: { title: 'THE BLACK SUN RISES', beats: [
     'The last challenger falls. The Black Sun does not even look down.',
     'The throne waits, as it always has. The underground learns its oldest lesson one more time: nobody takes the crown.',
@@ -843,6 +876,192 @@ class ArcadeRun {
       if (this.idx >= this.ladder.length) Game.go(new EndingScene(this));
       else Game.go(this.next());
     } else Game.go(new ContinueScene(this));
+  }
+}
+/* ------------------------------------------------------------ run modes: survival, time attack, team battle */
+const fmtTime = s => { const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(2); };
+const randomStage = () => { const l = STAGE_LIST.filter(s => s !== 'eclipse'); return l[(Math.random() * l.length) | 0]; };
+const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** small two-line badge under the round timer */
+function hudBadge(ctx, title, value, col) {
+  UI.plate(ctx, UI_W / 2 - 52, 50, 104, 26, 'rgba(11,7,16,0.82)', { slant: 6 });
+  inkText(ctx, title, UI_W / 2, 57, 7, col, 'center', { lw: 2 });
+  inkText(ctx, value, UI_W / 2, 69, 11, '#ffffff', 'center', { lw: 3 });
+}
+const p1Cfg = (p, extra) => Object.assign({ def: p.def, costume: p.costume, palette: p.palette, modern: p.modern, cpu: false }, extra || {});
+
+class SurvivalRun {
+  constructor(p1) { this.kind = 'survival'; this.p1 = p1; this.wins = 0; this.hp = null; this.meter = 0; this.score = 0; this.pool = []; }
+  nextOpp() {
+    if ((this.wins + 1) % 10 === 0 && !this.p1.def.boss) return ROSTER_BY_ID.vanta;   // the Black Sun drops in every tenth fight
+    if (!this.pool.length) this.pool = shuffled(ROSTER.filter(d => !d.boss && d.id !== this.p1.def.id));
+    return this.pool.pop();
+  }
+  next() {
+    const opp = this.nextOpp(), boss = !!opp.boss, stage = boss ? 'eclipse' : randomStage();
+    const cfg = {
+      mode: 'survival', stage, rounds: 1, music: STAGES[stage].music,
+      p1: p1Cfg(this.p1, { startHp: this.hp, startMeter: this.meter }),
+      p2: { def: opp, costume: Math.floor(this.wins / 5) % opp.costumes.length, palette: this.wins % opp.palettes.length, cpu: true, level: clamp(Options.difficulty - 1 + Math.floor(this.wins / 2), 1, 8), bossAI: boss },
+      hudExtra: ctx => hudBadge(ctx, 'SURVIVAL', 'STREAK ' + this.wins, '#ff7a3a'),
+    };
+    const fight = () => new BattleScene(cfg, res => this.onResult(res));
+    const vs = () => new VSScene(cfg, { label: 'SURVIVAL • FIGHT ' + (this.wins + 1), next: fight });
+    return boss ? new WarningScene(opp, vs) : vs();
+  }
+  onResult(res) {
+    if (res.winner === 0) {
+      this.wins++;
+      this.score += 5000 + Math.round(res.hp[0] / res.maxHp[0] * 5000) + (res.perfect ? 5000 : 0) + res.stats.maxCombo[0] * 300;
+      const heal = Math.round(res.maxHp[0] * 0.2);
+      this.hp = Math.min(res.maxHp[0], res.hp[0] + heal); this.meter = res.meter[0];
+      Game.go(new RunBreakScene({ def: this.p1, title: 'STREAK ' + this.wins, col: '#ff7a3a', hp: this.hp / res.maxHp[0],
+        lines: [res.perfect ? 'PERFECT! +5000' : 'SURVIVED', '+20% HEALTH RECOVERED', 'SCORE ' + this.score], next: () => this.next() }));
+    } else Game.go(new RunResultScene(this));
+  }
+}
+class TimeAttackRun {
+  constructor(p1) {
+    this.kind = 'timeattack'; this.p1 = p1; this.idx = 0; this.time = 0; this.penalty = 0; this.retries = 0;
+    this.ladder = shuffled(ROSTER.filter(d => !d.boss && d.id !== p1.def.id)).slice(0, 5).concat([p1.def.boss ? ROSTER_BY_ID.hayato : ROSTER_BY_ID.vanta]);
+    this.stages = this.ladder.map(d => d.boss ? 'eclipse' : randomStage());
+  }
+  get total() { return this.time + this.penalty; }
+  next() {
+    const i = this.idx, opp = this.ladder[i], boss = !!opp.boss, stage = this.stages[i];
+    const cfg = {
+      mode: 'timeattack', stage, rounds: 1, timer: 99, music: STAGES[stage].music,
+      p1: p1Cfg(this.p1),
+      p2: { def: opp, costume: 0, palette: opp.id === this.p1.def.id ? 1 : 0, cpu: true, level: clamp(Options.difficulty + Math.floor(i / 2), 1, 8), bossAI: boss },
+      hudExtra: (ctx, B) => hudBadge(ctx, 'TIME ATTACK ' + (i + 1) + '/' + this.ladder.length, fmtTime(this.total + B.fightFrames / 60), '#5affff'),
+    };
+    const fight = () => new BattleScene(cfg, res => this.onResult(res));
+    const vs = () => new VSScene(cfg, { label: 'TIME ATTACK • ' + (i + 1) + ' / ' + this.ladder.length, next: fight });
+    return boss ? new WarningScene(opp, vs) : vs();
+  }
+  onResult(res) {
+    const secs = res.fightFrames / 60;
+    this.time += secs;
+    if (res.winner === 0) {
+      this.idx++;
+      if (this.idx >= this.ladder.length) { Game.go(new RunResultScene(this)); return; }
+      Game.go(new RunBreakScene({ def: this.p1, title: 'SPLIT ' + fmtTime(this.total), col: '#5affff',
+        lines: ['FIGHT ' + this.idx + ' CLEARED IN ' + fmtTime(secs), (this.ladder.length - this.idx) + ' TO GO', res.perfect ? 'PERFECT!' : ''], next: () => this.next() }));
+    } else {
+      this.penalty += 10; this.retries++;
+      Game.go(new RunBreakScene({ def: this.p1, title: 'RETRY', col: '#ff3a5a', expr: 'hurt', lines: ['+10.00 SECOND PENALTY', 'TOTAL ' + fmtTime(this.total), 'SAME OPPONENT, CLOCK KEEPS RUNNING'], next: () => this.next() }));
+    }
+  }
+}
+class TeamRun {
+  constructor(team) {
+    this.kind = 'team'; this.team = team; this.i = 0; this.j = 0; this.bout = 0; this.hp = [null, null]; this.meter = [0, 0];
+    this.cpu = shuffled(ROSTER.filter(d => !d.boss && !team.some(t => t.def.id === d.id))).slice(0, 3).map(d => ({ def: d, costume: (Math.random() * d.costumes.length) | 0, palette: 0 }));
+  }
+  get won() { return this.j >= 3 && this.i < 3; }
+  next() {
+    const a = this.team[this.i], b = this.cpu[this.j], stage = STAGES[b.def.stage] ? b.def.stage : randomStage();
+    const cfg = {
+      mode: 'team', stage, rounds: 1, music: STAGES[stage].music,
+      p1: p1Cfg(a, { startHp: this.hp[0], startMeter: this.meter[0] }),
+      p2: { def: b.def, costume: b.costume, palette: b.def.id === a.def.id && a.palette === 0 ? 1 : 0, cpu: true, level: clamp(Options.difficulty + Math.floor(this.bout / 2), 1, 8), startHp: this.hp[1], startMeter: this.meter[1] },
+      hudExtra: ctx => this.drawTeams(ctx),
+    };
+    const fight = () => new BattleScene(cfg, res => this.onResult(res));
+    return new VSScene(cfg, { label: 'TEAM BATTLE • BOUT ' + (this.bout + 1), next: fight });
+  }
+  onResult(res) {
+    this.bout++;
+    const w = res.winner, heal = k => Math.min(res.maxHp[k], res.hp[k] + Math.round(res.maxHp[k] * 0.15));
+    let out = null;
+    if (w === 0) { out = this.cpu[this.j].def; this.hp[0] = heal(0); this.meter[0] = res.meter[0]; }
+    if (w === 1) { out = this.team[this.i].def; this.hp[1] = heal(1); this.meter[1] = res.meter[1]; }
+    if (w !== 1) { this.j++; this.hp[1] = null; this.meter[1] = 100; }   // a fresh fighter tags in with one bar of meter
+    if (w !== 0) { this.i++; this.hp[0] = null; this.meter[0] = 100; }
+    if (this.i >= 3 || this.j >= 3) { Game.go(new RunResultScene(this)); return; }
+    const nextUp = w === 1 ? this.team[this.i].def : this.cpu[this.j].def;
+    Game.go(new RunBreakScene({ def: this.team[this.i], title: (out ? out.name : 'BOTH') + ' IS OUT', col: w === 0 ? '#5affff' : '#ff3a5a', expr: w === 0 ? 'win' : 'hurt',
+      lines: ['YOUR TEAM ' + (3 - this.i) + '   CPU TEAM ' + (3 - this.j), (w === 1 ? 'TAGGING IN: ' : 'NEXT CHALLENGER: ') + nextUp.name, w === 0 ? 'WINNER KEEPS HEALTH +15%' : ''], next: () => this.next() }));
+  }
+  drawTeams(ctx) {
+    [[this.team, this.i, 1], [this.cpu, this.j, -1]].forEach(([list, cur, side]) => {
+      list.forEach((m, k) => {
+        const x = side > 0 ? 64 + k * 21 : UI_W - 82 - k * 21, y = 50;
+        ctx.fillStyle = '#0b0710'; ctx.fillRect(x - 1, y - 1, 20, 20);
+        ctx.globalAlpha = k < cur ? 0.35 : 1;
+        ctx.drawImage(getPortrait(m.def.id + ':' + m.costume + ':' + m.palette, fighterLook(m.def, m.costume, m.palette), 46, k < cur ? 'ko' : 'neutral', 0, m.def.color), x, y, 18, 18);
+        ctx.globalAlpha = 1;
+        if (k === cur) { ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = 1.5; ctx.strokeRect(x - 1, y - 1, 20, 20); }
+        if (k < cur) { ctx.strokeStyle = '#ff2a4a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 2, y + 2); ctx.lineTo(x + 16, y + 16); ctx.moveTo(x + 16, y + 2); ctx.lineTo(x + 2, y + 16); ctx.stroke(); }
+      });
+    });
+  }
+}
+/** between-fight card for the run modes */
+class RunBreakScene {
+  constructor(o) { this.o = o; this.t = 0; }
+  enter() { Music.play('select'); SFX.play('confirm'); }
+  update(ev) { this.t++; if (this.t > 200 || (this.t > 30 && (ev.any.confirm || ev.any.start || ev.mouse.click))) { SFX.play('select'); Game.go(this.o.next()); } }
+  render(time) {
+    const ctx = R.fgCtx, o = this.o, p = o.def, d = p.def, k = easeOut(clamp(this.t / 18, 0, 1));
+    ctx.clearRect(0, 0, UI_W, UI_H);
+    drawWallBG(R.bgCtx, this.t / 60, 'rgba(10,6,16,0.6)');
+    ctx.drawImage(getPortrait(d.id + ':' + p.costume + ':' + p.palette, fighterLook(d, p.costume, p.palette), 160, o.expr || 'win', 0, d.color), 40 - (1 - k) * 200, 100);
+    drawGraffiti(ctx, o.title, 410, 100, 34, { fill: ['#ffffff', o.col], drips: true, glow: o.col }, 1, k);
+    (o.lines || []).forEach((l, i) => inkText(ctx, l, 410, 160 + i * 22, 12, i ? '#ffffff' : o.col, 'center', { lw: 3 }));
+    if (o.hp != null) { // carried health
+      UI.plate(ctx, 300, 236, 220, 14, '#0b0710', { slant: 4 }); ctx.fillStyle = o.hp > 0.5 ? '#ffd23a' : '#ff3a3a'; ctx.fillRect(306, 239, 208 * o.hp, 8);
+      inkText(ctx, 'HEALTH ' + Math.round(o.hp * 100) + '%', 410, 262, 9, '#ffffff', 'center', { lw: 2 });
+    }
+    if ((this.t >> 4) % 2) inkText(ctx, 'PRESS CONFIRM', 410, 300, 10, '#5affff', 'center', { lw: 3 });
+    R.frame(null, null, time);
+  }
+}
+/** run-mode results: records are kept per mode in local storage */
+class RunResultScene {
+  constructor(run) {
+    this.run = run; this.t = 0; this.sel = 0; this.newRecord = false;
+    const recs = Store.get('runRecords', { survival: {}, timeattack: {}, team: { wins: 0, played: 0 } });
+    if (run.kind === 'survival') { const id = run.p1.def.id, old = recs.survival[id] || 0, all = recs.survival._best || 0; this.best = Math.max(old, run.wins); this.allBest = Math.max(all, run.wins); if (run.wins > old) { recs.survival[id] = run.wins; this.newRecord = run.wins > 0; } recs.survival._best = this.allBest; }
+    if (run.kind === 'timeattack' && run.idx >= run.ladder.length) { const id = run.p1.def.id, old = recs.timeattack[id]; this.best = old == null ? run.total : Math.min(old, run.total); if (old == null || run.total < old) { recs.timeattack[id] = run.total; this.newRecord = true; } }
+    if (run.kind === 'team') { recs.team.played++; if (run.won) recs.team.wins++; this.best = recs.team.wins; this.played = recs.team.played; }
+    Store.set('runRecords', recs);
+  }
+  enter() { if (this.win()) { Music.play('select'); Announcer.say(this.newRecord ? 'New record!' : 'Congratulations', { pitch: 0.5 }); } else { Music.play('shiki'); Announcer.say('Game over', { pitch: 0.4 }); } }
+  win() { const r = this.run; return r.kind === 'survival' ? r.wins > 0 : r.kind === 'timeattack' ? r.idx >= r.ladder.length : r.won; }
+  update(ev) {
+    this.t++;
+    const items = ['TRY AGAIN', 'CHARACTER SELECT', 'MAIN MENU'];
+    const r = UI.list(ev, items.length, this.sel, i => [220, 236 + i * 28, 200, 22]);
+    this.sel = r.sel;
+    if (r.act && this.t > 20) {
+      SFX.play('confirm');
+      const run = this.run;
+      if (this.sel === 0) Game.go(run.kind === 'survival' ? new SurvivalRun(run.p1).next() : run.kind === 'timeattack' ? new TimeAttackRun(run.p1).next() : new TeamRun(run.team).next());
+      else if (this.sel === 1) Game.go(new SelectScene(run.kind, { preset: (run.p1 || run.team[0]).def.id }));
+      else Game.go(new MainMenuScene(0));
+    }
+    if (r.back) { SFX.play('cancel'); Game.go(new MainMenuScene(0)); }
+  }
+  render(time) {
+    const ctx = R.fgCtx, run = this.run; ctx.clearRect(0, 0, UI_W, UI_H);
+    drawWallBG(R.bgCtx, this.t / 60, 'rgba(10,6,16,0.6)');
+    const win = this.win(), col = win ? '#ffd23a' : '#ff3a5a';
+    const title = run.kind === 'survival' ? 'SURVIVAL OVER' : run.kind === 'timeattack' ? (win ? 'TIME ATTACK CLEAR' : 'TIME ATTACK') : (win ? 'TEAM VICTORY' : run.i >= 3 && run.j >= 3 ? 'TEAM DRAW' : 'TEAM DEFEATED');
+    drawGraffiti(ctx, title, UI_W / 2, 40, 32, { fill: ['#ffffff', col], drips: true, glow: col }, 1, easeOut(clamp(this.t / 20, 0, 1)));
+    const lines = [];
+    if (run.kind === 'survival') lines.push(['WIN STREAK', String(run.wins)], ['SCORE', String(run.score)], [run.p1.def.name + ' BEST', String(this.best)], ['ALL-TIME BEST', String(this.allBest)]);
+    if (run.kind === 'timeattack') { lines.push(['FIGHTS CLEARED', run.idx + ' / ' + run.ladder.length], ['CLEAR TIME', fmtTime(run.time)], ['PENALTIES', run.retries + ' × 10s'], ['TOTAL', fmtTime(run.total)]); if (this.best != null) lines.push([run.p1.def.name + ' RECORD', fmtTime(this.best)]); }
+    if (run.kind === 'team') lines.push(['BOUTS', String(run.bout)], ['CPU FIGHTERS BEATEN', run.j + ' / 3'], ['TEAM RECORD', this.best + ' WINS / ' + this.played + ' PLAYED']);
+    lines.forEach((l, i) => { inkText(ctx, l[0], 300, 84 + i * 22, 11, '#c8c8d8', 'right', { lw: 3 }); inkText(ctx, l[1], 320, 84 + i * 22, 13, '#ffffff', 'left', { lw: 3 }); });
+    if (this.newRecord && (this.t >> 3) % 2) drawGraffiti(ctx, 'NEW RECORD!', UI_W / 2, 210, 20, { fill: ['#ffffff', '#5affff'], drips: false });
+    const show = run.kind === 'team' ? run.team : [run.p1];
+    show.forEach((p, k) => ctx.drawImage(getPortrait(p.def.id + ':' + p.costume + ':' + p.palette, fighterLook(p.def, p.costume, p.palette), 96, win ? 'win' : 'ko', win ? 0 : 2, p.def.color), 14 + k * 30, 120 + k * 34, 96, 96));
+    ['TRY AGAIN', 'CHARACTER SELECT', 'MAIN MENU'].forEach((it, i) => {
+      const sel = i === this.sel; UI.plate(ctx, 220, 236 + i * 28, 200, 22, sel ? '#ff3fa4' : 'rgba(30,24,44,0.9)', { slant: 8 });
+      inkText(ctx, it, 320, 247 + i * 28, 12, '#fff', 'center', { lw: 3 });
+    });
+    R.frame(null, null, time);
   }
 }
 class WarningScene {
@@ -1141,6 +1360,9 @@ const HOWTO_PAGES = [
     'Fighters wear the fight: sweat and dust under 65% health, bruises, cuts and torn clothes under 30%.',
     'Lose a round and the damage carries into the next one - on the 3D model AND the HUD portrait.',
     'ARCADE: 5 fights and the final boss, Vanta the Black Sun. Continues are unlimited.',
+    'SURVIVAL: endless one-round fights; health carries over (+20% heal). Vanta crashes every 10th fight.',
+    'TIME ATTACK: six fights against the clock. A loss means a retry with a 10 second penalty.',
+    'TEAM BATTLE: pick 3. The winner of each bout stays in with their health; first team wiped out loses.',
     'TRAINING: pause (Enter/Esc) for hitbox display, frame data, dummy guard / parry / CPU settings.',
     'CREATE-A-FIGHTER: design a fighter, pick a style, specials, Super and Ultimate, edit combo routes,',
     'then test it immediately in Training or Versus. Customs appear in every character select.' ] },

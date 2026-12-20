@@ -247,7 +247,7 @@ Object.assign(Battle.prototype, {
   spawnProjectile(f, P, m) {
     const S = f.S;
     const p = { owner: f, x: f.x + f.facing * 0.8 * S, y: f.y + P.y * S, vx: P.speed * f.facing, vy: 0, hitsLeft: P.hits || 1, dmg: P.dmg,
-      w: P.size[0] * S, h: P.size[1] * S, life: P.life || 120, type: P.type, color: P.color === 'glow' ? f.auraCol : P.color || '#4ad8ff', interval: P.interval || 0, cool: 0,
+      w: P.size[0] * S, h: P.size[1] * S, life: P.life || 120, type: P.type, color: P.color === 'glow' ? f.auraCol : P.color === 'accent' ? (f.look && f.look.colors.accent) || '#c8d2ff' : P.color || '#4ad8ff', interval: P.interval || 0, cool: 0,
       hitstun: P.hitstun || 18, blockstun: P.blockstun || 14, lvl: P.lvl || 'mid', move: m, t: 0, token: moveToken(f), serial: f.moveSerial, beam: !!P.beam, wobble: !!P.wobble, fx: P.fx || null, y0: f.y + P.y * S, sprites: [] };
     if (p.beam) { p.x = f.x + f.facing * (0.6 + P.size[0] / 2) * S; p.vx = 0; }
     const n = p.beam ? 1 : 3;
@@ -256,6 +256,12 @@ Object.assign(Battle.prototype, {
       sp.renderOrder = 9; this.scene.add(sp); p.sprites.push(sp);
     }
     const core = makeStripSprite(FXTex.ball, 4, { color: '#ffffff', additive: true, depthTest: false }); core.renderOrder = 10; this.scene.add(core); p.core = core;
+    if (p.type === 'cap') { // a real flat cap spinning like a frisbee, in the thrower's hat colour
+      const col = p.color, m = psxMat({ tint: col, toon: 0.4 }), g = new THREE.Group();
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.07, 9), m); crown.position.y = 0.035; g.add(crown);
+      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.015, 0.11), psxMat({ tint: shade(col, -0.3), toon: 0.4 })); brim.position.set(0, 0.008, 0.17); g.add(brim);
+      g.scale.setScalar(1.5 * S); this.scene.add(g); p.mesh = g;
+    }
     this.projectiles.push(p);
     SFX.play('fireball', { dark: p.type === 'orb' });
     return p;
@@ -268,6 +274,7 @@ Object.assign(Battle.prototype, {
   removeProj(p) {
     for (const s of p.sprites) { this.scene.remove(s); s.material.map.dispose(); s.material.dispose(); }
     if (p.core) { this.scene.remove(p.core); p.core.material.map.dispose(); p.core.material.dispose(); }
+    if (p.mesh) { this.scene.remove(p.mesh); p.mesh.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
   },
   updateProjectiles() {
     const ps = this.projectiles;
@@ -334,6 +341,10 @@ Object.assign(Battle.prototype, {
         s.scale.set(k * (flat < 1 ? 1.5 : 1), k * (p.h / p.w) * flat, 1); s.setFrame((t * 18 + i) % 4); s.material.opacity = 0.85 - i * 0.3;
       });
       p.core.position.set(p.x, p.y, 0.56); p.core.scale.setScalar(p.w * 0.6 * big); p.core.setFrame((t * 24) % 4);
+      if (p.mesh) { // cap: trail stays faint, the hat itself spins and wobbles
+        p.mesh.position.set(p.x, p.y, 0.5); p.mesh.rotation.set(0.35 * Math.sin(t * 0.3), t * 0.55, 0.25 * Math.sign(p.vx || 1));
+        p.sprites.forEach((s, i) => { s.scale.multiplyScalar(0.55); s.material.opacity *= 0.6; }); p.core.scale.setScalar(p.w * 0.25);
+      }
     }
   },
 

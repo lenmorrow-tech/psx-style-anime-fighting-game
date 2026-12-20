@@ -38,7 +38,7 @@ window.addEventListener('load', () => {
   const labels = [];
   vals.forEach((v, i) => {
     const spec = JSON.parse(JSON.stringify(base));
-    if (key.startsWith('body.')) { spec.body = spec.body || {}; spec.body[key.slice(5)] = isNaN(+v) ? v : +v; } else spec[key] = v;
+    if (key === 'atk') { /* pose only */ } else if (key.startsWith('body.')) { spec.body = spec.body || {}; spec.body[key.slice(5)] = isNaN(+v) ? v : +v; } else spec[key] = v;
     const fm = buildFighterModel(spec, Object.assign({}, cols, colsList[i] || {}), 3);
     const c = i % perRow, r = Math.floor(i / perRow);
     const headY = fm.dims.H * (fm.dims.hipY + 0.03 + fm.dims.abd + fm.dims.chestH + fm.dims.neckH + 0.12);
@@ -48,6 +48,7 @@ window.addEventListener('load', () => {
     scene.add(fm.root);
     const P = Float32Array.from(q.get('pose') === 'tpose' ? Pose.make() : stanceBase(style));
     if (q.get('pose') === 'apose') { P.set(Pose.make()); Pose.set(P, 'lArm', 0, 0, 24); Pose.set(P, 'rArm', 0, 0, -24); Pose.set(P, 'lFore', -14, 0, 0); Pose.set(P, 'rFore', -14, 0, 0); }
+    const atkId = key === 'atk' ? v : q.get('atk'); if (atkId) atkPose({ style, D: fm.dims }, atkId, +(q.get('k') || 1), P);
     if (shot === 'head') { Pose.set(P, 'head', 0, 0, 0); Pose.set(P, 'neck', 0, 0, 0); Pose.set(P, 'chest', 0, 0, 0); Pose.set(P, 'spine', 0, 0, 0); Pose.set(P, 'hips', 0, 0, 0); }
     solveLegIK(P, fm.dims); fm.applyPose(P);
     fm.root.updateMatrixWorld(true);

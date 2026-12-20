@@ -291,6 +291,21 @@ const THEMES = {
     drums: { k: 'x.....x...x.....|x.....x.x.x...x.', s: '....x.......x...|....x.......x.xx', h: 'x.x.x.x.x.x.xxx.', gs: '..x.......x.....' },
     bass: 'c...c.7.c...c.a.', bassKind: 'dist', comp: 'x.......x.......', compInst: 'stab', stab: 'x.....x.....x...', stabLow: true,
     lead: ['j...j.h.j...m...', 'o...m...j.......', 'j...j.h.j...m.o.', 'r...o...m...j...'], leadKind: 'square', arr: ['dbc', 'dbcl', 'dbcls', 'dbcl'] },
+  lin: { bpm: 94, swing: 0.13, root: 49, prog: [[0, 'm9'], [5, 'm7'], [3, 'maj7'], [-2, '9'], [0, 'm9'], [5, 'm7'], [8, 'maj7'], [7, '7s9']],   // Chinatown boom-bap: dusty drums, upright bass, a plucked pentatonic hook like a guzheng
+    drums: { k: 'x......x.x......|x......x..x..x..', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', gs: '.......x.....x..', p: '..............x.' },
+    bass: 'c...7..ac...a.7.', bassKind: 'upright', comp: 'x...x.....x.....', compInst: 'rhodes', scratch: [14],
+    lead: ['c.f.h...j.h.f.c.', 'm...j.h.f...h...', 'o.m.j...m.o.r...', 'o...m.j.h.f.c...', 'c.f.h...j.h.f.c.', 'm...j.h.f...h.j.', 'r.o.m.j.m.o.....', 'o.......m...j...'], leadKind: 'pluck',
+    arr: ['dbc', 'dbcl', 'dbcls', 'dbcl'] },
+  remy: { bpm: 88, swing: 0.2, root: 50, prog: [[0, 'm9'], [5, '7s9'], [-2, 'maj7'], [7, '7s9'], [0, 'm9'], [3, 'maj7'], [8, '9'], [7, '7s9']],   // Pigalle jazz-hop: brushed swing, walking bass, a squeezebox-ish lead
+    drums: { k: 'x.......x.x.....', s: '....x.......x...', h: 'x.xx.xx.x.xx.xx.', gs: '..x.....x....x..' },
+    bass: 'c.7.a.c.h.7.a.f.', bassKind: 'upright', comp: '..x...x...x...x.', compInst: 'rhodes', stab: '..............x.',
+    lead: ['j.h.f.h.j...o...', 'm.j.h.j.m.......', 'o.m.j.m.o.r.o...', 'm...j...h...f...', 'j.h.f.h.j...o.r.', 't.r.o.m.o.......', 'r.o.m.j.m.o.m.j.', 'h.......f.......'], leadKind: 'square',
+    arr: ['dbc', 'dbcl', 'dbcls', 'dbcl'] },
+  tala: { bpm: 108, swing: 0.06, root: 45, prog: [[0, 'm'], [-4, 'M'], [-2, 'M'], [0, 'm'], [0, 'm'], [5, 'm'], [-4, 'M'], [-2, '7']],   // Manila street banger: kulintang-style gong hook, hard claps, rolling bass
+    drums: { k: 'x.....x.x.....x.|x.....x...x.x...', s: '....x.......x...|....x.......x..x', h: 'x.x.xxx.x.x.xxx.', gs: '.x.....x.x.....x', p: 'x..x..x.x..x..x.' },
+    bass: 'c..c..c.a..a..7.', bassKind: 'funk', comp: 'x.....x.....x...', compInst: 'stab', stab: '......x.......x.',
+    lead: ['c.c.f.c.h.f.j...', 'm.j.h.f.h.j.....', 'o.o.m.j.m.o.r...', 'o.m.j.h.f.h.c...', 'c.c.f.c.h.f.j.m.', 'o.m.j.m.o.r.t...', 'r.o.m.j.h.j.m.o.', 'm...j...h...c...'], leadKind: 'pluck',
+    arr: ['dbc', 'dbcls', 'dbcls', 'dbcl'] },
   custom: { bpm: 112, swing: 0.1, root: 47, prog: [[0, 'm7'], [3, 'maj7'], [5, 'm7'], [7, '7s9']],
     drums: { k: 'x.....x...x.....', s: '....x.......x...', h: 'x.x.x.x.xxx.x.x.', gs: '.......x........' },
     bass: 'c..c..7.a.c...7.', bassKind: 'funk', comp: 'x..x....x..x....', compInst: 'stab', lead: ['c...f...h...j...', 'm...j...h.......', 'c...f...h...m...', 'j.......h.......'], leadKind: 'square', arr: ['dbc', 'dbcl'] },

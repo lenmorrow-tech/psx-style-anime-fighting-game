@@ -60,7 +60,7 @@ class HUD {
     if (B.training && B.trainCfg.hitboxes === 'on') this.drawBoxes(ctx);
     this.drawPops(ctx);
     const showBars = B.phase !== 'intro' || B.training;
-    if (showBars && !B.cine) { this.drawBars(ctx); this.drawGauges(ctx); }
+    if (showBars && !B.cine) { this.drawBars(ctx); this.drawGauges(ctx); if (B.cfg.hudExtra) B.cfg.hudExtra(ctx, B); }
     if (B.cine) this.drawCineBars(ctx);
     this.drawCombo(ctx);
     if (B.cutin) this.drawCutin(ctx);

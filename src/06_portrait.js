@@ -754,6 +754,14 @@ function drawHeadwear(ctx, spec, C, curve, fillStroke) {
     for (const k of [0.4, 0.75]) { ctx.beginPath(); ctx.moveTo(lerp(24, 14, k), lerp(32, 44, k)); ctx.quadraticCurveTo(50, lerp(29, 40, k) - 4, lerp(76, 86, k), lerp(32, 42, k)); ctx.stroke(); }
     ctx.restore();
   }
+  if (hw === 'flatcap') {
+    curve([[26, 38], [27, 25], [42, 16], [62, 16], [79, 26], [82, 33], [50, 31]], C.accent);
+    fillStroke([[64, 32], [80, 30], [92, 35], [88, 40], [74, 38], [62, 36]], shade(C.accent, -0.32));
+    ctx.save(); ctx.strokeStyle = celShadow(C.accent, 0.45); ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(34, 24); ctx.quadraticCurveTo(58, 18, 79, 28); ctx.stroke();   // front panel seam
+    ctx.fillStyle = shade(C.accent, 0.22); for (let i = 0; i < 14; i++) ctx.fillRect(30 + (i * 37) % 46, 22 + (i * 11) % 10, 1.2, 0.8);   // tweed fleck
+    ctx.restore();
+  }
   if (hw === 'beanie') { curve([[25, 40], [26, 18], [50, 4], [74, 18], [75, 38], [50, 34]], C.accent); fillStroke([[25, 34], [50, 30], [75, 32], [75, 40], [50, 36], [25, 42]], shade(C.accent, -0.25)); }
   if (hw === 'durag') { curve([[26, 40], [27, 20], [50, 10], [72, 18], [74, 36], [50, 32]], C.accent); fillStroke([[28, 38], [14, 60], [10, 84], [20, 82], [24, 58], [32, 40]], C.accent, 1.6); ctx.strokeStyle = shade(C.accent, 0.3); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(34, 18); ctx.quadraticCurveTo(52, 12, 70, 22); ctx.stroke(); }
   if (hw === 'hood') fillStroke([[22, 60], [24, 28], [40, 14], [62, 14], [78, 28], [80, 46], [74, 28], [60, 22], [40, 22], [30, 34], [28, 60]], C.outer === '#2c3a66' ? C.primary : C.outer);

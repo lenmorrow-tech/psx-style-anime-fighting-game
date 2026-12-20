@@ -24,7 +24,8 @@ const PARTS = {
   hair: ['spiky', 'swept', 'ponytail', 'braid', 'twintails', 'mohawk', 'dreads', 'afro', 'bun', 'buzz', 'bald', 'long', 'slick', 'mane',
     'undercut', 'fauxhawk', 'pompadour', 'cornrows', 'topknot', 'spacebuns', 'bob', 'hime', 'wolf', 'curtains', 'messy', 'crop', 'shaggy', 'hightop',
     'sidepart', 'pixie', 'sidetail', 'twists', 'fringe', 'wild', 'tousled'],
-  headwear: ['none', 'headband', 'bandana', 'capback', 'snapback', 'beanie', 'durag', 'hood', 'shades', 'goggles', 'mask', 'luchamask', 'bucket'],
+  headwear: ['none', 'headband', 'bandana', 'capback', 'snapback', 'beanie', 'durag', 'hood', 'shades', 'goggles', 'mask', 'luchamask', 'bucket', 'flatcap'],
+  weapon: ['none', 'sticks', 'cane'],
   top: ['none', 'gi', 'torngi', 'sleevelessgi', 'rolledgi', 'tank', 'tshirt', 'crop', 'bandage', 'hoodie', 'sportsbra', 'jersey', 'turtleneck', 'buttonup', 'qipao', 'mesh', 'harness', 'kimono', 'flannel', 'sweater'],
   outer: ['none', 'jacket', 'vest', 'coat', 'track', 'bomber', 'leather', 'varsity', 'haori', 'puffer', 'cape', 'denim', 'gakuran', 'parka', 'windbreaker'],
   bottom: ['gipants', 'kenpo', 'hakama', 'cargo', 'shorts', 'tights', 'jeans', 'trunks', 'tattered', 'fightshorts', 'sweats', 'baggy', 'skirt', 'camo', 'ripped', 'trackpants', 'leatherpants', 'plaidskirt'],
@@ -53,7 +54,7 @@ const DEFAULT_SPEC = {
   body: { height: 1, build: 'athletic', shoulders: 1, waist: 1, legs: 1, head: 1, arms: 1, bust: 0, neck: 1, neckLen: 1, hand: 1 },
   face: 'oval', eyes: 'fierce', brows: 'thick', mouth: 'neutral', scar: 'none', facialHair: 'none', facePaint: 'none',
   hair: 'spiky', headwear: 'none', top: 'gi', outer: 'none', bottom: 'gipants', belt: 'blackbelt', hands: 'wraps',
-  feet: 'barefoot', acc1: 'none', acc2: 'none',
+  feet: 'barefoot', acc1: 'none', acc2: 'none', weapon: 'none',
 };
 const DEFAULT_COLORS = {
   skin: '#d9a173', hair: '#1c1824', eye: '#3a2618', primary: '#ece6d6', secondary: '#ece6d6', accent: '#c4202c',
@@ -66,7 +67,7 @@ function normSpec(spec) {
 }
 
 /* ---------------------------------------------------- atlas layout */
-const ATLAS = 256, ATLAS_W = 256, ATLAS_H = 320;
+const ATLAS = 256, ATLAS_W = 256, ATLAS_H = 352;
 const REG = {
   head: [0, 0, 128, 64], neck: [128, 0, 32, 16], metal: [128, 16, 32, 24], glow: [128, 40, 32, 24],
   hair: [160, 0, 64, 64], misc: [224, 0, 32, 64],
@@ -78,6 +79,8 @@ const REG = {
   // extension strip (y 256..320)
   shave: [0, 256, 64, 64], trim: [64, 256, 32, 32], sole: [96, 256, 32, 32], lens: [64, 288, 32, 32], strap: [96, 288, 32, 32],
   pleat: [128, 256, 64, 64], leather: [192, 256, 32, 32], fur: [224, 256, 32, 32], lining: [192, 288, 32, 32], studs: [224, 288, 32, 32],
+  // second extension strip (y 320..352): hand-held weapons
+  weapon: [0, 320, 64, 32], weapon2: [64, 320, 32, 32],
 };
 function uvOf(reg, u, v) {
   const iu = 0.5 / reg[2], iv = 0.5 / reg[3];
@@ -222,6 +225,14 @@ function spikeGeo(g, base, dir, len, rad, reg, sides = 4, flat = 1) {
   for (let k = 0; k < sides; k++) g.tri(ring[k + 1], ring[k], t);
   const c = g.v(base.x, base.y, base.z, uvOf(reg, 0.5, 0.05));
   for (let k = 0; k < sides; k++) g.tri(ring[k], ring[k + 1], c);
+}
+/** capped, tapered rod from a to b (a rattan stick, a cane) */
+function rodGeo(g, a, b, r0, r1, reg, segs = 6) {
+  const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), len = d.length();
+  const R = [{ y: 0, rx: 1e-4, rz: 1e-4 }, { y: 0.003, rx: r0, rz: r0 }, { y: len - 0.003, rx: r1, rz: r1 }, { y: len, rx: 1e-4, rz: 1e-4 }];
+  const rod = ringStack(R, segs, reg, {});
+  const m = new THREE.Matrix4().compose(A, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1));
+  g.merge(rod, m);
 }
 function sphereGeo(g, c, r, reg, segs = 8, rings = 5, sy = 1, sz = 1) {
   const R = [];
@@ -1252,6 +1263,12 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     const F = REG.fur; const fc = outer === 'parka' ? '#8a7258' : mixHex(O, '#e8dcc8', 0.6); fill(F, fc); const fr = RNG(seed + 3); for (let i = 0; i < 150; i++) { const [x, y] = regPx(F, fr(), fr()); ctx.fillStyle = i % 3 === 0 ? celShadow(fc, 0.45) : i % 3 === 1 ? shade(fc, 0.35) : mixHex(fc, '#2a2018', 0.35); ctx.fillRect(x | 0, y | 0, 1, 2 + (i % 2)); }
     const Li = REG.lining; fill(Li, A); cel(Li, A, 0.3);
     const Sd = REG.studs; fill(Sd, '#1a1418'); for (let u = 0.1; u < 1; u += 0.25) for (let v = 0.15; v < 1; v += 0.35) { rect(Sd, u, v, u + 0.12, v + 0.18, C.metal); rect(Sd, u, v + 0.1, u + 0.06, v + 0.18, '#ffffff'); }
+    const Wp = REG.weapon;   // hand-held weapons: rattan (sticks) or lacquered wood (cane), v runs along the shaft
+    if (spec.weapon === 'cane') { fill(Wp, '#2a1810'); rect(Wp, 0.62, 0, 0.74, 1, '#5a3424'); for (let v = 0.08; v < 1; v += 0.3) rect(Wp, 0, v, 1, v + 0.01, '#140a06'); }
+    else { const rt = '#c69a52'; fill(Wp, rt); rect(Wp, 0.55, 0, 0.75, 1, '#e8c47c'); rect(Wp, 0, 0, 0.18, 1, celShadow(rt, 0.4));
+      for (const v of [0.18, 0.4, 0.62, 0.84]) { rect(Wp, 0, v, 1, v + 0.035, '#4a2a14'); rect(Wp, 0, v + 0.035, 1, v + 0.05, '#f0d494'); }   // rattan nodes
+      rect(Wp, 0, 0, 1, 0.12, A); for (let u = 0; u < 1; u += 0.2) line(Wp, [[u, 0], [u + 0.2, 0.12]], celShadow(A, 0.5), 1);   // taped grip at the pommel
+    }
     const Pl = REG.pleat;
     if (bottom === 'plaidskirt') { tartan(Pl, S, mixHex(S, '#0c0a18', 0.7), mixHex(A, '#ffffff', 0.2), 1.3); celOver(Pl, 0.22); rect(Pl, 0, 0, 1, 0.05, celShadow(S, 0.5)); }
     else cloth(Pl, S, 2, { hemBot: true });
