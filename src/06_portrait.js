@@ -555,6 +555,23 @@ function drawHairBack(ctx, style, hair, sh, hi, curve, fillStroke, rng) {
       fillStroke(pts.map(([x, y], i) => sc(i % 2 ? [x + rng.range(-1.2, 1.2), y + rng.range(-1.2, 1.2)] : [x, y])), hair);
       for (const q of [[[16, 63], [11, 73], [9, 57], [17, 56]], [[7, 45], [-5, 35], [9, 30], [13, 40]], [[-1, 16], [15, 17], [13, 25]], [[8, 1], [24, 8], [20, 14]]]) fillStroke(q.map(sc), sh, 0); break;
     }
+    case 'demonmane': { // Zoraku's mane: a wide mass of feathers flaring out on both sides, hooks curling down past the jaw, a knot tied at the back
+      const sc = ([x, y]) => [50 + (x - 50) * 0.9, 36 + (y - 36) * 0.94];
+      const pts = [[32, 64], [24, 74], [27, 88], [16, 80], [8, 92], [8, 74], [-4, 68], [6, 60], [-8, 52], [5, 46], [-7, 36], [7, 32], [-3, 18], [13, 18], [6, 2], [22, 7], [24, -8], [36, 1], [44, -9],
+        [51, 0], [58, -9], [65, 1], [77, -6], [78, 8], [93, 3], [89, 18], [104, 20], [92, 30], [107, 38], [93, 42], [105, 52], [91, 55], [99, 68], [87, 66], [93, 84], [80, 75], [75, 88], [70, 68]];
+      fillStroke(pts.map(([x, y], i) => sc(i % 2 ? [x, y] : [x + rng.range(-0.8, 0.8), y + rng.range(-0.8, 0.8)])), hair);
+      // the feathers: dark gaps between them and a bright streak down each, all running out from the head
+      for (const [x0, y0, x1, y1] of [[24, 20, 0, 18], [22, 32, -5, 36], [22, 44, -6, 52], [24, 56, -2, 66], [26, 64, 10, 86], [78, 18, 100, 20], [80, 30, 104, 38], [80, 42, 102, 52], [78, 54, 96, 66], [74, 64, 90, 82], [40, 10, 26, -4], [62, 10, 76, -4]]) {
+        const [a, b] = [sc([x0, y0]), sc([x1, y1])], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 3];
+        ctx.strokeStyle = sh; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(a[0], a[1] + 3); ctx.quadraticCurveTo(m[0], m[1] + 4, b[0], b[1] + 3); ctx.stroke();
+        ctx.strokeStyle = rgba(hi, 0.75); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a[0], a[1] - 1.5); ctx.quadraticCurveTo(m[0], m[1] - 1, (a[0] + 2 * b[0]) / 3, (a[1] + 2 * b[1]) / 3 - 1.5); ctx.stroke();
+      }
+      // the knot: a thick tuft of hair tied at the back of the head with a metal ring, spiking out behind
+      fillStroke([[10, 28], [-2, 20], [2, 28], [-6, 34], [4, 36], [0, 44], [12, 38]].map(sc), hair, 1.6);
+      curve([[8, 24], [16, 21], [20, 28], [17, 36], [9, 37], [6, 30]].map(sc), hair, 1.8);
+      fillStroke([[14, 23], [18, 22], [21, 35], [17, 37]].map(sc), '#7a7e8a', 1.2);
+      break;
+    }
     case 'tousled': { // messy mop: one full, rounded mass with a ragged edge of small clumps, flicking out on the far side, down over the nape
       const pts = [], n = 34;
       for (let i = 0; i <= n; i++) {
@@ -644,6 +661,16 @@ function drawHairFront(ctx, style, hair, sh, hi, curve, fillStroke, rng, spec) {
         ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
       }
       strands([[42, 30, 43, 38, 41, 45], [50, 29, 51, 40, 49, 50], [58, 29, 59, 37, 57, 44], [66, 30, 68, 39, 69, 47]]); break;
+    }
+    case 'demonmane': { // parted down the middle: feathers sweeping out from the part in V's, pointed bangs to the brows, a peak of forehead at the part
+      const tips = [[78, 46], [75, 35], [72, 48], [68, 33], [64, 46], [60, 31], [57, 41], [53.5, 25], [50, 41], [46, 31], [42, 47], [38, 33], [34, 47], [31, 37], [29, 53]];
+      fillStroke([[27, 50], [24, 30], [31, 13], [50, 5], [70, 11], [79, 25], [80, 38]].concat(tips.map(([x, y], i) => [x + (i % 2 || i === 7 ? 0 : rng.range(-0.6, 0.6)), y + (i % 2 || i === 7 ? 0 : rng.range(-0.8, 0.8))])), hair);
+      for (const q of [[[30, 22], [50, 9], [36, 28]], [[70, 17], [54, 9], [66, 24]], [[33, 36], [51, 17], [40, 38]], [[68, 32], [55, 17], [61, 34]]]) fillStroke(q, sh, 0);   // shadow between the feathers
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(53.5, 25); ctx.lineTo(52, 5); ctx.stroke();               // the part
+      strands([[52, 9, 40, 12, 28, 24], [52, 15, 40, 20, 31, 36], [53, 21, 44, 28, 36, 44], [52, 9, 63, 11, 74, 22], [53, 15, 63, 19, 74, 32], [54, 21, 61, 28, 68, 42]], INK, 1);
+      strands([[50, 11, 40, 14, 31, 21], [51, 17, 41, 22, 33, 32], [54, 11, 63, 14, 71, 20], [54, 17, 63, 21, 71, 30]], hi, 1.4);
+      strands([[48, 24, 44, 30, 42, 42], [58, 24, 61, 32, 63, 42]], rgba(hi, 0.6), 1);
+      break;
     }
     case 'tousled': { // messy mop over the skull, choppy bangs to the brows with a couple of points dipping lower, dull dark sheen
       const tips = [[76, 40], [72, 34], [69, 42], [66, 35], [62.5, 44], [59, 36], [55.5, 42], [52, 35], [48.5, 45], [45, 36], [41.5, 42], [38, 35], [35, 44], [32, 37], [29, 46]];
