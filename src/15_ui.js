@@ -103,7 +103,9 @@ class IntroGate {
   update(ev) {
     this.t += 1 / 60;
     if (this.t > 0.3 && (Keys.hit.size || ev.mouse.click || ev.any.confirm || ev.any.start || ev.any.cancel)) {
-      AudioSys.unlock(); Keys.hit.clear(); Game.go(new IntroScene());
+      AudioSys.unlock(); Keys.hit.clear();
+      const invite = Net.takeInvite();   // opened from a friend's #join-CODE link: straight to their match
+      Game.go(invite ? new OnlineScene({ join: invite }) : new IntroScene());
     }
   }
   render(time) {
@@ -293,7 +295,7 @@ const MAIN_ITEMS = [
 ];
 class MainMenuScene {
   constructor(sel = 0) { this.sel = sel; this.t = 0; }
-  enter() { Music.play('title'); Net.init(); }
+  enter() { Music.play('title'); Net.prewarm(); }
   update(ev) {
     this.t += 1 / 60;
     const r = UI.list(ev, MAIN_ITEMS.length, this.sel, i => [40, 52 + i * 23, 230, 20]);

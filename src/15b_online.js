@@ -63,7 +63,7 @@ const LocalRoom = {
     }, 1000);
     post({ t: 'hello', peer: me }); rebuild();
     const room = {
-      name,
+      name, batchMs: 33,
       presence(patch) {
         for (const k in patch) { if (patch[k] === null) delete pres[k]; else pres[k] = patch[k]; }
         rebuild(); if (!sendT && !leaving) sendT = setTimeout(flush, 33);
@@ -80,21 +80,60 @@ const LocalRoom = {
 };
 
 /* ---------------------------------------------------------------- the lobby connection */
+/** where online play runs: 'claude' = the claude.ai page's shared room (people with access to the page),
+ *  'p2p' = any other browser, linked directly (15a_p2p.js), 'test' = two local tabs, 'none' = no way here */
+const NET_KIND = (() => {
+  try {
+    if (/[?&]nettest/.test(location.search) && typeof BroadcastChannel !== 'undefined') return 'test';
+    if (window.claude && typeof window.claude.use === 'function') return 'claude';
+    if (P2P.supported()) return 'p2p';
+  } catch (e) { /* fall through */ }
+  return 'none';
+})();
+/** the game's own web address, where anyone can play online in any browser */
+const PLAY_URL = 'https://lenmorrow-tech.github.io/psx-style-anime-fighting-game/';
+
 const Net = {
-  state: 'off', lobby: null, lobbyPres: null,
+  state: 'off', lobby: null, lobbyPres: null, kind: NET_KIND,
   init() {
     if (this.state !== 'off') return;
     this.state = 'connecting'; this.t0 = performance.now();
+    if (this.kind === 'p2p') { this.lobby = P2PRoom.make('lobby', 6); return; }   // ready once a tracker answers (update)
     let get = null;
     try {
-      if (/[?&]nettest/.test(location.search) && typeof BroadcastChannel !== 'undefined') get = Promise.resolve(LocalRoom.make('lobby'));
-      else if (window.claude && typeof window.claude.use === 'function') get = window.claude.use('room');
+      if (this.kind === 'test') get = Promise.resolve(LocalRoom.make('lobby'));
+      else if (this.kind === 'claude') get = window.claude.use('room');
     } catch (e) { get = null; }
     if (!get) { this.state = 'unavailable'; return; }
     Promise.resolve(get).then(r => {
       if (!r || typeof r.presence !== 'function') { this.state = 'unavailable'; return; }
       this.lobby = r; this.state = 'ready';
     }, () => { this.state = 'unavailable'; });
+  },
+  /** the claude.ai room is slow to answer, so the main menu warms it up; direct links wait until the online screen */
+  prewarm() { if (this.kind === 'claude' || this.kind === 'test') this.init(); },
+  /** per frame on the online screens: direct links are ready while a tracker is reachable */
+  update() {
+    if (this.kind !== 'p2p' || !this.lobby) return;
+    this.state = P2P.openCount() ? 'ready' : performance.now() - this.t0 > 12000 ? 'unreachable' : 'connecting';
+  },
+  /** back to the main menu: drop direct links (the claude.ai room stays, it costs nothing) */
+  sleep() {
+    if (this.kind !== 'p2p' || !this.lobby) return;
+    this.lobby.leave(); this.lobby = null; this.lobbyPres = null; this.state = 'off';
+  },
+  /** a #join-CODE invite in the address, read once at start */
+  takeInvite() {
+    let code = null;
+    try {
+      const m = /^#join-([A-Za-z0-9]{4})$/.exec(location.hash || '');
+      if (m && netCode(m[1].toUpperCase())) { code = m[1].toUpperCase(); if (this.kind !== 'claude') history.replaceState(null, '', location.pathname + location.search); }
+    } catch (e) { /* no address bar */ }
+    return code;
+  },
+  inviteLink(code) {
+    try { if (/^https?:$/.test(location.protocol)) return location.origin + location.pathname + location.search + '#join-' + code; } catch (e) { /* no location */ }
+    return null;
   },
   tag() {
     let t = netText(Store.get('netTag', ''), 10);
@@ -110,12 +149,21 @@ const Net = {
   },
   /** players in the lobby (any tab but this one) and the open matches among them */
   players() { return this.lobby ? this.lobby.peers().filter(p => !p.sameTab && ckOf(p).v === NET_VER && ckOf(p).st !== 'away') : []; },
-  openMatches() { return this.players().filter(p => ckOf(p).st === 'host' && netCode(ckOf(p).code)).map(p => ({ code: ckOf(p).code, tag: netText(ckOf(p).tag) || 'PLAYER', fighter: ROSTER_BY_ID[ckOf(p).f] ? ckOf(p).f : null })); },
+  openMatches() { return this.players().filter(p => ckOf(p).st === 'host' && netCode(ckOf(p).code)).map(p => ({ code: ckOf(p).code, tag: netText(ckOf(p).tag) || 'PLAYER', quick: ckOf(p).q === 1, fighter: ROSTER_BY_ID[ckOf(p).f] ? ckOf(p).f : null })); },
   async open(code) {
     if (!this.lobby || typeof this.lobby.join !== 'function') throw new Error('rooms are not offered here');
     return this.lobby.join('ck-' + code.toLowerCase());
   },
 };
+
+/* an invite pasted into the address bar of a tab that already has the game open only changes the #: follow it too
+   (not mid-way through an online match, and not before the first click, which reads it itself) */
+addEventListener('hashchange', () => {
+  const sc = Game.scene;
+  if (!sc || sc instanceof IntroGate || sc instanceof OnlineBattleScene || (sc instanceof SelectScene && sc.net)) return;
+  const code = Net.takeInvite();
+  if (code) Game.go(new OnlineScene({ join: code }));
+});
 
 /* closing the page says goodbye at once, so the other player is not left waiting on a timeout */
 addEventListener('pagehide', () => { if (Net.match) Net.match.leave(); });
@@ -165,7 +213,8 @@ class NetMatch {
    *  network; the high ones are mostly frame hitches (a fighter model being built), which lockstep rides out. */
   delayFrames() {
     const a = (this.rtts || []).slice().sort((x, y) => x - y), rtt = a.length ? a[Math.floor((a.length - 1) * 0.3)] : 160;
-    return clamp(Math.ceil((rtt / 2 + 40) / (1000 / 60)), 3, 12);
+    const batch = typeof this.room.batchMs === 'number' ? this.room.batchMs : 40;   // how long presence waits before it goes out
+    return clamp(Math.ceil((rtt / 2 + batch) / (1000 / 60)), 3, 12);
   }
   leave() {
     if (this.closed) return; this.closed = true; if (Net.match === this) Net.match = null;
@@ -364,19 +413,38 @@ class OnlineNoticeScene {
 
 /* ---------------------------------------------------------------- the online menu: host, join by code or from the list, name */
 const ONLINE_ITEMS = ['QUICK MATCH', 'HOST A MATCH', 'JOIN WITH CODE', 'NAME', 'BACK'];
+/** claude.ai page only: a real link out to the web version (a canvas can't open one) */
+const WebLink = {
+  el: null,
+  show(on) {
+    if (on && !this.el) {
+      const a = document.createElement('a');
+      a.href = PLAY_URL; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = 'Play online in any browser ↗';
+      a.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:20;padding:10px 14px;border-radius:6px;background:#ff3fa4;color:#fff;font:700 14px Verdana,sans-serif;text-decoration:none;box-shadow:0 2px 0 #000';
+      document.body.appendChild(a); this.el = a;
+    } else if (!on && this.el) { this.el.remove(); this.el = null; }
+  },
+};
+
 class OnlineScene {
-  constructor() { this.t = 0; this.sel = 0; this.mode = 'menu'; this.text = ''; this.msg = ''; this.m = null; }
-  enter() { Music.play('select'); Net.init(); }
-  toMenu() { Net.setLobby({ st: 'away', code: null }); Game.go(new MainMenuScene(MAIN_ITEMS.findIndex(it => it.id === 'online'))); }
-  exit() { if (this.m && this.mode !== 'paired') this.m.leave(); }
-  async host() {
-    this.mode = 'opening'; this.msg = '';
+  constructor(o = {}) { this.t = 0; this.sel = 0; this.mode = 'menu'; this.text = ''; this.msg = ''; this.m = null; this.autoJoin = o.join || null; this.copied = null; }
+  enter() { Music.play('select'); Net.init(); WebLink.show(Net.kind === 'claude'); }
+  toMenu() { Net.setLobby({ st: 'away', code: null }); Net.sleep(); Game.go(new MainMenuScene(MAIN_ITEMS.findIndex(it => it.id === 'online'))); }
+  exit() { WebLink.show(false); if (this.m && this.mode !== 'paired') this.m.leave(); }
+  copyInvite() {
+    const link = this.m && Net.inviteLink(this.m.code); if (!link) return;
+    const ok = () => { this.copied = { t: this.t, ok: true }; SFX.play('confirm'); }, bad = () => { this.copied = { t: this.t, ok: false }; SFX.play('cancel'); };
+    try { navigator.clipboard.writeText(link).then(ok, bad); } catch (e) { bad(); }
+  }
+  async host(quick = false) {
+    this.mode = 'opening'; this.msg = ''; this.quick = quick;
     const code = Array.from({ length: 4 }, () => CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0]).join('');
     try {
       const room = await Net.open(code);
       if (this.mode !== 'opening') { room.leave && room.leave(); return; }
       this.m = new NetMatch(room, 'host', code); this.mode = 'hosting'; this.t0 = this.t;
-      Net.setLobby({ st: 'host', code });
+      Net.setLobby({ st: 'host', code, q: quick ? 1 : null });
     } catch (e) { this.mode = 'error'; this.msg = 'COULD NOT OPEN A MATCH ROOM'; }
   }
   async join(code) {
@@ -387,12 +455,22 @@ class OnlineScene {
       this.m = new NetMatch(room, 'guest', code);
     } catch (e) { this.mode = 'error'; this.msg = 'COULD NOT JOIN THAT MATCH'; }
   }
-  cancelWait() { if (this.m) { this.m.leave(); this.m = null; } this.mode = 'menu'; Net.setLobby({ st: 'idle', code: null }); SFX.play('cancel'); }
+  cancelWait() { if (this.m) { this.m.leave(); this.m = null; } this.mode = 'menu'; Net.setLobby({ st: 'idle', code: null, q: null }); SFX.play('cancel'); }
+  /** the invite-link button: only where the game has a web address a friend can open */
+  inviteRect() { return this.m && Net.kind === 'p2p' && Net.inviteLink(this.m.code) ? [210, 244, 220, 22] : null; }
+  whyText(st) {
+    if (st === 'connecting') return ['CONNECTING TO THE LOBBY', Net.kind === 'p2p' ? 'Reaching the public matchmaking servers...' : 'One moment...'];
+    if (st === 'unreachable') return ['CAN\'T REACH MATCHMAKING', 'The public matchmaking servers didn\'t answer. A school or work network, a firewall or a blocker extension may be stopping them. The game keeps trying: try another network, or turn the blocker off for this page.'];
+    if (Net.kind === 'claude') return ['ONLINE IS NOT AVAILABLE HERE', 'In this claude.ai page, online play is for people signed in with access to the page (the owner shares it from its Share menu). To play anyone, in any browser, use the web version: the pink button below opens it. Players there and players here can\'t see each other.'];
+    return ['ONLINE IS NOT AVAILABLE HERE', 'This browser can\'t make direct connections (WebRTC is off or missing). Try an up-to-date Chrome, Edge, Firefox or Safari.'];
+  }
   listRects() { return Net.openMatches().slice(0, 6).map((o, i) => ({ o, r: [356, 112 + i * 26, 250, 22] })); }
   update(ev) {
     this.t++;
     const e = ev.any, m = ev.mouse;
+    Net.update();
     if (Net.state === 'ready' && !this.announced) { this.announced = true; Net.setLobby({ st: 'idle', code: null }); }
+    if (this.autoJoin && Net.state === 'ready' && this.mode === 'menu') { const c = this.autoJoin; this.autoJoin = null; this.join(c); }
     if (this.mode === 'name' || this.mode === 'code') {   // typing
       for (const k of Keys.typed) {
         if (k === 'Backspace') this.text = this.text.slice(0, -1);
@@ -412,12 +490,19 @@ class OnlineScene {
         if (M.full) { this.cancelWait(); this.mode = 'error'; this.msg = 'THAT MATCH IS ALREADY FULL'; return; }
         if (M.op && M.paired && (this.mode === 'hosting' ? ckOf({ presence: M.op }).role === 'guest' : true)) {
           this.mode = 'paired'; SFX.play('confirm'); Announcer.say('Challenger found', { pitch: 0.6 });
-          Net.setLobby({ st: 'busy', code: null });
+          Net.setLobby({ st: 'busy', code: null, q: null });
           Game.go(new SelectScene('online', { net: M, n: 1 }));
           return;
         }
       }
-      if (this.mode === 'joining' && this.t - this.t0 > 600) { this.cancelWait(); this.mode = 'error'; this.msg = 'NO OPEN MATCH WITH CODE ' + this.joinCode; return; }
+      // two quick matchers who both ended up hosting: the one with the later code goes over to the other
+      if (this.mode === 'hosting' && this.quick && M && !M.op) {
+        const other = Net.openMatches().find(o => o.quick && o.code < M.code);
+        if (other) { this.cancelWait(); this.join(other.code); return; }
+      }
+      const limit = Net.kind === 'p2p' ? 1500 : 600;   // direct links take longer to set up
+      if (this.mode === 'joining' && this.t - this.t0 > limit) { this.cancelWait(); this.mode = 'error'; this.msg = 'NO OPEN MATCH WITH CODE ' + this.joinCode; return; }
+      if (this.mode === 'hosting' && this.inviteRect() && ((m.click && UI.hit(m, ...this.inviteRect())) || Keys.hit.has('KeyC'))) this.copyInvite();
       if (e.cancel || (m.click && UI.hit(m, 250, 300, 140, 24))) this.cancelWait();
       return;
     }
@@ -437,7 +522,7 @@ class OnlineScene {
       if (id === 'NAME') { this.mode = 'name'; this.text = Net.tag(); SFX.play('select'); return; }
       if (!ready) { SFX.play('cancel'); return; }
       SFX.play('confirm');
-      if (id === 'QUICK MATCH') { const o = Net.openMatches()[0]; if (o) this.join(o.code); else this.host(); }
+      if (id === 'QUICK MATCH') { const o = Net.openMatches()[0]; if (o) this.join(o.code); else this.host(true); }
       else if (id === 'HOST A MATCH') this.host();
       else if (id === 'JOIN WITH CODE') { this.mode = 'code'; this.text = ''; }
     }
@@ -447,7 +532,7 @@ class OnlineScene {
     drawWallBG(R.bgCtx, t / 60, 'rgba(10,6,16,0.6)');
     drawGraffiti(ctx, 'ONLINE', 140, 40, 34, { fill: ['#ffffff', '#5affff', '#1a8cff'], drips: true });
     const st = Net.state, ready = st === 'ready';
-    const stTxt = st === 'ready' ? '● CONNECTED • ' + (Net.players().length + 1) + ' HERE NOW' : st === 'connecting' ? '● CONNECTING' + '...'.slice(0, 1 + ((t >> 4) % 3)) : '● OFFLINE';
+    const stTxt = st === 'ready' ? '● CONNECTED • ' + (Net.players().length + 1) + ' HERE NOW' : st === 'connecting' ? '● CONNECTING' + '...'.slice(0, 1 + ((t >> 4) % 3)) : st === 'unreachable' ? '● CAN\'T REACH MATCHMAKING' : '● OFFLINE';
     inkText(ctx, stTxt, 40, 74, 9, ready ? '#7cff4a' : st === 'connecting' ? '#ffd23a' : '#ff5a5a', 'left', { lw: 2 });
     ONLINE_ITEMS.forEach((it, i) => {
       const y = 96 + i * 30, on = i === this.sel && this.mode === 'menu', dim = !ready && i < 3;
@@ -472,12 +557,15 @@ class OnlineScene {
         inkText(ctx, 'CODE ' + o.code + '  ▶', r[0] + r[2] - 10, r[1] + 11, 9, '#5affff', 'right', { lw: 2 });
       }
     } else {
-      inkText(ctx, st === 'connecting' ? 'CONNECTING TO THE LOBBY' : 'ONLINE IS NOT AVAILABLE HERE', 360, 90, 11, '#ffd23a', 'left', { lw: 3 });
+      const [head, body] = this.whyText(st);
+      inkText(ctx, head, 360, 90, 11, '#ffd23a', 'left', { lw: 3 });
       ctx.font = '700 9px Verdana, sans-serif'; ctx.fillStyle = '#d0d0e0'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-      wrapText(ctx, 'Online play runs through the game\'s claude.ai page. Open the game from its claude.ai link while signed in. Both players need access to the page: the owner shares it with you from its Share menu. People opening a public link can\'t join online matches.', 358, 116, 252, 12);
+      wrapText(ctx, body, 358, 116, 252, 12);
     }
     ctx.font = '700 8px Verdana, sans-serif'; ctx.fillStyle = '#9a9ab0'; ctx.textAlign = 'left';
-    wrapText(ctx, 'Lockstep netcode: inputs travel through the page, so a short delay is added to match your connection. Same keys as 1P.', 40, 262, 290, 10);
+    wrapText(ctx, Net.kind === 'p2p'
+      ? 'Direct link: your browser connects straight to your opponent\'s (so, as in most peer-to-peer games, each side can see the other\'s IP address). Public matchmaking servers only introduce you. Same keys as 1P.'
+      : 'Lockstep netcode: inputs travel through the page, so a short delay is added to match your connection. Same keys as 1P.', 40, 258, 290, 10);
     // overlays
     const box = (title, lines, cancel) => {
       ctx.fillStyle = 'rgba(8,4,12,0.75)'; ctx.fillRect(0, 0, UI_W, UI_H);
@@ -490,7 +578,15 @@ class OnlineScene {
     if (this.mode === 'name') box('YOUR NAME', [[this.text + ((t >> 4) % 2 ? '_' : ' '), 24, '#ffd23a'], ['TYPE • ENTER TO SAVE • ESC TO CANCEL', 9, '#c0c0d0']]);
     if (this.mode === 'code') box('JOIN WITH CODE', [[(this.text + '____').slice(0, 4).split('').join(' '), 28, '#ffd23a'], ['TYPE THE 4-LETTER CODE • ENTER TO JOIN', 9, '#c0c0d0']]);
     if (this.mode === 'opening') box('HOSTING', [['OPENING A MATCH ROOM' + dots, 12, '#ffffff']]);
-    if (this.mode === 'hosting') box('WAITING FOR A CHALLENGER' + dots, [['CODE  ' + this.m.code.split('').join(' '), 26, '#ffd23a'], ['Share the code, or they can pick you from the open list', 9, '#c0c0d0']], true);
+    if (this.mode === 'hosting') {
+      const ir = this.inviteRect();
+      box('WAITING FOR A CHALLENGER' + dots, [['CODE  ' + this.m.code.split('').join(' '), 26, '#ffd23a'], [Net.kind === 'p2p' && !ir ? 'Send them the game file and this code, or they pick you from the list' : 'Share the code, or they can pick you from the open list', 9, '#c0c0d0']], true);
+      if (ir) {
+        const hov = UI.hit(MenuInput.mouse, ...ir), cp = this.copied && this.t - this.copied.t < 120 ? this.copied : null;
+        UI.plate(ctx, ir[0], ir[1], ir[2], ir[3], hov ? '#ff3fa4' : '#2a2238', { slant: 8 });
+        inkText(ctx, cp ? (cp.ok ? 'LINK COPIED - SEND IT!' : 'COPY FAILED - SHARE THE CODE') : 'COPY INVITE LINK (C)', UI_W / 2, ir[1] + ir[3] / 2, 11, '#ffffff', 'center', { lw: 2 });
+      }
+    }
     if (this.mode === 'joining') box('JOINING ' + this.joinCode, [['LOOKING FOR THE HOST' + dots, 12, '#ffffff']], true);
     if (this.mode === 'error') box('ONLINE', [[this.msg, 12, '#ff9a5a'], ['CONFIRM to go back', 9, '#c0c0d0']]);
     UI.backButton(ctx, null);
