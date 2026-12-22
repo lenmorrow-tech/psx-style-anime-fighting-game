@@ -269,7 +269,7 @@ Object.assign(Battle.prototype, {
   spawnRain(f, P, m) {
     const o = f.opp;
     const p = this.spawnProjectile(f, Object.assign({}, P, { y: 0, speed: 0, life: 90 }), m);
-    p.x = o.x + (Math.random() - 0.5) * 1.2; p.y = 4.2; p.vy = -0.085; p.vx = 0; p.rain = true;
+    p.x = o.x + (this.rng() - 0.5) * 1.2; p.y = 4.2; p.vy = -0.085; p.vx = 0; p.rain = true;
   },
   removeProj(p) {
     for (const s of p.sprites) { this.scene.remove(s); s.material.map.dispose(); s.material.dispose(); }

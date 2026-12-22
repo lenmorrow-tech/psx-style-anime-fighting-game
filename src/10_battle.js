@@ -105,7 +105,9 @@ class Battle {
     this.result = null;
     this.hud = new HUD(this);
     this.stats = { hits: [0, 0], parries: [0, 0], maxCombo: [0, 0], supers: [0, 0] };
-    this.frame0q = (Math.random() * 3) | 0;
+    // everything the simulation rolls comes from one seeded stream, so two machines fed the same inputs stay in step (online)
+    this.rng = RNG(cfg.seed != null ? cfg.seed >>> 0 : (Math.random() * 4294967296) >>> 0);
+    this.frame0q = (this.rng() * 3) | 0;
     Music.play(cfg.music || STAGES[this.stageId].music || 'hayato');
     this.startMatch();
   }
@@ -151,7 +153,7 @@ class Battle {
     switch (this.phase) {
       case 'intro':
         if (this.pf === 1) { SFX.play('cheer', { v: 0.6 }); this.stage.hype(0.5); }
-        if (this.pf === 150 || (this.pf > 30 && MenuInput.ev && MenuInput.ev.any.confirm)) { this.round = 0; this.nextRound(); }
+        if (this.pf === 150 || (!this.cfg.online && this.pf > 30 && MenuInput.ev && MenuInput.ev.any.confirm)) { this.round = 0; this.nextRound(); }
         break;
       case 'call': {
         const n = this.round, final = a.roundsWon === this.roundsToWin - 1 && b.roundsWon === this.roundsToWin - 1;
@@ -248,7 +250,7 @@ class Battle {
   update() {
     this.frame++;
     if (this.paused) { this.pauseUpdate(); return; }
-    if (MenuInput.ev && MenuInput.ev.any.start && !this.result && this.phase !== 'matchEnd') { this.openPause(); return; }
+    if (!this.cfg.online && MenuInput.ev && MenuInput.ev.any.start && !this.result && this.phase !== 'matchEnd') { this.openPause(); return; }
     if (this.slow > 0) { this.slow--; if (this.slow % 3 !== 0) { this.fx.update(); this.updateCamera(); this.stage.update(this.t); return; } }
     this.t += 1 / 60;
     this.updateFlow();
@@ -289,6 +291,14 @@ class Battle {
     R.frame(this.scene, this.cam, time);
   }
   shake(a) { this.shakeAmt = Math.max(this.shakeAmt, a * 0.012); }
+  /** a fingerprint of the simulation, compared between the two machines of an online match */
+  stateHash() {
+    let h = 2166136261 >>> 0;
+    const mix = v => { h = Math.imul(h ^ (v | 0), 16777619) >>> 0; };
+    for (const f of this.fighters) { mix(Math.round(f.x * 1000)); mix(Math.round(f.y * 1000)); mix(Math.round(f.hp * 10)); mix(Math.round(f.meter)); mix(f.roundsWon); mix(hashStr(f.state || '')); }
+    mix(this.timer || 0); mix(this.round || 0); mix(this.projectiles.length); mix(hashStr(this.phase || ''));
+    return h;
+  }
 
   /* -------------------------------------------------------------- camera */
   updateCamera() {

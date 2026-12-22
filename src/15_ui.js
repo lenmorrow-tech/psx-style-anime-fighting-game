@@ -285,6 +285,7 @@ const MAIN_ITEMS = [
   { id: 'team', label: 'TEAM BATTLE', desc: 'Pick three fighters. 3 vs 3 elimination: the winner stays in with their health.' },
   { id: 'versus', label: 'VERSUS CPU', desc: 'One match against a CPU fighter of your choice.' },
   { id: 'versus2', label: 'VERSUS 2P', desc: 'Local head-to-head. P1: WASD + UIO/JKL   P2: Arrows + Numpad 7-9 / 4-6.' },
+  { id: 'online', label: 'ONLINE', desc: 'Fight people who have this game open right now: host a match with a code, or join one.' },
   { id: 'training', label: 'TRAINING', desc: 'Hitboxes, frame data, dummy settings and infinite meter.' },
   { id: 'create', label: 'CREATE-A-FIGHTER', desc: 'Build a fighter from scratch: body, face, hair, outfits, moveset and combos.' },
   { id: 'options', label: 'OPTIONS', desc: 'Difficulty, rounds, timer, audio, CRT / dither / jitter visuals.' },
@@ -292,10 +293,10 @@ const MAIN_ITEMS = [
 ];
 class MainMenuScene {
   constructor(sel = 0) { this.sel = sel; this.t = 0; }
-  enter() { Music.play('title'); }
+  enter() { Music.play('title'); Net.init(); }
   update(ev) {
     this.t += 1 / 60;
-    const r = UI.list(ev, MAIN_ITEMS.length, this.sel, i => [40, 56 + i * 25, 230, 21]);
+    const r = UI.list(ev, MAIN_ITEMS.length, this.sel, i => [40, 52 + i * 23, 230, 20]);
     this.sel = r.sel;
     if (r.back) { SFX.play('cancel'); Game.go(new TitleScene()); return; }
     if (r.act) {
@@ -304,6 +305,7 @@ class MainMenuScene {
       if (['arcade', 'survival', 'timeattack', 'team'].includes(id)) Game.go(new SelectScene(id));
       else if (id === 'versus') Game.go(new SelectScene('versus'));
       else if (id === 'versus2') Game.go(new SelectScene('versus2'));
+      else if (id === 'online') Game.go(new OnlineScene());
       else if (id === 'training') Game.go(new SelectScene('training'));
       else if (id === 'create') Game.go(new CreateScene());
       else if (id === 'options') Game.go(new OptionsScene());
@@ -318,12 +320,12 @@ class MainMenuScene {
     ctx.fillStyle = g; ctx.fillRect(0, 0, UI_W, UI_H);
     drawGraffiti(ctx, 'CONCRETE KINGS', 150, 36, 28, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], drips: false });
     MAIN_ITEMS.forEach((it, i) => {
-      const y = 56 + i * 25, sel = i === this.sel;
+      const y = 52 + i * 23, sel = i === this.sel;
       const x = 40 + (sel ? 10 + Math.sin(this.t * 6) * 2 : 0);
-      UI.plate(ctx, x, y, 230, 21, sel ? '#ff3fa4' : 'rgba(30,24,44,0.92)', { slant: 9 });
-      inkText(ctx, it.label, x + 18, y + 11, sel ? 15 : 13, sel ? '#ffffff' : '#c8c8d8', 'left', { lw: 3 });
-      if (['survival', 'timeattack', 'team'].includes(it.id)) inkText(ctx, 'NEW', x + 222, y + 11, 8, '#5affff', 'right', { lw: 2 });
-      if (sel) drawGraffiti(ctx, '▶', x - 14, y + 11, 14, { fill: ['#ffd23a', '#ff7a1a'], drips: false });
+      UI.plate(ctx, x, y, 230, 20, sel ? '#ff3fa4' : 'rgba(30,24,44,0.92)', { slant: 9 });
+      inkText(ctx, it.label, x + 18, y + 10, sel ? 15 : 13, sel ? '#ffffff' : '#c8c8d8', 'left', { lw: 3 });
+      if (['online', 'arcade'].includes(it.id)) inkText(ctx, 'NEW', x + 222, y + 10, 8, '#5affff', 'right', { lw: 2 });
+      if (sel) drawGraffiti(ctx, '▶', x - 14, y + 10, 14, { fill: ['#ffd23a', '#ff7a1a'], drips: false });
     });
     UI.plate(ctx, 30, UI_H - 46, 580, 28, 'rgba(11,7,16,0.9)', { slant: 8 });
     inkText(ctx, MAIN_ITEMS[this.sel].desc, 46, UI_H - 32, 10, '#ffffff', 'left', { lw: 0, italic: false, weight: 700, family: 'Verdana, sans-serif' });
@@ -336,19 +338,21 @@ class MainMenuScene {
 /* ------------------------------------------------------------ character select */
 const RANDOM_DEF = { id: 'random', name: 'RANDOM', random: true };
 const SOLO_MODES = ['arcade', 'survival', 'timeattack', 'team'];
-const MODE_LABELS = { arcade: 'ARCADE', versus: 'VERSUS CPU', versus2: 'VERSUS 2P', training: 'TRAINING', survival: 'SURVIVAL', timeattack: 'TIME ATTACK', team: 'TEAM BATTLE • PICK 3' };
+const MODE_LABELS = { arcade: 'ARCADE', versus: 'VERSUS CPU', versus2: 'VERSUS 2P', training: 'TRAINING', survival: 'SURVIVAL', timeattack: 'TIME ATTACK', team: 'TEAM BATTLE • PICK 3', online: 'ONLINE' };
 class SelectScene {
   constructor(mode, o = {}) {
     this.mode = mode; this.t = 0; this.o = o;
     this.defs = allFighters(true);
     if (SOLO_MODES.includes(mode)) this.defs = this.defs.filter(d => !d.boss);
+    if (mode === 'online') { this.net = o.net; this.netN = o.n || 1; this.defs = ROSTER.slice(); }   // custom fighters stay on this machine
     this.team = [];
     this.cells = this.defs.concat([RANDOM_DEF]);
     this.cols = Math.min(11, Math.max(7, Math.ceil(this.cells.length / 2)));
-    const two = mode === 'versus2';
+    const two = mode === 'versus2' || mode === 'online', online = mode === 'online';
     const mk = (i, ctrl, cpu) => ({ cursor: Math.min(i, this.cells.length - 1), phase: 'char', costume: 0, palette: 0, modern: Options.control[i] === 'modern', ctrl, cpu, def: null, lookSel: 0 });
-    this.slots = [mk(0, two ? 'p1' : 'any', false)];
-    if (!SOLO_MODES.includes(mode)) this.slots.push(mk(1, two ? 'p2' : 'any', !two));
+    this.slots = [mk(0, two && !online ? 'p1' : 'any', false)];
+    if (!SOLO_MODES.includes(mode)) this.slots.push(mk(1, online ? 'net' : two ? 'p2' : 'any', !two));
+    if (online) this.slots[1].remote = true;   // mirrored from the other player's presence
     if (o.preset != null) { const idx = this.cells.findIndex(c => c.id === o.preset); if (idx >= 0) this.slots[0].cursor = idx; }
     this.active = 0;           // for sequential (1-player) selection
     this.sequential = !two;
@@ -386,11 +390,44 @@ class SelectScene {
     }
   }
   slotDone(s) { return s.phase === 'ready'; }
+  /** online: publish our pick, mirror theirs into slot 2, and start once both are ready (the host deals the stage) */
+  netUpdate(ev) {
+    const m = this.net; m.poll();
+    if (m.left) { Game.go(new OnlineNoticeScene('YOUR OPPONENT LEFT THE MATCH', m)); return true; }
+    const s = this.slots[0], r = this.slots[1], cur = s.phase === 'char' ? this.hovered(s) : s.def;
+    const sel = { n: this.netN, id: cur && !cur.random ? cur.id : 'random', ph: s.phase, c: s.costume, p: s.palette, m: !!s.modern };
+    const key = JSON.stringify(sel);
+    if (key !== this.selKey) { this.selKey = key; m.set({ sel, at: { s: 'select', n: this.netN } }); }
+    const o = m.op && m.op.sel;
+    if (o && o.n === this.netN) {
+      const def = ROSTER_BY_ID[o.id] || null, ph = ['char', 'look', 'ready'].includes(o.ph) && def ? o.ph : 'char';
+      const idx = def ? this.cells.indexOf(def) : this.cells.length - 1;
+      if (idx >= 0) r.cursor = idx;
+      if (ph !== 'char') { r.def = def; r.costume = clamp(o.c | 0, 0, def.costumes.length - 1); r.palette = clamp(o.p | 0, 0, def.palettes.length - 1); r.modern = !!o.m; }
+      else r.def = null;
+      if (ph !== r.phase) { if (ph === 'ready') SFX.play('confirm'); else if (ph === 'look' && r.phase === 'char') SFX.play('select'); r.phase = ph; }
+    } else { r.phase = 'char'; r.def = null; }
+    if (s.phase === 'ready' && r.phase === 'ready' && s.def && r.def) {
+      if (m.host) {
+        const p1 = { def: s.def, costume: s.costume, palette: s.palette, modern: s.modern };
+        const p2 = { def: r.def, costume: r.costume, palette: r.palette, modern: r.modern };
+        if (p1.def === p2.def && p1.costume === p2.costume && p1.palette === p2.palette) p2.palette = (p2.palette + 1) % p2.def.palettes.length;
+        const pool = STAGE_LIST.filter(x => x !== 'eclipse'), home = [p1.def.stage, p2.def.stage].filter(x => STAGES[x]);
+        const stage = home.length && Math.random() < 0.5 ? home[(Math.random() * home.length) | 0] : pool[(Math.random() * pool.length) | 0];
+        m.start(m.postCfg(this.netN, p1, p2, stage));
+        return true;
+      }
+      const c = m.remoteCfg();
+      if (c && c.n === this.netN) { m.start(c); return true; }
+    }
+    return false;
+  }
   update(ev) {
     this.t += 1 / 60;
     if (this.phase === 'stage') return this.updateStage(ev);
+    if (this.net && this.netUpdate(ev)) return;
     const list = this.sequential ? [this.slots[this.active]] : this.slots;
-    for (const s of list) this.updateSlot(s, ev, ev[s.ctrl] || ev.any);
+    for (const s of list) if (!s.remote) this.updateSlot(s, ev, ev[s.ctrl] || ev.any);
     // mouse on grid (sequential / P1)
     const ms = this.sequential ? this.slots[this.active] : this.slots[0];
     if (ms && ms.phase === 'char') {
@@ -404,7 +441,7 @@ class SelectScene {
     }
     this.updateZoom(ev);
     if (UI.backButton(R.fgCtx, ev) && ev.mouse.click) this.back(this.sequential ? this.slots[this.active] : this.slots[0]);
-    if (this.slots.every(s => this.slotDone(s))) {
+    if (!this.net && this.slots.every(s => this.slotDone(s))) {
       if (this.mode === 'team') {
         const s = this.slots[0]; this.team.push({ def: s.def, costume: s.costume, palette: s.palette, modern: s.modern });
         if (this.team.length < 3) { s.phase = 'char'; s.def = null; Announcer.say(this.team.length === 1 ? 'Pick your second fighter' : 'Pick your anchor', { pitch: 0.6 }); }
@@ -421,6 +458,7 @@ class SelectScene {
     if (s.phase === 'char') {
       if (this.mode === 'team' && this.team.length) { const p = this.team.pop(); s.def = p.def; s.costume = p.costume; s.palette = p.palette; s.phase = 'look'; return; }
       if (this.sequential && this.active > 0) { this.active--; this.slots[this.active].phase = 'look'; return; }
+      if (this.net) { this.net.leave(); Game.go(new OnlineScene()); return; }
       Game.go(new MainMenuScene(0));
     }
   }
@@ -448,7 +486,7 @@ class SelectScene {
       if (e.alt && !s.cpu) { s.modern = !s.modern; SFX.play('move'); }
       if (e.confirm) this.confirmLook(s);
       else if (e.cancel) this.back(s);
-    }
+    } else if (s.phase === 'ready' && this.net && e.cancel) { s.phase = 'look'; SFX.play('cancel'); }
   }
   pickChar(s) {
     let d = this.cells[s.cursor];
@@ -568,7 +606,7 @@ class SelectScene {
       this.previewFor(i, d, s.phase === 'char' ? 0 : s.costume, s.phase === 'char' ? 0 : s.palette);
     });
     // header
-    const label = MODE_LABELS[this.mode];
+    const label = this.net ? 'ONLINE • ' + Net.tag() + ' VS ' + this.net.oppTag() : MODE_LABELS[this.mode];
     if (this.mode === 'team') for (let k = 0; k < 3; k++) { // the team picked so far
       const x = UI_W - 134 + k * 40, y = 62, p = this.team[k];
       ctx.fillStyle = '#0b0710'; ctx.fillRect(x - 2, y - 2, 38, 38);
@@ -597,7 +635,7 @@ class SelectScene {
       const col = s.cpu ? '#9a9aa8' : i === 0 ? '#ff3a3a' : '#3a8cff', pulse = (Math.sin(this.t * 10) + 1) / 2;
       ctx.strokeStyle = col; ctx.lineWidth = 3 + pulse; ctx.strokeRect(x - 3, y - 3, w + 6, h + 6);
       UI.plate(ctx, x + (i ? w - 22 : -2), y - 14, 22, 10, col, { slant: 4 });
-      inkText(ctx, s.cpu ? 'CPU' : (i ? '2P' : '1P'), x + (i ? w - 11 : 9) + 2, y - 9, 8, '#fff', 'center', { lw: 2 });
+      inkText(ctx, s.cpu ? 'CPU' : this.net ? (s.remote ? 'OPP' : 'YOU') : (i ? '2P' : '1P'), x + (i ? w - 11 : 9) + 2, y - 9, 8, '#fff', 'center', { lw: 2 });
     });
     // per-slot info / look panel
     this.slots.forEach((s, i) => {
@@ -624,10 +662,11 @@ class SelectScene {
           ctx.fillStyle = col[keys[0]]; ctx.fillRect(sx, sy, h1, 10); ctx.fillStyle = col[keys[1]]; ctx.fillRect(sx + h1, sy, sw - h1, 10);
           if (k === s.palette) { ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = 2; ctx.strokeRect(sx - 2, sy - 2, sw + 4, 14); }
         }
-        if (!s.cpu) inkText(ctx, 'CONTROLS: ' + (s.modern ? 'MODERN' : 'CLASSIC') + '  (HP / click to swap)', px + 10, 230, 8, s.modern ? '#ff9adf' : '#9ff0ff', 'left', { lw: 2, italic: false });
+        if (s.remote) inkText(ctx, 'PLAYER: ' + this.net.oppTag(), px + 10, 230, 8, '#9ff0ff', 'left', { lw: 2, italic: false });
+        else if (!s.cpu) inkText(ctx, 'CONTROLS: ' + (s.modern ? 'MODERN' : 'CLASSIC') + '  (HP / click to swap)', px + 10, 230, 8, s.modern ? '#ff9adf' : '#9ff0ff', 'left', { lw: 2, italic: false });
         else inkText(ctx, 'CPU LEVEL ' + Options.difficulty, px + 10, 230, 8, '#c0c0c0', 'left', { lw: 2 });
         if (s.phase === 'ready') drawGraffiti(ctx, 'READY!', px + 93, 214, 26, { fill: ['#ffffff', '#7cff4a'], drips: false, rot: -0.08 });
-        else if (!this.sequential || i === this.active) {
+        else if (!s.remote && (!this.sequential || i === this.active)) {
           const r = this.okRect(i), hov = UI.hit(MenuInput.mouse, ...r);
           UI.plate(ctx, r[0], r[1], r[2], r[3], hov ? '#ffd23a' : '#ff3fa4', { slant: 6 });
           inkText(ctx, 'READY ▶', r[0] + r[2] / 2 + 2, r[1] + 8, 10, hov ? '#0b0710' : '#ffffff', 'center', { lw: hov ? 0 : 2 });
@@ -639,6 +678,12 @@ class SelectScene {
     let hint = 'ARROWS/WASD move • CONFIRM select • CANCEL back';
     if (s && s.phase === 'look') hint = '◀▶ costume • ▲▼ color • HP classic/modern • CONFIRM ready';
     if (s && s.cpu && s.phase === 'char') hint = 'Choose your opponent';
+    if (this.net) {
+      const a = this.slots[0], b = this.slots[1], ping = this.net.rtt ? '  •  PING ' + Math.round(this.net.rtt) + 'ms' : '';
+      if (a.phase === 'look') hint = '◀▶ costume • ▲▼ color • HP classic/modern • CONFIRM ready';
+      if (a.phase === 'ready') hint = b.phase === 'ready' ? 'STARTING...' : 'WAITING FOR ' + this.net.oppTag() + '...  (CANCEL to change)';
+      hint += ping;
+    }
     inkText(ctx, hint, UI_W / 2, 56, 8, '#c8c8d8', 'center', { lw: 2, italic: false });
     this.renderZoom(ctx);
     UI.backButton(ctx, null);
@@ -1579,13 +1624,14 @@ const HOWTO_PAGES = [
   { title: 'BATTLE DAMAGE & MODES', lines: [
     'Fighters wear the fight: sweat and dust under 65% health, bruises, cuts and torn clothes under 30%.',
     'Lose a round and the damage carries into the next one - on the 3D model AND the HUD portrait.',
-    'ARCADE: 5 fights and the final boss, Vanta the Black Sun. Continues are unlimited.',
+    'ARCADE: 10 levels - rivals, a bonus round, your shadow, the Enforcer and Vanta. No continues = secret level.',
     'SURVIVAL: endless one-round fights; health carries over (+20% heal). Vanta crashes every 10th fight.',
     'TIME ATTACK: six fights against the clock. A loss means a retry with a 10 second penalty.',
     'TEAM BATTLE: pick 3. The winner of each bout stays in with their health; first team wiped out loses.',
+    'ONLINE: host a match and share its code, or join an open one. A short input delay is set from your ping.',
     'TRAINING: pause (Enter/Esc) for hitbox display, frame data, dummy guard / parry / CPU settings.',
     'CREATE-A-FIGHTER: design a fighter, pick a style, specials, Super and Ultimate, edit combo routes,',
-    'then test it immediately in Training or Versus. Customs appear in every character select.' ] },
+    'then test it immediately in Training or Versus. Customs appear in every offline character select.' ] },
 ];
 class HowToScene {
   constructor() { this.page = 0; this.t = 0; this.remap = null; }
