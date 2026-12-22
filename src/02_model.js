@@ -20,19 +20,19 @@ const PARTS = {
   mouth: ['neutral', 'smirk', 'frown', 'fangs', 'grin', 'gritted', 'pout', 'open', 'smile', 'snarl', 'tongue', 'stern'],
   scar: ['none', 'eye', 'cheek', 'nose', 'cross', 'stitches', 'slash'],
   facialHair: ['none', 'stubble', 'goatee', 'beard', 'mustache'],
-  facePaint: ['none', 'warpaint', 'tiger', 'tears', 'kabuki', 'eyeblack', 'calavera'],
+  facePaint: ['none', 'warpaint', 'tiger', 'tears', 'kabuki', 'eyeblack', 'calavera', 'cracks'],
   hair: ['spiky', 'swept', 'ponytail', 'braid', 'twintails', 'mohawk', 'dreads', 'afro', 'bun', 'buzz', 'bald', 'long', 'slick', 'mane',
     'undercut', 'fauxhawk', 'pompadour', 'cornrows', 'topknot', 'spacebuns', 'bob', 'hime', 'wolf', 'curtains', 'messy', 'crop', 'shaggy', 'hightop',
     'sidepart', 'pixie', 'sidetail', 'twists', 'fringe', 'wild', 'tousled'],
-  headwear: ['none', 'headband', 'bandana', 'capback', 'snapback', 'beanie', 'durag', 'hood', 'shades', 'goggles', 'mask', 'luchamask', 'bucket', 'flatcap', 'hardhat'],
+  headwear: ['none', 'headband', 'bandana', 'capback', 'snapback', 'beanie', 'durag', 'hood', 'shades', 'goggles', 'mask', 'luchamask', 'bucket', 'flatcap', 'hardhat', 'horns'],
   weapon: ['none', 'sticks', 'cane'],
   top: ['none', 'gi', 'torngi', 'sleevelessgi', 'rolledgi', 'tank', 'tshirt', 'crop', 'bandage', 'hoodie', 'sportsbra', 'jersey', 'turtleneck', 'buttonup', 'qipao', 'mesh', 'harness', 'kimono', 'flannel', 'sweater'],
   outer: ['none', 'jacket', 'vest', 'coat', 'track', 'bomber', 'leather', 'varsity', 'haori', 'puffer', 'cape', 'denim', 'gakuran', 'parka', 'windbreaker'],
   bottom: ['gipants', 'kenpo', 'hakama', 'cargo', 'shorts', 'tights', 'jeans', 'trunks', 'tattered', 'fightshorts', 'sweats', 'baggy', 'skirt', 'camo', 'ripped', 'trackpants', 'leatherpants', 'plaidskirt'],
   belt: ['none', 'blackbelt', 'sash', 'leather', 'champ', 'rope', 'utility', 'chainbelt', 'mawashi'],
-  hands: ['none', 'wraps', 'gloves', 'fingerless', 'bracers', 'mma', 'tape', 'claws', 'gauntlets', 'boxing'],
+  hands: ['none', 'wraps', 'gloves', 'fingerless', 'bracers', 'mma', 'tape', 'claws', 'gauntlets', 'boxing', 'shackles'],
   feet: ['barefoot', 'tape', 'sneakers', 'boots', 'sandals', 'tabi', 'hightops', 'combat', 'wrestling', 'geta', 'zori', 'shinwraps', 'slides', 'skate'],
-  acc: ['none', 'scarf', 'necklace', 'beads', 'shoulderpad', 'armband', 'chain', 'headphones', 'dogtags', 'earrings', 'tattoo', 'spikecollar'],
+  acc: ['none', 'scarf', 'necklace', 'beads', 'shoulderpad', 'armband', 'chain', 'headphones', 'dogtags', 'earrings', 'tattoo', 'spikecollar', 'veins'],
 };
 const SKIN_TONES = [
   // natural, light -> dark
@@ -418,6 +418,17 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     ctx.fillStyle = '#1a1428';
     for (let i = 0; i < 4; i++) { const [x, y] = regPx(R, u0 + i * 0.09 * s, v0 + (i % 2) * 0.12); polyPath(ctx, [[x, y], [x + 4, y - 9], [x + 2, y - 2], [x + 7, y - 6], [x + 5, y + 3], [x + 1, y + 5]]); ctx.fill(); }
   };
+  const veins = (R, u0, v0, s = 1, n = 3) => { // glowing fissures in the skin, like cracks in cooling rock with light behind them
+    const vr = RNG(seed + R[0] * 3 + R[1] * 7 + Math.round(u0 * 100)), g = C.glow || '#3a9aff', core = shade(g, 0.4);
+    for (let k = 0; k < n; k++) {
+      let u = u0 + vr.range(-0.1, 0.1) * s, v = v0 + vr.range(-0.12, 0.12);
+      const pts = [[u, v]];
+      for (let i = 0; i < 5; i++) { u = clamp(u + vr.range(-0.08, 0.08) * s, 0.02, 0.98); v = clamp(v + (k % 2 ? 1 : -1) * vr.range(0.05, 0.11) * s, 0.02, 0.98); pts.push([u, v]); }
+      line(R, pts, rgba(g, 0.4), 3); line(R, pts, core, 1);
+      const b = pts[2], e = [clamp(b[0] + vr.range(-0.14, 0.14) * s, 0, 1), clamp(b[1] + vr.range(-0.1, 0.1), 0, 1)];   // a short side branch
+      line(R, [b, e], rgba(g, 0.35), 2); line(R, [b, e], core, 1);
+    }
+  };
   /* ---------------- fabric painters: every material gets its own surface cue */
   const celOver = (R, a = 0.3) => { // translucent cel pass that keeps a printed pattern visible
     rect(R, 0, 0, 0.2, 1, rgba('#1c0e34', a)); rect(R, 0.8, 0, 1, 1, rgba('#1c0e34', a));
@@ -620,6 +631,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     }
     if (bare && spec.scar === 'slash' && !spec.body.bust) bodySlash(R, 'torso');
     if (has('tattoo')) { tattoo(R, 0.62, 0.55); tattoo(R, 0.05, 0.5, 0.8); }
+    if (has('veins')) { veins(R, 0.32, 0.5, 1, 3); veins(R, 0.7, 0.45, 1, 3); veins(R, 0.5, 0.2, 0.8, 2); }
     if (top === 'sportsbra' || (bare && spec.body.bust && top !== 'mesh')) {
       rect(R, 0, 0.45, 1, 0.78, A); line(R, [[0, 0.45], [1, 0.45]], ink, 1);
       rect(R, 0.34, 0.78, 0.4, 1, A); rect(R, 0.6, 0.78, 0.66, 1, A);
@@ -820,6 +832,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
       if (top === 'harness') { rect(R, 0, 0.6, 1, 0.68, '#2a1c1c'); line(R, [[0, 0.6], [1, 0.6]], ink, 1); }
       if (top === 'buttonup') { clipReg(R); rect(R, 0, 0, 0.36, 1, P); rect(R, 0.64, 0, 1, 1, P); rect(R, 0, 0, 0.12, 1, celShadow(P, 0.35)); rect(R, 0.88, 0, 1, 1, celShadow(P, 0.35)); line(R, [[0.36, 0], [0.36, 1]], ink, 1); line(R, [[0.64, 0], [0.64, 1]], ink, 1); ctx.restore(); }
       if (has('tattoo')) tattoo(R, 0.7, 0.3, 0.7);
+      if (has('veins')) veins(R, 0.5, 0.5, 0.8, 3);
     } else if (top === 'flannel') {
       tartan(R, P, flannelDark, A); celOver(R, 0.3); foldsOver(R, 3, 0.3);
       seamL(R, [[0.475, 0], [0.475, 1]], celShadow(P, 0.6)); for (let v = 0.2; v < 1; v += 0.3) button(R, 0.5, v, '#efe8da');
@@ -986,6 +999,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
       line(R, [[0.2, 0.55], [0.24, 0.3]], rgba(skinSh, 0.6), 1);
     }
     if (has('tattoo')) tattoo(R, 0.25, 0.35);
+    if (has('veins')) veins(R, 0.5, 0.5, 1, 3);
     if (upperV != null && top === 'mesh' && !SLEEVED) mesh(R);
     else if (upperV != null) {
       const v0 = upperV;
@@ -1015,6 +1029,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     skin(R);
     line(R, [[0.4, 0.9], [0.45, 0.4]], skinSh, 1);
     if (has('tattoo')) tattoo(R, 0.3, 0.55, 0.8);
+    if (has('veins')) veins(R, 0.5, 0.5, 1, 2);
     if (foreSleeve && top === 'mesh' && !SLEEVED) mesh(R, 0.12, 1);
     else if (foreSleeve) {
       clipV(R, 0.12, 1, () => sleeveMat(R));
@@ -1100,6 +1115,7 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
         const [px, py] = regPx(R, 0.7, 0.78); ctx.fillStyle = shade(S, -0.18); ctx.fillRect(px - 5, py - 4, 10, 8); stitch(R, [[0.66, 0.74], [0.74, 0.74], [0.74, 0.82], [0.66, 0.82], [0.66, 0.74]], fray, 2);   // stitched patch
       }
       if (has('tattoo') && bottom !== 'tattered') tattoo(R, 0.3, 0.4, 0.9);
+      if (has('veins')) veins(R, 0.5, 0.45, 1, 2);
     }
   }
   {
@@ -1587,6 +1603,21 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
   if (spec.facePaint === 'tears') { ctx.fillStyle = C.accent; for (const s of [-1, 1]) { ctx.fillRect(cx + s * 10 - (s < 0 ? 1 : 0), ey + 3, 1, 7); ctx.fillRect(cx + s * 10 - (s < 0 ? 2 : 0), ey + 8, 2, 2); } }
   if (spec.facePaint === 'kabuki') { ctx.fillStyle = C.accent; for (const s of [-1, 1]) for (let i = 0; i < 7; i++) ctx.fillRect(cx + s * (12 + i) - (s < 0 ? 1 : 0), ey - 1 - i, 1, 2); ctx.fillRect(cx - 1, ey - 11, 2, 4); }
   if (spec.facePaint === 'eyeblack') { ctx.fillStyle = '#1a1418'; for (const s of [-1, 1]) ctx.fillRect(cx + s * 10 - 4, ey + 4, 8, 2); }
+  if (spec.facePaint === 'cracks') { // the face is splitting along old fault lines, and something bright is underneath
+    const g = C.glow || '#3a9aff', core = shade(g, 0.45);
+    const crack = (pts, w = 1) => {
+      for (const [col, sz] of [[rgba(g, 0.4), w + 2], [core, w]]) {
+        ctx.fillStyle = col;
+        for (let k = 0; k < pts.length - 1; k++) {
+          const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1;
+          for (let i = 0; i <= n; i++) ctx.fillRect(Math.round(lerp(x0, x1, i / n) - sz / 2 + 0.5), Math.round(lerp(y0, y1, i / n) - sz / 2 + 0.5), sz, sz);
+        }
+      }
+    };
+    crack([[cx - 9, ey + 3], [cx - 12, ey + 7], [cx - 11, ey + 11], [cx - 14, ey + 15]]); crack([[cx - 12, ey + 7], [cx - 16, ey + 9]]);
+    crack([[cx + 9, ey + 3], [cx + 13, ey + 6], [cx + 12, ey + 11], [cx + 15, ey + 16]]); crack([[cx + 12, ey + 11], [cx + 9, ey + 14]]);
+    crack([[cx + 2, ey - 24], [cx - 1, ey - 19], [cx + 1, ey - 15], [cx - 1, ey - 11]]); crack([[cx - 1, ey - 19], [cx - 5, ey - 22]]);
+  }
   if (spec.facePaint === 'calavera') {
     ctx.fillStyle = '#2a1a2a'; ctx.fillRect(cx - 1, ey + 5, 3, 3);
     const [, mY] = P(0, 0.33); ctx.fillStyle = ink; ctx.fillRect(cx - 6, Math.round(mY), 12, 1); for (let i = -3; i <= 3; i++) ctx.fillRect(cx + i * 2, Math.round(mY) - 2, 1, 5);

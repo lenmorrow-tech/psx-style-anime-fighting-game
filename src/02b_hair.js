@@ -123,6 +123,21 @@ function blobGeo(g, c, rx, ry, rz, reg, o = {}) {
  * Build hair + headwear onto J.head. `chain` is buildExtras' dangle-chain factory.
  * Returns nothing; adds meshes through `add`.
  */
+/** a curved, tapering horn: rings swept along pts with a growth ridge every other ring, closing to a point */
+function hornGeo(g, pts, r0, reg, sides = 6) {
+  const n = pts.length, Y = new THREE.Vector3(0, 1, 0);
+  let prev = null;
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    if (i === n - 1) { const tp = g.v(p.x, p.y, p.z, uvOf(reg, 0.5, 1)); for (let k = 0; k < sides; k++) g.tri(prev[k + 1], prev[k], tp); break; }
+    const d = pts[i + 1].clone().sub(p).normalize(), q = new THREE.Quaternion().setFromUnitVectors(Y, d);
+    const r = r0 * Math.pow(1 - i / (n - 1), 0.8) * (i % 2 ? 0.93 : 1.05), ring = [];
+    for (let k = 0; k <= sides; k++) { const a = k / sides * TAU, v = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.85).applyQuaternion(q).add(p); ring.push(g.v(v.x, v.y, v.z, uvOf(reg, k / sides, i / (n - 1)))); }
+    if (prev) for (let k = 0; k < sides; k++) g.quad(prev[k + 1], prev[k], ring[k], ring[k + 1]);
+    else { const c = g.v(p.x, p.y, p.z, uvOf(reg, 0.5, 0)); for (let k = 0; k < sides; k++) g.tri(ring[k], ring[k + 1], c); }
+    prev = ring;
+  }
+}
 function buildHair(spec, C, D, HD, J, add, chain, seed) {
   const rng = RNG(seed * 17 + 3);
   const g = new GB();            // hair locks & cap (single mesh, outlined)
@@ -761,6 +776,15 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
     dome(0.66, 1.14, 1.17, REG.accent, { peak: -0.08, tf: a => 0.66 + (Math.cos(a) > 0.3 ? -0.01 : 0.02), bump: (a, f) => f * 0.1 * Math.max(0, Math.cos(a)) ** 1.5 });
     band(0.645, 0.685, 1.14, REG.accent);
     brim(0, 0.668, 0.075, 0.08, 1.15, REG.accent, 0.42);
+  }
+  if (hw === 'horns') { // two thick horns out of the temples: out, up, then swept back, ridged like old bone
+    const hg = new GB();
+    for (const sd of [-1, 1]) {
+      const base = S(dAT(sd * 0.95, 0.73), 0.96);
+      const offs = [[0, 0, 0], [0.034, 0.028, 0.004], [0.064, 0.066, -0.006], [0.08, 0.112, -0.028], [0.082, 0.152, -0.058], [0.072, 0.184, -0.094], [0.054, 0.2, -0.13]];
+      hornGeo(hg, offs.map(([x, y, z]) => _HV(base.x + sd * x * 1.3, base.y + y * 1.4, base.z + z * 1.3)), 0.038, REG.metal, 7);
+    }
+    g.merge(hg);
   }
   if (hw === 'beanie') {
     dome(0.64, 1.13, 1.28, REG.accent, { peak: 0.04 });

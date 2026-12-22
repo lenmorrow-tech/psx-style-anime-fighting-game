@@ -4,7 +4,7 @@
    style + stats + moveset. Create-a-Fighter produces the same structure.
    ========================================================================== */
 
-const BOSS_STYLES = ['boss', 'architect'];   // the bosses' own styles: not offered in Create-a-Fighter
+const BOSS_STYLES = ['boss', 'architect', 'abyss'];   // the bosses' own styles: not offered in Create-a-Fighter
 const DEFAULT_CHAINS = { LP: ['LP', 'MP', 'LK', 'MK'], LK: ['LP', 'MP', 'LK', 'MK'], MP: ['HP', 'HK'], MK: ['HP', 'HK'], HP: [], HK: [] };
 const DEFAULT_SC = { LP: true, MP: true, HP: true, LK: true, MK: true, HK: false };
 const STYLE_STATS = {
@@ -27,6 +27,9 @@ const STYLE_STATS = {
   wingchun: { hp: 970, walkF: 0.045, walkB: 0.038, dashF: 15, dashFv: 0.11, dashB: 17, dashBv: 0.08, jvy: 0.168, jvx: 0.048, grav: 0.009, def: 1.02, pw: 0.98 },
   savate: { hp: 990, walkF: 0.047, walkB: 0.039, dashF: 15, dashFv: 0.112, dashB: 17, dashBv: 0.082, jvy: 0.178, jvx: 0.055, grav: 0.0091, def: 1.01, pw: 1 },
   escrima: { hp: 960, walkF: 0.046, walkB: 0.039, dashF: 15, dashFv: 0.115, dashB: 16, dashBv: 0.084, jvy: 0.176, jvx: 0.054, grav: 0.0092, def: 1.03, pw: 0.99 },
+  silat: { hp: 950, walkF: 0.05, walkB: 0.042, dashF: 14, dashFv: 0.12, dashB: 15, dashBv: 0.088, jvy: 0.178, jvx: 0.056, grav: 0.0094, def: 1.03, pw: 0.98 },
+  kalari: { hp: 990, walkF: 0.047, walkB: 0.04, dashF: 15, dashFv: 0.115, dashB: 16, dashBv: 0.085, jvy: 0.182, jvx: 0.055, grav: 0.0092, def: 1.0, pw: 1.0 },
+  abyss: { hp: 1350, walkF: 0.038, walkB: 0.032, dashF: 18, dashFv: 0.1, dashB: 18, dashBv: 0.08, jvy: 0.168, jvx: 0.05, grav: 0.0088, def: 0.86, pw: 1.12 },
   boss: { hp: 1400, walkF: 0.04, walkB: 0.034, dashF: 18, dashFv: 0.1, dashB: 18, dashBv: 0.08, jvy: 0.17, jvx: 0.05, grav: 0.0086, def: 0.85, pw: 1.12 },
   architect: { hp: 1320, walkF: 0.041, walkB: 0.034, dashF: 18, dashFv: 0.1, dashB: 18, dashBv: 0.08, jvy: 0.17, jvx: 0.05, grav: 0.0088, def: 0.87, pw: 1.1 },
 };
@@ -356,6 +359,42 @@ const ROSTER = [
     super: 'bagyoStorm', ultimate: 'rattanMonsoon', theme: 'tala', stage: 'jeepney',
   },
   {
+    id: 'kirana', name: 'KIRANA', full: "Kirana 'Harimau' Wijaya", title: 'Canal Tiger', style: 'silat', origin: 'Jakarta, Indonesia', color: '#ff9a1a',
+    bio: 'Kirana runs the night-market stall her father left her on Kali Besar and trains harimau silat on the canal bank after closing, low in the mud the way her guru taught her. Tourists film her. The collectors who come round for protection money don\u2019t film anything.',
+    quotes: ['Low like the tiger. You never saw me coming.', 'Jakarta traffic hits harder than you.', 'Pay first. Then fall.'],
+    spec: { body: { build: 'athletic', bust: 1, height: 0.95 }, face: 'heart', eyes: 'cat', brows: 'straight', mouth: 'smirk', scar: 'none', hair: 'braid', headwear: 'bandana',
+      top: 'sleevelessgi', outer: 'none', bottom: 'baggy', belt: 'sash', hands: 'wraps', feet: 'barefoot', acc1: 'earrings' },
+    colors: { skin: '#b5844f', hair: '#14100c', eye: '#3a2010', primary: '#16141a', secondary: '#16141a', accent: '#c8102e', outer: '#3a2a1a', wrap: '#d8b070', metal: '#d8a400', glow: '#ff9a1a' },
+    costumes: [{ name: 'Night Market' },
+      { name: 'Perguruan', spec: { top: 'gi', bottom: 'gipants', belt: 'sash', headwear: 'headband' }, colors: { primary: '#16141a', secondary: '#16141a', accent: '#ffd23a' } },
+      { name: 'Ojol Shift', spec: { top: 'tshirt', outer: 'windbreaker', bottom: 'trackpants', feet: 'sneakers', headwear: 'none', hair: 'ponytail' }, colors: { primary: '#f2efe6', outer: '#16a030', secondary: '#16141a', accent: '#16a030' } }],
+    palettes: [{}, { primary: '#c8102e', secondary: '#16141a', accent: '#ffd23a', glow: '#ff5a1a' }, { primary: '#f2efe6', secondary: '#f2efe6', accent: '#c8102e', glow: '#ffffff' },
+      { primary: '#0a3a2a', secondary: '#0a1a14', accent: '#ffd23a', glow: '#5ad000' }, { primary: '#3a1a5a', secondary: '#16141a', accent: '#ff9a1a', glow: '#c040ff' },
+      { primary: '#0047ab', secondary: '#16141a', accent: '#f2efe6', glow: '#00c8ff' }, { primary: '#5a2410', secondary: '#2a140c', accent: '#ffb040', glow: '#ffb040' },
+      { primary: '#e0008a', secondary: '#16141a', accent: '#16141a', glow: '#ff3fa4' }],
+    normals: {}, cmd: [{ input: '6MK', id: 'stepKick' }],
+    specials: [{ id: 'harimauPounce', input: '236P', modern: 'F' }, { id: 'cakarLangit', input: '623P', modern: 'D' }, { id: 'guntingan', input: '214K', modern: 'N' }, { id: 'elakan', input: '214P', modern: 'B' }],
+    super: 'amukanHarimau', ultimate: 'rajaRimba', theme: 'kirana', stage: 'kalibesar',
+  },
+  {
+    id: 'tejas', name: 'TEJAS', full: 'Tejas Menon', title: 'The Lion of the Pit', style: 'kalari', origin: 'Kochi, India', color: '#ff7a1a',
+    bio: 'Eleven years in a kalari pit outside Kochi: oil on the skin, red earth underfoot, and the old marma charts on the wall. His gurukkal sent him to the city to find out whether the vital-point strikes still work on people who hit back. So far they do.',
+    quotes: ['Seven points. I only needed three.', 'The pit taught me patience. You taught me nothing.', 'Breathe. You will need it later.'],
+    spec: { body: { build: 'toned', height: 1.02 }, face: 'chiseled', eyes: 'stern', brows: 'heavy', mouth: 'stern', scar: 'none', facialHair: 'mustache', hair: 'topknot', headwear: 'none',
+      top: 'none', outer: 'none', bottom: 'trunks', belt: 'sash', hands: 'none', feet: 'barefoot', acc1: 'armband', acc2: 'necklace' },
+    colors: { skin: '#7a4730', hair: '#0e0a08', eye: '#2a1810', primary: '#a80c1e', secondary: '#a80c1e', accent: '#f2efe6', outer: '#d8c8a0', wrap: '#f2efe6', metal: '#d8a400', glow: '#ffc24a' },
+    costumes: [{ name: 'Kacha' },
+      { name: 'Mundu', spec: { bottom: 'hakama', belt: 'sash', top: 'none' }, colors: { primary: '#f2efe6', secondary: '#f2efe6', accent: '#d8a400' } },
+      { name: 'Ferry Night', spec: { top: 'buttonup', bottom: 'jeans', feet: 'sandals', acc2: 'none' }, colors: { primary: '#f2efe6', secondary: '#2a3a5a', accent: '#d8a400' } }],
+    palettes: [{}, { primary: '#f2efe6', secondary: '#f2efe6', accent: '#a80c1e', glow: '#ffffff' }, { primary: '#16141a', secondary: '#16141a', accent: '#d8a400', glow: '#ffd23a' },
+      { primary: '#0a3a6a', secondary: '#0a3a6a', accent: '#f2efe6', glow: '#00c8ff' }, { primary: '#ff7a1a', secondary: '#ff7a1a', accent: '#16141a', glow: '#ff7a1a' },
+      { primary: '#0e4a22', secondary: '#0e4a22', accent: '#d8a400', glow: '#5ad000' }, { primary: '#5a0a5a', secondary: '#5a0a5a', accent: '#ffd23a', glow: '#c040ff' },
+      { primary: '#2a2a30', secondary: '#2a2a30', accent: '#c8c8d0', glow: '#ffffff', hair: '#d8d0c0' }],
+    normals: {}, cmd: [{ input: '6HK', id: 'axeKick' }],
+    specials: [{ id: 'gajaCharge', input: '236P', modern: 'F' }, { id: 'mayilAscent', input: '623K', modern: 'D' }, { id: 'simhaLeap', input: '214K', modern: 'N' }, { id: 'sarpaCoil', input: '214P', modern: 'B' }],
+    super: 'marmaBarrage', ultimate: 'ankathattu', theme: 'tejas', stage: 'kochi',
+  },
+  {
     id: 'vanta', name: 'VANTA', full: 'Vanta, the Black Sun', title: 'Final Boss', style: 'boss', origin: 'The Eclipse', color: '#ff2a4a', boss: true,
     bio: 'Ruler of the underground circuit. They say he has never been knocked down. They say a lot of things.',
     quotes: ['Kneel. The sun has set on you.', 'You were a rumor. Now you are a lesson.', 'Every king needs a footstool.'],
@@ -386,11 +425,31 @@ const ROSTER = [
     specials: [{ id: 'rebarLance', input: '236P', modern: 'N' }, { id: 'pillarRise', input: '623P', modern: 'D' }, { id: 'wreckingSwing', input: '214K', modern: 'B' }, { id: 'hostileTakeover', input: '63214P', modern: 'F' }],
     super: 'wreckingBall', ultimate: 'demolitionOrder', theme: 'magna', stage: 'tower', aura: '#ffc400',
   },
+  {
+    id: 'zoraku', name: 'ZORAKU', full: 'Zoraku, the Abyss', title: 'Hidden Boss', style: 'abyss', origin: 'The Abyss beneath the city', color: '#3a7aff', boss: true, hiddenBoss: true,
+    bio: 'Magna\u2019s crews drilled her deepest foundation straight through the floor of a drowned shrine. The divers who came back up never spoke again. Something else came up after them, and it has been walking the bottom of the city ever since, pulling down anyone who ever stood on top of it.',
+    quotes: ['Down. Everyone goes down.', 'The water remembers your name.', 'I was here before your city. I will be here after it.'],
+    spec: { body: { build: 'muscular', height: 1.14, shoulders: 1.12 }, face: 'gaunt', eyes: 'glowing', brows: 'angry', mouth: 'fangs', scar: 'none', facePaint: 'cracks', hair: 'long', headwear: 'horns',
+      top: 'none', outer: 'none', bottom: 'hakama', belt: 'chainbelt', hands: 'shackles', feet: 'barefoot', acc1: 'veins', acc2: 'none' },
+    colors: { skin: '#2a2e3a', hair: '#0b0e1a', eye: '#9ae8ff', primary: '#0b0d16', secondary: '#0b0d16', accent: '#1e4fd0', outer: '#0e1226', metal: '#4a4e5a', glow: '#3a9aff', wrap: '#1a1d26' },
+    costumes: [{ name: 'Risen' }, { name: 'Drowned Shroud', spec: { outer: 'cape' }, colors: { outer: '#0a0c14', accent: '#1e4fd0' } }],
+    palettes: [{}, { glow: '#a040ff', eye: '#d8a0ff', accent: '#6a1ad0', skin: '#2e2a3a' }, { glow: '#3aff8a', eye: '#b0ffd0', accent: '#0a8a4a', skin: '#28322e' },
+      { glow: '#ffffff', eye: '#ffffff', accent: '#8a8a9a', skin: '#3a3a40', hair: '#d8d8e0' }, { glow: '#ffb020', eye: '#ffe0a0', accent: '#c87a0a', skin: '#3a2e28', metal: '#8a6a2a' },
+      { glow: '#ff2a3a', eye: '#ff8a8a', accent: '#a80c1e', skin: '#2e2628' }, { glow: '#00e8ff', eye: '#c0ffff', accent: '#0a8aa0', skin: '#1e2a30' },
+      { glow: '#3a9aff', eye: '#9ae8ff', accent: '#1e4fd0', skin: '#5a6070', hair: '#e8e8f0' }],
+    normals: {}, cmd: [{ input: '6HP', id: 'hammerOH' }, { input: '6HK', id: 'axeKick' }],
+    specials: [{ id: 'soulLantern', input: '236P', modern: 'N' }, { id: 'graveRise', input: '623P', modern: 'D' }, { id: 'wraithStep', input: '214K', modern: 'B' }, { id: 'drownedGrip', input: '63214P', modern: 'F' },
+      { id: 'abyssGeyser', input: '214P' }],
+    super: 'abyssalTide', ultimate: 'abyssCalls', theme: 'zoraku', stage: 'abyss', aura: '#2a6aff', auraKind: 'abyss',
+  },
 ];
 const ROSTER_BY_ID = {}; ROSTER.forEach(r => (ROSTER_BY_ID[r.id] = r));
 
 /* taunt lines (shown in a speech bubble; HP+HK or the taunt key, plus a direction for the other three taunts) */
 const TAUNT_LINES = {
+  kirana: ['Low. Lower. Too slow.', 'Come closer, the tiger is hungry.', 'My stall closes at two. Hurry up.', 'You walk like a tourist on the canal.', 'Ayo! Ayo! Is that it?', 'The mud likes you. Stay down.'],
+  tejas: ['Breathe. Slowly. You are going to need it.', 'Seven points. I see all of them.', 'The pit is patient. So am I.', 'My gurukkal is watching. Disappointing him is not an option.', 'Strike. I will wait.', 'Lion stance. Your move.'],
+  zoraku: ['Down.', 'The water is waiting for you.', 'Every one of them sounded like you, at the end.', 'Your city stands on my roof.', 'Kneel. It is shorter that way.', 'Closer. Let me see your face.'],
   hayato: ['Come on. Show me.', 'Is that all you brought?', 'I have not even warmed up.', 'Hit me. I dare you.', 'You fight like a tourist.', 'Go home. Sleep it off.'],
   volt: ['Catch me if you can!', 'Too slow! Zap!', 'Fully charged. You?', 'Chat says you are lagging.', 'Like and subscribe. Or lose.', 'That was a highlight. For me.'],
   grimm: ['Come here. Hug time!', 'Ha! Hit harder!', 'Closer. I do not bite. Much.', 'Bears do this for fun.', 'Again! I barely felt it!', 'You are small. I like small.'],

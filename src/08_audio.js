@@ -318,6 +318,29 @@ const THEMES = {
     bass: 'c.c.cc.cc.c.cc7c', bassKind: 'dist', comp: 'x-------x-------', compInst: 'choir', stab: 'x.....x...x.....', stabLow: true, pad: true,
     lead: ['o...n.o.r...o...', 'k...j...h...f...', 'e.f.h.j.k...j.h.', 'n.......o.......', 'o...n.o.r.t.r...', 'o...m.k.j...h...', 'f.h.j.k.n.k.j.h.', 'n...k...n...o...'], leadKind: 'square',
     bells: 'x.......x.......', arr: ['dbcsB', 'dbclsB', 'dbclspB', 'dbclB'] },
+  zoraku: { bpm: 150, swing: 0, root: 37, prog: [[0, 'm'], [1, 'M'], [0, 'm'], [-2, 'm'], [0, 'm'], [1, 'M'], [3, 'dim'], [1, 'M']],   // the hidden boss: taiko-heavy kicks on a phrygian half-step, a drowned choir, a reese growling underneath and a cold sine floating over it
+    drums: { k: 'x..x..x.x...x...|x..x..x.x..x.xx.', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', gs: '..........x.....', p: 'x..x..x...x.x...' },
+    bass: 'c..c..c.c...7.c.', bassKind: 'reese', comp: 'x-------x-------', compInst: 'choir', stab: 'x.....x.........', stabLow: true, pad: true,
+    eerie: 'c-------k-------',
+    lead: ['o...m...k...j...', 'k...j...h...f...', 'o.p.o.k.j...h...', 'f.h.f.d.c-------'], leadKind: 'square',
+    arr: ['dbcpE', 'dbclsE', 'dbclsp', 'dbclspE'] },
+  kirana: { bpm: 136, swing: 0.06, root: 44, prog: [[0, 'm'], [0, 'm'], [-4, 'M'], [-2, 'M'], [0, 'm'], [1, 'M'], [-4, 'M'], [-5, 'sus']],   // night market: a gamelan figure in pelog over a broken breakbeat, a pluck lead, and a gong every four bars
+    drums: { k: 'x.....x...x.....|x.....x.x.x....x', s: '....x..x.x..x...|....x.......x.x.', h: 'x.xxx.x.x.xxx.x.', gs: '.......x......x.', p: '..x..x....x..x..' },
+    bass: 'c.....c...a.c.f.', bassKind: 'funk', comp: '', stab: 'x.........x.....',
+    gamelan: ['c.f.j.k.o.k.j.f.', 'd.f.j.f.d.c.f.j.', 'k.j.f.d.c.d.f.j.', 'o.r.p.o.k.j.k.o.'], gong: 4,
+    lead: ['o...p.o.k...j...', 'k.j.f.d.c.......', 'f.j.k.o.p.o.k.j.', 'o.......r...p...'], leadKind: 'pluck',
+    arr: ['dbGO', 'dbGlO', 'dbGlsO', 'dbGlsO'] },
+  tejas: { bpm: 126, swing: 0.04, root: 43, prog: [[0, 'M'], [1, 'M'], [0, 'M'], [-4, 'M'], [0, 'M'], [1, 'M'], [5, 'm'], [0, 'sus']],   // sunset at the nets: rolling chenda-style hand drums, a drone, and a pluck melody in a double-harmonic scale
+    drums: { k: 'x.......x..x....', s: '....x.......x...', h: '..x...x...x...x.', gs: '.x.x...x.x.x....', p: 'x.xxx.xxx.xxx.xx' },
+    bass: 'c.......c..c....', bassKind: 'upright', comp: 'x---------------', compInst: 'pad', pad: true,
+    lead: ['o.n.o.p.s.p.o...', 'n.k.j.h.g.d.c...', 'c.d.g.h.j.k.n.o.', 'p.o.n.k.j.h.g.d.'], leadKind: 'pluck',
+    arr: ['dpl', 'dbpl', 'dbcpl', 'dbcl'] },
+  opening: { bpm: 140, swing: 0, root: 42, prog: [[0, 'm'], [-4, 'M'], [-2, 'M'], [-5, 'sus']],   // the intro: a cold open of pad and bells, drums slam in on the first cut, the abyss phrase drops them again, then everything for the logo
+    drums: { k: 'x...x...x...x.x.|x...x..xx...x...', s: '....x.......x...|....x.......x.xx', h: 'x.x.x.x.x.x.x.x.', gs: '..x.....x.....x.' },
+    bass: 'c.c.c..cc.c.c.7.', bassKind: 'dist', comp: 'x.......x.......', compInst: 'stab', stab: 'x..x..x...x.....', stabLow: true, pad: true, bells: 'x.......x.......',
+    eerie: 'c-------a-------',
+    lead: ['o...o.r.t...r.o.', 'm...k.j.h.......', 'j...k.m.o...r...', 't...r...o...m...'], leadKind: 'square',
+    arr: ['pEB', 'dbcl', 'dbcls', 'bpEB', 'dbclsB'] },
   vs: { bpm: 120, swing: 0, root: 45, prog: [[0, 'm'], [1, 'M']],
     drums: { k: 'x...x...x...x...', s: '', h: '..x...x...x...x.', gs: '' }, bass: 'c...c...c...c...', bassKind: 'dist', comp: '', stab: 'x...............', arr: ['dbs'] },
 };
@@ -364,7 +387,7 @@ const Music = {
     // drums
     if (has('d')) {
       const k = this.pat(d.drums.k, bar), sn = this.pat(d.drums.s, bar), h = this.pat(d.drums.h, bar), gs = this.pat(d.drums.gs, bar), p = this.pat(d.drums.p, bar);
-      if (k[s] === 'x') Inst.kick(out, t, d.id === 'boss' || d.id === 'magna' ? 1.1 : 1);
+      if (k[s] === 'x') Inst.kick(out, t, d.id === 'boss' || d.id === 'magna' || d.id === 'zoraku' ? 1.15 : 1);
       const fill = lastBar && s >= 12 && (phraseIdx % 2 === 1);
       if (sn[s] === 'x' || (fill && (s % 1 === 0) && (s % 2 === 0 || d.bpm > 120))) Inst.snare(out, t, fill ? 0.6 + (s - 12) * 0.1 : 0.9);
       else if (gs[s] === 'x') Inst.snare(out, t, 0.25, 0.6, 0);
@@ -400,6 +423,8 @@ const Music = {
     if (has('s') && d.stab && d.stab[s] === 'x') Inst.stab(out, t, d.stabLow ? voicing.map(n => n - 12) : voicing.map(n => n + 12), sd * 1.3, d.stabLow ? 1.2 : 0.8, d.stabLow ? 0.7 : 1);
     if (has('p') && d.pad && s === 0) Inst.pad(out, t, voicing, sd * 16, 0.7, d.id === 'boss');
     if (has('B') && d.bells && d.bells[s] === 'x' && bar % 2 === 0) Inst.bell(out, t, cRoot + 24, 0.55);   // a tower bell on the downbeat
+    if (has('G') && d.gamelan) { const line = d.gamelan[bar % d.gamelan.length], ch = line[s]; if (ch && ch !== '.' && ch !== '-') Inst.bell(out, t, d.root + 12 + B36(ch), s % 4 === 0 ? 0.5 : 0.36); }   // metallophone figure
+    if (has('O') && d.gong && s === 0 && bar % d.gong === 0) { Inst.bell(out, t, d.root - 12, 1.1); Inst.bell(out, t, d.root, 0.5); }   // the big gong closing each cycle
     if (has('E') && d.eerie) { const ch = d.eerie[s]; if (ch && ch !== '.' && ch !== '-') { let len = 1; while (d.eerie[s + len] === '-') len++; Inst.lead(out, t, d.root + 24 + B36(ch) - 12, sd * len, 0.9, 'eerie'); } }
     // lead melody (relative to key root)
     if (has('l') && d.lead) {
@@ -412,7 +437,7 @@ const Music = {
     if (lastBar && s === 8 && phraseIdx % 2 === 1 && d.bpm > 100) Inst.riser(out, t, sd * 8, 0.35);
   },
 };
-THEMES.boss.id = 'boss'; THEMES.magna.id = 'magna';
+THEMES.boss.id = 'boss'; THEMES.magna.id = 'magna'; THEMES.zoraku.id = 'zoraku';
 
 /* ============================================================ SFX */
 const SFX = {

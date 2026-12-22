@@ -233,9 +233,38 @@ const STYLES = {
     idle(P, t) { const ph = t * TAU / 90, b = Math.sin(ph); Pose.root(P, 0, Math.abs(b) * 0.008, 0); Pose.add(P, 'chest', b * 2, 0, 0); Pose.add(P, 'lFore', b * 5, 0, 0); Pose.add(P, 'lHand', -b * 8, 0, 0); Pose.add(P, 'head', 0, Math.sin(ph * 0.5) * 4, Math.sin(ph * 0.5) * 3); },
     walk: { period: 36, stride: 0.1, lift: 0.025 }, jumpFlip: false,
   },
+  silat: {
+    // Harimau silat: almost sitting on the floor, the weight sunk into the back leg, both hands clawed and weaving in front like a tiger's paws
+    stance: { root: [0, -0.24, 0], hips: [18, -30, 0], spine: [10, 0, 0], chest: [8, -10, 0], neck: [-6, 6, 0], head: [-22, 22, 0],
+      lArm: [-48, 30, 26], lFore: [-74, 0, 0], lHand: [40, 0, 0], rArm: [-22, 26, -36], rFore: [-112, 0, 0], rHand: [40, 0, 0],
+      ikL: [0.24, 0, 0.26], ikR: [-0.2, 0, -0.22], lFoot: [0, 22, 0], rFoot: [0, 52, 0] },
+    // bunga: the hands never stop flowing, and the body sways low from side to side
+    idle(P, t) { const ph = t * TAU / 56, s = Math.sin(ph), c = Math.cos(ph); Pose.root(P, s * 0.03, Math.abs(c) * 0.012, 0); P[P_IKL + 1] += Math.abs(c) * 0.01; Pose.add(P, 'hips', 0, s * 6, 0);
+      Pose.add(P, 'lArm', s * 10, c * 8, 0); Pose.add(P, 'lFore', c * 12, 0, 0); Pose.add(P, 'lHand', s * 18, 0, c * 10); Pose.add(P, 'rArm', -c * 8, s * 6, 0); Pose.add(P, 'rHand', -s * 16, 0, 0); Pose.add(P, 'head', 0, -s * 5, 0); },
+    walk: { period: 24, stride: 0.1, lift: 0.03 }, jumpFlip: true,
+  },
+  kalari: {
+    // Simha vadivu, the lion: a long forward lunge, torso upright, lead palm open at chest height, rear hand cocked at the hip
+    stance: { root: [0, -0.15, 0], hips: [4, -34, 0], spine: [0, 0, 0], chest: [-2, -10, 0], neck: [2, 8, 0], head: [-8, 30, 0],
+      lArm: [-70, 30, 12], lFore: [-34, 0, 0], lHand: [44, 0, 0], rArm: [-12, 24, -30], rFore: [-96, 0, 0], rHand: [36, 0, 0],
+      ikL: [0.08, 0, 0.32], ikR: [-0.1, 0, -0.26], lFoot: [0, 10, 0], rFoot: [0, 60, 0] },
+    // the breath of a kalari pit: slow and deep, the lead hand drawing a small circle as the weight rocks forward and back
+    idle(P, t) { const ph = t * TAU / 64, s = Math.sin(ph), c = Math.cos(ph); Pose.root(P, 0, Math.abs(s) * 0.01, s * 0.02); Pose.add(P, 'chest', s * 3, 0, 0); Pose.add(P, 'lArm', s * 6, c * 6, 0); Pose.add(P, 'lHand', c * 12, 0, 0); Pose.add(P, 'rFore', s * 6, 0, 0); },
+    walk: { period: 26, stride: 0.11, lift: 0.04 }, jumpFlip: true,
+  },
+  abyss: {
+    // Drowned Fist: hunched and heavy, the lead claw hanging low and open, the other arm dead at his side; he watches you from under his brow
+    stance: { root: [0, -0.1, 0], hips: [10, -24, 0], spine: [10, 0, 0], chest: [14, -10, 0], neck: [-4, 8, 0], head: [-18, 16, 0],
+      lArm: [-42, 22, 30], lFore: [-46, 0, 0], lHand: [36, 0, 0], rArm: [8, 4, -22], rFore: [-24, 0, 0], rHand: [20, 0, 0],
+      ikL: [0.16, 0, 0.2], ikR: [-0.16, 0, -0.18], lFoot: [0, 18, 0], rFoot: [0, 36, 0] },
+    // slow heavy breathing; every few seconds the head jerks sideways, as if something moved inside him
+    idle(P, t) { const ph = t * TAU / 84, b = Math.sin(ph); Pose.root(P, 0, Math.abs(b) * 0.012, 0); Pose.add(P, 'chest', b * 4, 0, 0); Pose.add(P, 'lArm', 0, 0, b * 4); Pose.add(P, 'rArm', 0, 0, -b * 3); Pose.add(P, 'lHand', b * 10, 0, 0);
+      const tw = ((t % 170) + 170) % 170; if (tw < 8) Pose.add(P, 'head', 0, Math.sin(tw * 1.9) * 12, Math.sin(tw * 2.3) * 9); },
+    walk: { period: 46, stride: 0.08, lift: 0.015 }, jumpFlip: false,
+  },
 };
-const STYLE_LIST = ['shoto', 'brawler', 'grappler', 'kickbox', 'mystic', 'boxer', 'breaker', 'kungfu', 'lucha', 'bancho', 'capoeira', 'tagger', 'taekwondo', 'sumo', 'dj', 'mma', 'wingchun', 'savate', 'escrima', 'boss', 'architect'];
-const STYLE_NAMES = { shoto: 'Street Kenpo', brawler: 'Street Brawler', grappler: 'Wrestler', kickbox: 'Muay Thai', mystic: 'Shadow Arts', boxer: 'Street Boxer', breaker: 'B-Girl Breaking', kungfu: 'Iron Crane Kung Fu', lucha: 'Lucha Libre', bancho: 'Bancho Kenka', capoeira: 'Capoeira', tagger: 'Night Tagger', taekwondo: 'Street Taekwondo', sumo: 'Street Sumo', dj: 'Soundclash', mma: 'Mixed Martial Arts', wingchun: 'Wing Chun', savate: 'Savate', escrima: 'Kali Escrima', boss: 'Black Sun', architect: 'Iron Blueprint' };
+const STYLE_LIST = ['shoto', 'brawler', 'grappler', 'kickbox', 'mystic', 'boxer', 'breaker', 'kungfu', 'lucha', 'bancho', 'capoeira', 'tagger', 'taekwondo', 'sumo', 'dj', 'mma', 'wingchun', 'savate', 'escrima', 'silat', 'kalari', 'boss', 'architect', 'abyss'];
+const STYLE_NAMES = { shoto: 'Street Kenpo', brawler: 'Street Brawler', grappler: 'Wrestler', kickbox: 'Muay Thai', mystic: 'Shadow Arts', boxer: 'Street Boxer', breaker: 'B-Girl Breaking', kungfu: 'Iron Crane Kung Fu', lucha: 'Lucha Libre', bancho: 'Bancho Kenka', capoeira: 'Capoeira', tagger: 'Night Tagger', taekwondo: 'Street Taekwondo', sumo: 'Street Sumo', dj: 'Soundclash', mma: 'Mixed Martial Arts', wingchun: 'Wing Chun', savate: 'Savate', escrima: 'Kali Escrima', silat: 'Harimau Silat', kalari: 'Kalaripayattu', boss: 'Black Sun', architect: 'Iron Blueprint', abyss: 'Drowned Fist' };
 
 const _stanceCache = new Map();
 function stanceBase(style) {
@@ -323,6 +352,9 @@ const WIN_POSES = {
   savate: [{ root: [0, 0, 0], hips: [0, -20, 0], chest: [-6, 10, 0], head: [-10, 12, -6], lArm: [6, 0, 14], lFore: [-20, 0, 0], rArm: [-150, -20, -20], rFore: [-90, 0, 0], rHand: [-20, 0, 0], ikL: [0.08, 0, 0.05], ikR: [-0.06, 0, -0.08], rFoot: [0, 30, 0] }], // tips the cap
   escrima: [{ root: [0, 0, 0], hips: [0, -12, 0], chest: [-8, 8, 0], head: [-12, 8, 0], lArm: [-40, 0, 70], lFore: [-30, 0, 0], lHand: [-30, 0, 0], rArm: [-150, 10, -20], rFore: [-30, 0, 0], rHand: [-50, 0, 0], ikL: [0.12, 0, 0.05], ikR: [-0.12, 0, -0.06] }], // one stick high, one out wide
   boss: [{ root: [0, 0.04, 0], hips: [0, 0, 0], chest: [-14, 0, 0], head: [-26, 0, 0], lArm: [-30, 0, 70], lFore: [-30, 0, 0], rArm: [-30, 0, -70], rFore: [-30, 0, 0], ikL: [0.16, 0, 0.06], ikR: [-0.16, 0, -0.06] }],
+  silat: [{ root: [0, -0.32, 0], hips: [26, -20, 0], chest: [16, -6, 0], head: [-30, 16, 0], lArm: [-60, 30, 30], lFore: [-60, 0, 0], lHand: [50, 0, 0], rArm: [10, 20, -40], rFore: [-90, 0, 0], rHand: [40, 0, 0], ikL: [0.26, 0, 0.3], ikR: [-0.24, 0, -0.18] }], // down low like a tiger over its kill
+  kalari: [{ root: [0, 0.02, 0], chest: [-6, 0, 0], head: [-10, 0, 0], lArm: [-90, 40, 20], lFore: [-60, 0, 0], lHand: [40, 0, 0], rArm: [-150, -10, -20], rFore: [-40, 0, 0], rHand: [60, 0, 0], ikL: [0.04, 0.34, 0.16], ikR: [-0.06, 0, -0.04] }], // one leg drawn up, one hand raised: the peacock
+  abyss: [{ root: [0, 0, 0], hips: [6, -10, 0], chest: [10, -6, 0], head: [8, 14, 0], lArm: [-96, -16, 8], lFore: [-14, 0, 0], lHand: [46, 0, 0], rArm: [10, 0, -18], rFore: [-16, 0, 0], rHand: [20, 0, 0], ikL: [0.14, 0, 0.12], ikR: [-0.14, 0, -0.1] }], // a claw held out at head height, as if there is still a skull in it
   architect: [{ root: [0, 0, 0], hips: [0, -16, 0], chest: [-8, 10, 0], head: [-16, 14, -6], lArm: [-16, -62, 8], lFore: [-94, 0, 0], rArm: [-22, 62, -8], rFore: [-92, 0, 0], ikL: [0.08, 0, 0.06], ikR: [-0.1, 0, -0.06] }], // arms folded, chin up: already bored
 };
 const INTRO_POSES = {
@@ -346,6 +378,9 @@ const INTRO_POSES = {
   savate: [{ root: [0, 0, 0], hips: [0, -10, 0], chest: [-4, 6, 0], head: [-4, 4, 0], lArm: [-20, 20, 20], lFore: [-120, 0, 0], rArm: [-110, -10, -30], rFore: [-120, 0, 0], ikL: [0.08, 0, 0.05], ikR: [-0.08, 0, -0.05] }], // straightens his cuffs
   escrima: [{ root: [0, -0.04, 0], hips: [0, -20, 0], chest: [0, 10, 0], head: [-6, 10, 0], lArm: [-100, 40, 40], lFore: [-90, 0, 0], lHand: [-20, 0, 0], rArm: [-100, 30, -40], rFore: [-90, 0, 0], rHand: [-20, 0, 0], ikL: [0.14, 0, 0.1], ikR: [-0.14, 0, -0.1] }], // sticks crossed in salute
   boss: [{ root: [0, 0.02, 0], hips: [0, 0, 0], chest: [-10, 0, 0], head: [-20, 0, 0], lArm: [-60, 0, 60], lFore: [-90, 0, 0], rArm: [-60, 0, -60], rFore: [-90, 0, 0], ikL: [0.15, 0, 0.05], ikR: [-0.15, 0, -0.05] }],
+  silat: [{ hips: [0, -10, 0], chest: [-4, 0, 0], head: [6, 0, 0], lArm: [-40, -30, 10], lFore: [-100, 0, 0], rArm: [-40, 30, -10], rFore: [-100, 0, 0], ikL: [0.06, 0, 0.04], ikR: [-0.06, 0, -0.02] }], // sembah: palms together at the chest
+  kalari: [{ root: [0, -0.3, 0], hips: [40, -10, 0], chest: [30, 0, 0], head: [10, 0, 0], rArm: [-50, 0, -10], rFore: [-6, 0, 0], rHand: [50, 0, 0], lArm: [-20, 20, 20], lFore: [-90, 0, 0], ikL: [0.1, 0, 0.26], ikR: [-0.12, 0, -0.2] }], // vandanam: a hand to the floor of the pit before the fight
+  abyss: [{ root: [0, -0.18, 0], hips: [30, 0, 0], spine: [16, 0, 0], chest: [26, 0, 0], neck: [20, 0, 0], head: [30, 0, 0], lArm: [30, 0, 12], lFore: [-10, 0, 0], rArm: [30, 0, -12], rFore: [-10, 0, 0], ikL: [0.14, 0, 0.06], ikR: [-0.14, 0, -0.04] }], // hunched over, head hanging, until it lifts
   architect: [{ root: [0, 0, 0], hips: [0, -20, 0], chest: [-10, 6, 0], head: [-22, 20, 0], lArm: [-64, 12, 10], lFore: [-6, 0, 0], lHand: [50, 0, 0], rArm: [16, 20, -20], rFore: [-100, 0, 0], ikL: [0.08, 0, 0.1], ikR: [-0.1, 0, -0.08] }], // palm down at the floor: kneel
 };
 
@@ -362,7 +397,7 @@ const TAUNT_SETS = {
   bancho: ['point', 'squat', 'crack', 'brush'], capoeira: ['bounce', 'dance', 'clap', 'wave'], tagger: ['shrug', 'wave', 'dance', 'squat'],
   taekwondo: ['bounce', 'bow', 'beckon', 'crack'], sumo: ['flex', 'clap', 'squat', 'laugh'], dj: ['shrug', 'dance', 'clap', 'wave'],
   mma: ['point', 'crack', 'shrug', 'brush'], wingchun: ['beckon', 'bow', 'brush', 'check'], savate: ['shrug', 'bow', 'wave', 'brush'],
-  escrima: ['point', 'bow', 'clap', 'dance'], boss: ['laugh', 'beckon', 'crack', 'bow'], architect: ['check', 'clap', 'brush', 'bow'],
+  escrima: ['point', 'bow', 'clap', 'dance'], boss: ['laugh', 'beckon', 'crack', 'bow'], silat: ['beckon', 'bow', 'brush', 'squat'], kalari: ['bow', 'flex', 'beckon', 'squat'], abyss: ['beckon', 'laugh', 'crack', 'squat'], architect: ['check', 'clap', 'brush', 'bow'],
 };
 const TAUNT_DIRS = ['NEUTRAL', 'FORWARD', 'BACK', 'DOWN'];
 const TAUNT_NAMES = { beckon: 'Come on', flex: 'Flex', shrug: 'Shrug', bounce: 'Bounce', point: 'Call out', laugh: 'Laugh', brush: 'Brush off', clap: 'Slow clap',
@@ -723,6 +758,26 @@ const ATK = {
     s: { root: [0, 0.02, 0.04], hips: [-6, -24, 0], chest: [-12, -4, 0], head: [-24, 22, 0], lArm: [-150, 10, 10], lFore: [-20, 0, 0], lHand: [-60, 0, 0], rArm: [4, 0, -24], rFore: [-90, 0, 0] } },
   wrecking: { s: { root: [0, -0.06, 0], hips: [4, 0, 0], chest: [6, 0, 0], head: [-8, 0, 0], lArm: [-20, 0, 70], lFore: [-100, 0, 0], rArm: [-6, 0, -86], rFore: [-2, 0, 0] },   // one arm out stiff like the chain of a wrecking ball
     proc(P, f) { Pose.add(P, 'hips', 0, -f * 22, 0); } },
+  /* ---- ZORAKU: Drowned Fist */
+  clawRake: { w: { root: [0, -0.06, -0.02], hips: [6, -40, 0], chest: [6, -24, 0], head: [-10, 30, 0], lArm: [-160, 30, 40], lFore: [-40, 0, 0], lHand: [40, 0, 0] },   // the claw raised high, then raked down across the body
+    s: { root: [0, -0.14, 0.08], hips: [16, -6, 0], chest: [20, -2, 0], head: [-12, 6, 0], lArm: [-56, -30, 10], lFore: [-14, 0, 0], lHand: [50, 0, 0], rArm: [10, 10, -30], rFore: [-40, 0, 0] } },
+  skullHold: { s: { root: [0, -0.04, 0.06], hips: [4, -16, 0], chest: [-8, -10, 0], head: [-14, 12, 0], lArm: [-132, -6, 10], lFore: [-12, 0, 0], lHand: [56, 0, 0], rArm: [12, 0, -20], rFore: [-20, 0, 0], rHand: [24, 0, 0] } },   // one arm up and out, a head in the hand
+  abyssSlam: { w: { root: [0, 0.04, -0.02], chest: [-18, 0, 0], head: [-20, 0, 0], lArm: [-170, 10, 20], lFore: [-30, 0, 0], rArm: [-170, -10, -20], rFore: [-30, 0, 0] },   // both claws overhead, then down into the floor
+    s: { root: [0, -0.36, 0.1], hips: [38, 0, 0], spine: [16, 0, 0], chest: [30, 0, 0], head: [0, 0, 0], lArm: [-40, 20, 20], lFore: [-10, 0, 0], lHand: [60, 0, 0], rArm: [-40, -20, -20], rFore: [-10, 0, 0], rHand: [60, 0, 0], ikL: [0.2, 0, 0.24], ikR: [-0.2, 0, -0.2] } },
+  graveRise: { w: { root: [0, -0.3, 0], hips: [30, -20, 0], chest: [30, -10, 0], head: [-20, 10, 0], lArm: [10, 10, 30], lFore: [-20, 0, 0], lHand: [50, 0, 0], rArm: [20, 0, -20], rFore: [-30, 0, 0] },   // a claw dragged up the front of their body, from the floor to the sky
+    s: { root: [0, 0.06, 0.06], hips: [-10, 20, 0], chest: [-16, 16, 0], head: [-30, -6, 0], lArm: [-176, -10, 16], lFore: [-24, 0, 0], lHand: [-40, 0, 0], rArm: [-10, 10, -40], rFore: [-60, 0, 0] } },
+  lantern: { w: { root: [0, -0.1, -0.04], hips: [6, -50, 0], chest: [6, -20, 0], head: [-10, 40, 0], rArm: [40, 10, -30], rFore: [-50, 0, 0], rHand: [-40, 0, 0], lArm: [-50, 20, 30], lFore: [-60, 0, 0] },   // ghost-fire carried low at the hip, then pushed out on an open palm
+    s: { root: [0, -0.12, 0.1], hips: [8, 10, 0], chest: [10, 10, 0], head: [-10, 0, 0], rArm: [-82, -20, -6], rFore: [-8, 0, 0], rHand: [-60, 0, 0], lArm: [-10, 20, 30], lFore: [-80, 0, 0] } },
+  /* ---- KIRANA: Harimau Silat */
+  harimauClaw: { w: { root: [0, -0.2, -0.02], hips: [18, -40, 0], chest: [10, -20, 0], lArm: [-100, 40, 40], lFore: [-90, 0, 0], lHand: [50, 0, 0] },   // a low raking paw strike straight out of the crouch
+    s: { root: [0, -0.24, 0.1], hips: [20, 6, 0], chest: [16, 10, 0], head: [-24, 0, 0], lArm: [-80, -10, 20], lFore: [-20, 0, 0], lHand: [60, 0, 0], rArm: [-30, 30, -40], rFore: [-100, 0, 0], rHand: [40, 0, 0] } },
+  pounce: { w: { root: [0, -0.3, 0], hips: [30, -10, 0], chest: [24, 0, 0], head: [-30, 0, 0], lArm: [-10, 10, 20], lFore: [-60, 0, 0], rArm: [-10, -10, -20], rFore: [-60, 0, 0] },   // both paws out in front, the whole body behind them
+    s: { root: [0, 0, 0.1], hips: [40, 0, 0], chest: [30, 0, 0], head: [-40, 0, 0], lArm: [-150, 16, 16], lFore: [-30, 0, 0], lHand: [60, 0, 0], rArm: [-150, -16, -16], rFore: [-30, 0, 0], rHand: [60, 0, 0] } },
+  risingClaw: { w: { root: [0, -0.3, 0], hips: [24, -30, 0], chest: [20, -10, 0], rArm: [10, 20, -30], rFore: [-90, 0, 0], rHand: [40, 0, 0] },
+    s: { root: [0, 0.04, 0.04], hips: [-6, 24, 0], chest: [-14, 20, 0], head: [-30, -10, 0], rArm: [-178, -16, -10], rFore: [-20, 0, 0], rHand: [50, 0, 0], lArm: [-30, 30, 40], lFore: [-90, 0, 0] } },
+  /* ---- TEJAS: Kalaripayattu */
+  spearHand: { w: { hips: [0, -50, 0], chest: [0, -20, 0], rArm: [-30, 20, -30], rFore: [-120, 0, 0] },   // fingers straight like a cobra's head, shot at the throat
+    s: { root: [0, -0.12, 0.12], hips: [8, 14, 0], chest: [8, 10, 0], head: [-6, -4, 0], rArm: [-94, -14, -2], rFore: [-2, 0, 0], rHand: [-10, 0, 0], lArm: [-50, 30, 30], lFore: [-110, 0, 0] } },
   throwGrab: { s: { root: [0, -0.08, 0.06], hips: [8, -10, 0], chest: [8, 0, 0], head: [-10, 10, 0], lArm: [-80, 30, 20], lFore: [-50, 0, 0], rArm: [-80, -20, -20], rFore: [-50, 0, 0] } },
   throwToss: { s: { root: [0, -0.1, 0.06], hips: [4, 70, 0], chest: [-10, 30, 0], head: [-10, -20, 0], lArm: [-150, -10, 30], lFore: [-20, 0, 0], rArm: [-150, 10, -30], rFore: [-20, 0, 0] } },
   throwSlam: { s: { root: [0, -0.24, 0.1], hips: [30, 0, 0], chest: [30, 0, 0], head: [10, 0, 0], lArm: [-60, 20, 20], lFore: [-20, 0, 0], rArm: [-60, -20, -20], rFore: [-20, 0, 0] } },

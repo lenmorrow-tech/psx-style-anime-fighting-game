@@ -118,136 +118,264 @@ class IntroGate {
     R.frame(null, null, time);
   }
 }
-const INTRO_CAPTIONS = [[0.3, 1.9, 'SOMEWHERE AFTER MIDNIGHT...'], [2.0, 3.9, 'THE UNDERGROUND IS CALLING.']];
-const INTRO_CARD0 = 4, INTRO_CARD_LEN = 1, INTRO_LOGO = 12.1, INTRO_END = 16.6;
+/* The intro, cut to the 'opening' track (140 bpm, one bar = 1.714 s):
+   cold open over Magna Tower (4 bars) -> eight fighters, one per bar, each on their own stage, each throwing their signature strike ->
+   the bosses: the Black Sun, the Architect, and what woke up under the city (4 bars) -> the logo slammed into concrete */
+const IBAR = 60 / 140 * 4;
+const INTRO_A = 4 * IBAR, INTRO_CUTS = 8, INTRO_C = INTRO_A + INTRO_CUTS * IBAR, INTRO_Z = INTRO_C + 2 * IBAR, INTRO_LOGO = INTRO_C + 4 * IBAR, INTRO_END = INTRO_LOGO + 6;
+const INTRO_CAPTIONS = [[0.4, 3.2, 'THE CITY HAS KINGS.'], [3.5, 6.7, 'AND EVERY KING HAS AN OWNER.'],
+  [INTRO_C + 0.15, INTRO_C + IBAR - 0.08, 'THE BLACK SUN RULES THE UNDERGROUND.'], [INTRO_C + IBAR + 0.1, INTRO_Z - 0.08, 'THE ARCHITECT OWNS THE GROUND IT STANDS ON.'],
+  [INTRO_Z + 0.25, INTRO_LOGO - 0.15, 'BUT SOMETHING WOKE UP UNDER THE CITY.']];
 class IntroScene {
   constructor(attract = false) {
-    this.attract = attract; this.t = 0; this.shake = 0;
-    this.scene = new THREE.Scene();
-    this.stageId = 'railyard';
-    this.stage = buildStage(this.stageId); this.scene.add(this.stage.group);
+    this.attract = attract; this.t = 0; this.shake = 0; this.t0 = null;
+    this.scene = new THREE.Scene(); this.stages = new Map();
     this.cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 150);
-    // always show the newest crew, then a shuffled pick of the rest
-    const fresh = ['braxton', 'sora', 'dozer', 'echo'].map(id => ROSTER_BY_ID[id]).filter(Boolean);
-    const rest = ROSTER.filter(d => !d.boss && !fresh.includes(d));
+    // the two newest fighters always get a cut; six more are drawn from the rest of the roster
+    const rest = ROSTER.filter(d => !d.boss && d.id !== 'kirana' && d.id !== 'tejas');
     for (let i = rest.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [rest[i], rest[j]] = [rest[j], rest[i]]; }
-    this.cards = rest.slice(0, 4).concat(fresh);
-    for (let i = this.cards.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]]; }
-    this.models = new Map(); this.P = Pose.make(); this.cur = null;
+    this.cards = [ROSTER_BY_ID.kirana, rest[0], rest[1], ROSTER_BY_ID.tejas, rest[2], rest[3], rest[4], rest[5]].filter(Boolean);
+    this.bosses = ['vanta', 'magna', 'zoraku'].map(id => ROSTER_BY_ID[id]);
+    this.models = new Map(); this.P = Pose.make(); this.A = Pose.make();
     this.drops = Array.from({ length: 70 }, (_, i) => ({ x: Math.random() * UI_W, y: Math.random() * UI_H, v: 0.6 + Math.random() * 2, c: PAINT_COLS[i % PAINT_COLS.length], r: 1 + Math.random() * 2.5 }));
-    this.model(this.cards[0]);
+    this.shards = []; this.lines = 0;
+    this.stage('tower'); this.prep(0);
+    // the abyss aura for the last boss: blue flames, two eyes and the hole he climbs out of
+    this.aura = [];
+    for (let i = 0; i < 8; i++) { const sp = makeStripSprite(FXTex.flame, 4, { color: i % 3 === 0 ? '#7ac8ff' : i % 3 === 1 ? '#2a5aff' : '#1a2ad0', additive: true, depthTest: true }); sp.visible = false; this.scene.add(sp); this.aura.push(sp); }
+    this.eyes = [0, 1].map(() => { const sp = makeStripSprite(FXTex.ball, 4, { color: '#9ae0ff', additive: true, depthTest: false }); sp.visible = false; sp.renderOrder = 8; this.scene.add(sp); return sp; });
+    const hole = new THREE.Group();
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 20), psxMat({ tint: '#000000', unlit: true, toon: 0 })); disc.rotation.x = -Math.PI / 2; hole.add(disc);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.2, 20), psxMat({ tint: '#2a6aff', unlit: true, transparent: true, additive: true, opacity: 0.9, depthWrite: false })); rim.rotation.x = -Math.PI / 2; rim.position.y = 0.004; hole.add(rim);
+    hole.position.y = 0.02; hole.visible = false; this.hole = hole; this.scene.add(hole);
   }
-  enter() { Music.play('intro', { fade: 0.2 }); }
+  enter() { Music.play('opening', { fade: 0.2 }); if (AudioSys.ctx) this.t0 = AudioSys.now() + 0.08; }
   exit() {
-    this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    this.scene.traverse(o => { if (o.geometry && !o.isSprite) o.geometry.dispose(); if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } });
     for (const [, m] of this.models) m.fm.tex.dispose();
     this.models.clear(); PSXU.uDarken.value = 0; R.flashWhite = 0;
   }
+  stage(id) {
+    let s = this.stages.get(id);
+    if (!s) { s = buildStage(STAGES[id] ? id : 'railyard'); s.group.visible = false; this.scene.add(s.group); this.stages.set(id, s); }
+    return s;
+  }
+  stageOf(def) { return def && STAGES[def.stage] && def.stage !== 'eclipse' ? def.stage : 'railyard'; }
   model(def) {
     let m = this.models.get(def.id);
     if (!m) {
       const look = fighterLook(def, 0, 0), fm = buildFighterModel(look.spec, look.colors, 41 + this.models.size);
       const h = new THREE.Group(); h.add(fm.root); fm.root.rotation.y = YAW; h.visible = false; this.scene.add(h);
-      m = { fm, h, def }; this.models.set(def.id, m);
+      m = { fm, h, def, fake: { style: def.style || 'shoto', D: fm.dims } }; this.models.set(def.id, m);
     }
     return m;
   }
+  /** build what cut i will need a bar ahead of time, so the cut itself never stalls */
+  prep(i) {
+    if (i < this.cards.length) { this.model(this.cards[i]); this.stage(this.stageOf(this.cards[i])); }
+    else { const b = this.bosses[i - this.cards.length]; if (b) { this.model(b); this.stage(b.stage); } }
+  }
+  /** the move a fighter throws in their cut: their super's animation unless it's a grab or a dash, else their first special's */
+  sig(def) {
+    const sup = SUPERS[def.super], sp = def.specials && SPECIALS[def.specials[0].id];
+    if (sup && !['grab', 'rush'].includes(sup.anim) && ATK[sup.anim]) return sup.anim;
+    return sp && ATK[sp.anim] ? sp.anim : 'straight';
+  }
   skip() { SFX.play('confirm'); Game.go(new TitleScene(true)); }
+  /** which part of the intro a time falls in */
+  seg(t) {
+    if (t < INTRO_A) return { kind: 'open', lt: t };
+    if (t < INTRO_C) { const i = Math.floor((t - INTRO_A) / IBAR); return { kind: 'cut', i, lt: t - INTRO_A - i * IBAR }; }
+    if (t < INTRO_Z) { const i = Math.floor((t - INTRO_C) / IBAR); return { kind: 'boss', i, lt: t - INTRO_C - i * IBAR }; }
+    if (t < INTRO_LOGO) return { kind: 'abyss', lt: t - INTRO_Z };
+    return { kind: 'logo', lt: t - INTRO_LOGO };
+  }
   update(ev) {
-    const was = this.t; this.t += 1 / 60;
+    const was = this.t;
+    const running = AudioSys.ctx && AudioSys.ctx.state === 'running' && this.t0 != null;
+    this.t = running ? Math.max(0, AudioSys.now() - this.t0) : this.t + 1 / 60;   // follow the music clock so every cut lands on its bar
+    if (this.t - was > 0.25) this.t = was + 1 / 60;   // tab was hidden: don't skip whole cuts
     if (this.t > 0.4 && (Keys.hit.size || ev.mouse.click || ev.any.confirm || ev.any.start || ev.any.cancel)) { this.skip(); return; }
     if (this.t >= INTRO_END) { Game.go(new TitleScene(true)); return; }
-    const t = this.t, ci = Math.floor((t - INTRO_CARD0) / INTRO_CARD_LEN), pci = Math.floor((was - INTRO_CARD0) / INTRO_CARD_LEN);
-    // card cuts: flash, spray hiss, and pre-build the next fighter
-    if (t >= INTRO_CARD0 && t < INTRO_LOGO && ci !== pci && ci < this.cards.length) {
-      R.flashWhite = 0.5; SFX.play('spray'); this.shake = 3;
-      if (this.cards[ci + 1]) this.model(this.cards[ci + 1]);
+    const t = this.t, a = this.seg(was), b = this.seg(t);
+    if (b.kind !== a.kind || b.i !== a.i) { // every cut: flash, spray hiss, shake, and build the next one
+      R.flashWhite = b.kind === 'abyss' ? 0.2 : 0.5; this.shake = 4; SFX.play(b.kind === 'cut' ? 'spray' : 'whoosh');
+      if (b.kind === 'cut') this.prep(b.i + 1); else if (b.kind === 'boss') this.prep(this.cards.length + b.i + 1);
     }
-    if (was < INTRO_LOGO + 0.15 && t >= INTRO_LOGO + 0.15) { SFX.play('hit', { lvl: 2 }); this.shake = 12; R.flashWhite = 0.8; }
-    if (was < INTRO_LOGO + 0.65 && t >= INTRO_LOGO + 0.65) { SFX.play('hit', { lvl: 2 }); SFX.play('ko'); this.shake = 16; R.flashWhite = 0.9; }
+    if (b.kind === 'cut' && a.lt < 0.62 && b.lt >= 0.62) { SFX.play('hit', { lvl: 2 }); this.shake = 9; R.flashWhite = 0.35; this.lines = 0.2; }   // the strike lands
+    if (b.kind === 'abyss' && a.lt < 2.75 && b.lt >= 2.75) { SFX.play('ko'); this.shake = 10; R.flashWhite = 0.3; }
+    for (const [k, col] of [[0.15, '#c8c0b0'], [0.65, '#9ab8ff']]) if (was < INTRO_LOGO + k && t >= INTRO_LOGO + k) {   // each half of the logo smashes into the wall
+      SFX.play('hit', { lvl: 2 }); if (k > 0.5) SFX.play('ko'); this.shake = k > 0.5 ? 16 : 12; R.flashWhite = k > 0.5 ? 0.9 : 0.8;
+      const cx = k > 0.5 ? UI_W / 2 + 90 : UI_W / 2 - 40, cy = k > 0.5 ? 192 : 132;
+      for (let i = 0; i < 26; i++) { const a2 = Math.random() * TAU, sp = 2 + Math.random() * 6, n = 3 + ((Math.random() * 3) | 0), r = 3 + Math.random() * 9;
+        this.shards.push({ x: cx + (Math.random() - 0.5) * 120, y: cy + (Math.random() - 0.5) * 30, vx: Math.cos(a2) * sp, vy: Math.sin(a2) * sp - 3, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.4, life: 1,
+          col: Math.random() < 0.25 ? col : shade('#8a8478', (Math.random() - 0.5) * 0.4), pts: Array.from({ length: n }, (_, j) => { const aa = j / n * TAU + Math.random() * 0.6; return [Math.cos(aa) * r * (0.6 + Math.random() * 0.6), Math.sin(aa) * r * (0.6 + Math.random() * 0.6)]; }) }); }
+    }
     if (was < INTRO_LOGO + 1.2 && t >= INTRO_LOGO + 1.2) SFX.play('spray');
+    for (const s of this.shards) { s.x += s.vx; s.y += s.vy; s.vy += 0.32; s.vx *= 0.98; s.rot += s.vr; s.life -= 0.012; }
+    this.shards = this.shards.filter(s => s.life > 0 && s.y < UI_H + 20);
     if (R.flashWhite > 0) R.flashWhite = Math.max(0, R.flashWhite - 0.05);
-    this.shake *= 0.86;
+    this.shake *= 0.86; this.lines = Math.max(0, this.lines - 1 / 60);
     for (const d of this.drops) { d.y += d.v; if (d.y > UI_H + 4) { d.y = -4; d.x = Math.random() * UI_W; } }
   }
+  /** pose a fighter model: idle, optionally blended into an attack or another pose, then IK and dangles */
+  pose(m, P) { solveLegIK(P, m.fm.dims); m.fm.applyPose(P); m.h.updateMatrixWorld(true); updateDangles(m.fm, null); }
   render(time) {
-    const t = this.t, ctx = R.fgCtx;
-    applyStageLight(STAGES[this.stageId]); this.stage.update(t);
+    const t = this.t, ctx = R.fgCtx, sg = this.seg(t);
     R.bgCtx.clearRect(0, 0, UI_W, UI_H); ctx.clearRect(0, 0, UI_W, UI_H);
-    const sx = (Math.random() - 0.5) * this.shake * 0.02, sy = (Math.random() - 0.5) * this.shake * 0.02;
-    const ci = Math.floor((t - INTRO_CARD0) / INTRO_CARD_LEN);
+    for (const [, s] of this.stages) s.group.visible = false;
     for (const [, m] of this.models) m.h.visible = false;
-    if (t < INTRO_CARD0) {
-      // 1. the city: a slow crane down over the painted freight cars
-      const k = easeInOut(t / INTRO_CARD0);
-      this.cam.position.set(-9 + k * 12, 6.5 - k * 4.6, 9 - k * 2); this.cam.lookAt(-2 + k * 4, 2.4 - k * 1.1, -6);
-      PSXU.uDarken.value = 0.25 * (1 - k);
-    } else if (t < INTRO_LOGO) {
-      // 2. name cards: one fighter per beat, alternating camera angles
-      const def = this.cards[Math.min(ci, this.cards.length - 1)], m = this.model(def), lt = (t - INTRO_CARD0) - ci * INTRO_CARD_LEN;
-      // side +1: camera on +x, fighter framed right, band + name on the left (and mirrored for -1)
-      const side = ci % 2 ? 1 : -1;
+    for (const s of this.aura) s.visible = false; for (const s of this.eyes) s.visible = false; this.hole.visible = false;
+    let stId = 'tower', def = null, card = null, fov = 34;
+    if (sg.kind === 'open') {
+      // 1. Magna Tower at night: from high over the skyline, down past the crane, onto the slab where the fights happen
+      const k = easeInOut(clamp(sg.lt / INTRO_A, 0, 1));
+      this.cam.position.set(-12 + k * 15, 19 - k * 16.8, 15 - k * 9); this.cam.lookAt(-2 + k * 2, 13 - k * 11.6, -24 + k * 18);
+      PSXU.uDarken.value = 0.35 * (1 - k);
+    } else if (sg.kind === 'cut') {
+      // 2. one fighter per bar, each on their own home turf, each throwing their signature strike on the beat
+      def = this.cards[Math.min(sg.i, this.cards.length - 1)]; card = { def, lt: sg.lt / IBAR * 1.0, ci: sg.i }; stId = this.stageOf(def);
+      const m = this.model(def), lt = sg.lt, side = sg.i % 2 ? 1 : -1, style = m.fake.style;
       m.h.visible = true; m.h.position.set(0, 0, 0); m.h.scale.x = side;
-      const style = def.style || 'shoto', intro = INTRO_POSES[style] || INTRO_POSES.shoto;
       poseIdle(this.P, style, t * 60);
-      if (lt < 0.55) Pose.lerp(this.P, Pose.from(intro[0], stanceBase(style)), this.P, easeInOut(clamp(lt / 0.55, 0, 1)));
-      solveLegIK(this.P, m.fm.dims); m.fm.applyPose(this.P); m.h.updateMatrixWorld(true); updateDangles(m.fm, null);
-      const push = easeOut(clamp(lt / INTRO_CARD_LEN, 0, 1));
-      if (ci % 3 === 2) { this.cam.position.set(side * 1.5, 0.5, 2.9 - push * 0.5); this.cam.lookAt(side * -0.45, 1.35, 0); }   // low hero angle
-      else { this.cam.position.set(side * (2.3 - push * 0.4), 1.4, 3.0 - push * 0.6); this.cam.lookAt(side * -0.6, 1.15, 0); }
+      if (lt < 0.4) Pose.lerp(this.P, Pose.from((INTRO_POSES[style] || INTRO_POSES.shoto)[0], stanceBase(style)), this.P, easeInOut(clamp(lt / 0.4, 0, 1)));
+      if (lt > 0.48) { atkPose(m.fake, this.sig(def), clamp((lt - 0.48) / 0.16, 0, 1), this.A); Pose.lerp(this.P, this.P, this.A, clamp((lt - 0.48) / 0.08, 0, 1)); }
+      this.pose(m, this.P);
+      const push = easeOut(clamp(lt / IBAR, 0, 1)), kick = lt > 0.62 ? Math.max(0, 1 - (lt - 0.62) * 5) : 0, type = sg.i % 3;
+      if (type === 0) { this.cam.position.set(side * (2.5 - push * 0.6), 1.3, 3.2 - push * 0.8); this.cam.lookAt(side * -0.6, 1.15, 0); }   // push in from the side
+      else if (type === 1) { this.cam.position.set(side * 1.5, 0.42, 2.9 - push * 0.5); this.cam.lookAt(side * -0.45, 1.4, 0); }   // low hero angle
+      else { const a = lerp(-0.5, 0.25, push); this.cam.position.set(side * (Math.sin(a + 0.9) * 3.0), 1.9 - push * 0.5, Math.cos(a + 0.9) * 3.0 + 0.4); this.cam.lookAt(side * -0.55, 1.2, 0); }   // a swing round them
+      fov = 34 - kick * 6;
       PSXU.uDarken.value = 0;
+    } else if (sg.kind === 'boss') {
+      // 3. the bosses, darker, slower: the Black Sun on his throne, then the woman who owns the building it sits in
+      def = this.bosses[sg.i]; stId = def.stage; card = { def, lt: sg.lt / IBAR, ci: sg.i + 1, boss: true };
+      const m = this.model(def), style = def.style, lt = sg.lt, k = easeInOut(clamp(lt / IBAR, 0, 1));
+      m.h.visible = true; m.h.position.set(0, 0, 0); m.h.scale.x = sg.i ? 1 : -1;
+      poseIdle(this.P, style, t * 60); Pose.lerp(this.P, Pose.from(INTRO_POSES[style][0], stanceBase(style)), this.P, easeInOut(clamp((lt - 0.5) / 0.8, 0, 1)));
+      this.pose(m, this.P);
+      const sd = sg.i ? 1 : -1;
+      this.cam.position.set(sd * (1.6 - k * 0.3), 0.35 + k * 0.4, 3.4 - k * 0.9); this.cam.lookAt(sd * -0.4, 1.55, 0);
+      PSXU.uDarken.value = 0.42;
+    } else if (sg.kind === 'abyss') {
+      // 4. under the city: the floor opens, and he climbs out of it with the blue fire already on him
+      def = this.bosses[2]; stId = 'abyss';
+      const m = this.model(def), lt = sg.lt;
+      const ho = easeOut(clamp(lt / 0.5, 0, 1)), up = easeOut(clamp((lt - 0.45) / 1.6, 0, 1)), lift = easeInOut(clamp((lt - 2.55) / 0.35, 0, 1));
+      this.hole.visible = true; this.hole.position.set(0, 0.02, 0.15); this.hole.scale.setScalar(Math.max(0.001, ho * 1.1 * (1 - clamp((lt - 2.2) / 0.6, 0, 1))));
+      m.h.visible = up > 0; m.h.position.set(0, -2.6 * (1 - up), 0); m.h.scale.x = -1;
+      poseIdle(this.P, 'abyss', t * 60); Pose.lerp(this.P, Pose.from(INTRO_POSES.abyss[0], stanceBase('abyss')), this.P, lift);
+      this.pose(m, this.P);
+      const ch = new THREE.Vector3(), hd = new THREE.Vector3(); m.fm.J.chest.getWorldPosition(ch); m.fm.J.head.getWorldPosition(hd);
+      const S = m.fm.dims.H || 1.14, hot = 0.6 + up * 0.4 + lift * 0.4;
+      this.aura.forEach((s, i) => {
+        const n = this.aura.length, p = (t * 0.55 + i / n) % 1, ang = t * 1.4 + i * TAU / n, life = Math.sin(p * Math.PI);
+        s.visible = up > 0.05; s.position.set(ch.x + Math.cos(ang) * 0.36 * S, m.h.position.y + (0.05 + p * 2.05) * S, ch.z + Math.sin(ang) * 0.25 * S);
+        const sc = (0.26 + life * 0.3) * S * hot; s.scale.set(sc * 0.65, sc * 1.5, 1); s.material.opacity = 0.62 * life * hot; s.setFrame((t * 13 + i) % 4);
+      });
+      const ry = m.fm.root.rotation.y, fx = Math.sin(ry) * -1, fz = Math.cos(ry);
+      this.eyes.forEach((s, i) => { const sd = i ? 1 : -1; s.visible = up > 0.6; s.position.set(hd.x + fx * 0.11 * S + fz * sd * 0.035 * S, hd.y + 0.035 * S, hd.z + fz * 0.11 * S - fx * sd * 0.035 * S + 0.02); s.scale.setScalar(0.12 * S * (1 + lift * 1.6)); s.material.opacity = 0.95; s.setFrame((t * 20 + i) % 4); });
+      // low over the floor watching the hole, tilting up as he rises, then right into his face when the head comes up
+      const k = easeInOut(clamp((lt - 0.3) / 2.0, 0, 1)), z = easeInOut(clamp((lt - 2.6) / 0.8, 0, 1));
+      this.cam.position.set(lerp(1.6, 0.9, k) - z * 0.5, lerp(0.5, 1.3, k) + z * 0.5, lerp(3.4, 3.0, k) - z * 1.6);
+      this.cam.lookAt(lerp(0, -0.2, k), lerp(0.1, 1.5, k) + z * 0.4, 0);
+      PSXU.uDarken.value = 0.12;
+      if (lt > 2.3) card = { def, lt: (lt - 2.3) / 1.1, ci: 3, boss: true, abyss: true };
     } else {
-      // 3. the logo slam over a darkened yard
-      const k = clamp((t - INTRO_LOGO) / 4, 0, 1);
-      this.cam.position.set(Math.sin(k * 0.8) * 5, 1.6 + k * 0.6, 7 - k); this.cam.lookAt(0, 2, -6);
-      PSXU.uDarken.value = Math.min(0.55, (t - INTRO_LOGO) * 0.8);
+      // 5. the logo, over the city from above
+      const k = clamp(sg.lt / 5, 0, 1);
+      this.cam.position.set(Math.sin(k * 0.8) * 9 - 4, 16 - k * 3, 16 - k * 2); this.cam.lookAt(0, 9, -30);
+      PSXU.uDarken.value = Math.min(0.55, sg.lt * 0.8);
     }
+    const st = this.stage(stId); st.group.visible = true; applyStageLight(STAGES[stId]); st.update(t);
+    if (this.cam.fov !== fov) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
+    const sx = (Math.random() - 0.5) * this.shake * 0.02, sy = (Math.random() - 0.5) * this.shake * 0.02;
     this.cam.position.x += sx; this.cam.position.y += sy;
     ctx.save(); ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
-    if (t >= INTRO_CARD0 && t < INTRO_LOGO) this.drawCard(ctx, this.cards[Math.min(ci, this.cards.length - 1)], (t - INTRO_CARD0) - ci * INTRO_CARD_LEN, ci);
-    if (t >= INTRO_LOGO) this.drawLogo(ctx, t - INTRO_LOGO);
+    if (this.lines > 0) this.drawLines(ctx, card && card.def.color);
+    if (card && sg.kind === 'cut' && sg.lt < 0.14) this.drawWipe(ctx, card.def.color, sg.lt / 0.14, sg.i % 2 ? 1 : -1);
+    if (card && card.abyss) this.drawAbyssCard(ctx, card.lt);
+    else if (card) this.drawCard(ctx, card.def, card.lt, card.ci, card.boss);
+    if (sg.kind === 'logo') this.drawLogo(ctx, sg.lt);
     ctx.restore();
-    // letterbox + captions
+    // letterbox, location tag and captions
     const bar = t < INTRO_LOGO ? 34 : Math.max(0, 34 - (t - INTRO_LOGO) * 60);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, UI_W, bar); ctx.fillRect(0, UI_H - bar, UI_W, bar);
-    for (const [a, b, txt] of INTRO_CAPTIONS) if (t >= a && t < b) {
-      const n = Math.min(txt.length, Math.floor((t - a) * 26)), al = clamp((b - t) / 0.25, 0, 1);
-      ctx.save(); ctx.globalAlpha = al; inkText(ctx, txt.slice(0, n), UI_W / 2, UI_H - 17, 14, '#ffffff', 'center', { lw: 3 }); ctx.restore();
+    if (sg.kind !== 'logo') {
+      const S2 = STAGES[stId], tagCol = sg.kind === 'open' ? '#ffc400' : sg.kind === 'abyss' ? '#5a9aff' : (def && def.color) || '#ffffff';
+      const tag = sg.kind === 'open' ? 'MAGNA TOWER  •  FLOOR 88  •  03:12 AM' : sg.kind === 'abyss' ? '???  •  40 METRES UNDER MAGNA TOWER' : `${S2.name}  •  ${S2.sub.toUpperCase()}`;
+      const al = sg.kind === 'open' ? clamp(t - 0.3, 0, 1) * clamp((INTRO_A - t) / 0.3, 0, 1) : clamp(((sg.kind === 'abyss' ? sg.lt : sg.lt) - 0.1) / 0.15, 0, 1);
+      ctx.save(); ctx.globalAlpha = al; inkText(ctx, tag, UI_W - 14, 22, 9, tagCol, 'right', { lw: 3 }); ctx.restore();
     }
-    if (t < INTRO_CARD0) { ctx.save(); ctx.globalAlpha = clamp(t - 0.2, 0, 1) * clamp((INTRO_CARD0 - t) / 0.3, 0, 1);
-      inkText(ctx, 'RAIL YARD 7  •  BERLIN  •  03:12 AM', UI_W - 14, 18, 10, '#9ae000', 'right', { lw: 3 }); ctx.restore(); }
+    for (const [a, b, txt] of INTRO_CAPTIONS) if (t >= a && t < b) {
+      const n = Math.min(txt.length, Math.floor((t - a) * 30)), al = clamp((b - t) / 0.25, 0, 1);
+      ctx.save(); ctx.globalAlpha = al; inkText(ctx, txt.slice(0, n), UI_W / 2, UI_H - 17, 14, sg.kind === 'abyss' ? '#9ae0ff' : '#ffffff', 'center', { lw: 3 }); ctx.restore();
+    }
     if (t > 0.8) inkText(ctx, this.attract ? 'PRESS START' : 'ANY KEY TO SKIP', UI_W - 10, UI_H - 10, 8, '#a0a0b8', 'right', { lw: 2, italic: false, weight: 700 });
     R.frame(this.scene, this.cam, time);
   }
+  /** speed lines bursting out from the strike */
+  drawLines(ctx, col) {
+    const a = this.lines / 0.2; ctx.save(); ctx.globalAlpha = 0.7 * a; ctx.strokeStyle = col || '#ffffff';
+    for (let i = 0; i < 28; i++) { const ang = i / 28 * TAU + i * 0.37, r0 = 90 + (i * 37) % 60, r1 = r0 + 60 + (i * 53) % 120; ctx.lineWidth = 1 + (i % 3);
+      ctx.beginPath(); ctx.moveTo(UI_W / 2 + Math.cos(ang) * r0, UI_H / 2 + Math.sin(ang) * r0 * 0.6); ctx.lineTo(UI_W / 2 + Math.cos(ang) * r1, UI_H / 2 + Math.sin(ang) * r1 * 0.6); ctx.stroke(); }
+    ctx.restore();
+  }
+  /** a slash of the next fighter's colour wiping across the cut */
+  drawWipe(ctx, col, k, dir) {
+    ctx.save(); ctx.globalAlpha = 0.9 * (1 - k); ctx.fillStyle = col || '#ffffff';
+    const x = dir > 0 ? lerp(-200, UI_W + 200, k) : lerp(UI_W + 200, -200, k);
+    ctx.beginPath(); ctx.moveTo(x - 60, 0); ctx.lineTo(x + 40, 0); ctx.lineTo(x - 40, UI_H); ctx.lineTo(x - 140, UI_H); ctx.fill(); ctx.restore();
+  }
   /** fighter name card: color slash, slammed graffiti name, title + style */
-  drawCard(ctx, def, lt, ci) {
-    const left = ci % 2 === 1, slide = easeOut(clamp(lt / 0.18, 0, 1)), out = clamp((lt - 0.86) / 0.14, 0, 1);
+  drawCard(ctx, def, lt, ci, boss) {
+    const left = ci % 2 === 1, slide = easeOut(clamp(lt / 0.14, 0, 1)), out = clamp((lt - 0.88) / 0.12, 0, 1);
     const col = def.color || '#ffd23a';
     ctx.save();
-    ctx.globalAlpha = 0.85 * (1 - out);
+    ctx.globalAlpha = (boss ? 0.6 : 0.85) * (1 - out);
     const bx = left ? -UI_W + slide * UI_W * 0.64 : UI_W - slide * UI_W * 0.64;
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(bx + (left ? UI_W - 120 : 120), 196); ctx.lineTo(bx + (left ? UI_W - 60 : 60), 300); ctx.lineTo(bx + (left ? 0 : UI_W), 300); ctx.lineTo(bx + (left ? 0 : UI_W), 196); ctx.fill();
-    ctx.fillStyle = '#0b0710'; ctx.fillRect(left ? 0 : UI_W - slide * UI_W * 0.64, 290, slide * UI_W * 0.64, 4);
+    ctx.fillStyle = boss ? '#0b0710' : col; ctx.beginPath(); ctx.moveTo(bx + (left ? UI_W - 120 : 120), 196); ctx.lineTo(bx + (left ? UI_W - 60 : 60), 300); ctx.lineTo(bx + (left ? 0 : UI_W), 300); ctx.lineTo(bx + (left ? 0 : UI_W), 196); ctx.fill();
+    ctx.fillStyle = boss ? col : '#0b0710'; ctx.fillRect(left ? 0 : UI_W - slide * UI_W * 0.64, 290, slide * UI_W * 0.64, 4);
     ctx.restore();
     const nx = left ? 40 : UI_W - 40, al = left ? 'left' : 'right';
-    const pop = lt < 0.12 ? 1.6 - lt / 0.12 * 0.6 : 1;
-    drawGraffiti(ctx, def.name, nx + (left ? 120 : -120), 236, 54, { fill: ['#ffffff', col, shade(col, -0.4)], glow: col, drips: true }, pop, clamp(lt / 0.08, 0, 1) * (1 - out));
-    ctx.save(); ctx.globalAlpha = clamp((lt - 0.15) / 0.12, 0, 1) * (1 - out);
-    inkText(ctx, (def.title || '').toUpperCase(), nx, 274, 13, '#ffffff', al, { lw: 3 });
-    inkText(ctx, (STYLE_NAMES[def.style] || '') + '  •  ' + (def.origin || ''), nx, 288, 9, '#0b0710', al, { lw: 0, italic: false, weight: 700 });
+    const pop = lt < 0.1 ? 1.6 - lt / 0.1 * 0.6 : 1;
+    drawGraffiti(ctx, def.name, nx + (left ? 120 : -120), 236, 54, { fill: ['#ffffff', col, shade(col, -0.4)], glow: col, drips: true }, pop, clamp(lt / 0.07, 0, 1) * (1 - out));
+    ctx.save(); ctx.globalAlpha = clamp((lt - 0.12) / 0.1, 0, 1) * (1 - out);
+    inkText(ctx, (def.title || '').toUpperCase(), nx, 274, 13, boss ? col : '#ffffff', al, { lw: 3 });
+    inkText(ctx, (STYLE_NAMES[def.style] || '') + '  •  ' + (def.origin || ''), nx, 288, 9, boss ? '#d0d0e0' : '#0b0710', al, { lw: 0, italic: false, weight: 700 });
     ctx.restore();
-    if (lt < 0.1) { ctx.fillStyle = rgba(col, 0.35 * (1 - lt / 0.1)); ctx.fillRect(0, 0, UI_W, UI_H); }
+    if (lt < 0.08) { ctx.fillStyle = rgba(col, 0.35 * (1 - lt / 0.08)); ctx.fillRect(0, 0, UI_W, UI_H); }
   }
-  /** CONCRETE / KINGS slam with spray mist and paint drips */
+  /** the last boss gets his name in cold blue across the middle, and nothing else */
+  drawAbyssCard(ctx, lt) {
+    const k = clamp(lt / 0.12, 0, 1), out = clamp((lt - 0.9) / 0.1, 0, 1);
+    ctx.save(); ctx.globalAlpha = 0.55 * k * (1 - out); ctx.fillStyle = '#02040c'; ctx.fillRect(0, 196, UI_W, 92); ctx.fillStyle = '#2a6aff'; ctx.fillRect(0, 196, UI_W, 2); ctx.fillRect(0, 286, UI_W, 2); ctx.restore();
+    drawGraffiti(ctx, 'ZORAKU', UI_W / 2, 236, 60, { fill: ['#ffffff', '#7ac8ff', '#1a3aff'], glow: '#2a6aff', drips: true }, lt < 0.1 ? 1.8 - lt / 0.1 * 0.8 : 1, k * (1 - out));
+    ctx.save(); ctx.globalAlpha = clamp((lt - 0.15) / 0.12, 0, 1) * (1 - out);
+    inkText(ctx, 'THE ABYSS', UI_W / 2, 276, 13, '#9ae0ff', 'center', { lw: 3 }); ctx.restore();
+  }
+  /** CONCRETE / KINGS smashed into a wall: cracks spread from each impact, chunks of concrete fly, paint drips */
   drawLogo(ctx, lt) {
     for (const d of this.drops) { ctx.fillStyle = rgba(d.c, 0.55 * clamp(lt - 0.6, 0, 1)); ctx.fillRect(d.x, d.y, d.r, d.r * 3); }
+    const crack = (cx, cy, k, seed, col) => { // jagged cracks radiating out of the impact, growing over a few frames
+      if (k <= 0) return; const r = RNG(seed); ctx.save(); ctx.strokeStyle = col; ctx.lineCap = 'round';
+      for (let i = 0; i < 11; i++) { let x = cx, y = cy, a = i / 11 * TAU + r() * 0.4; const len = (40 + r() * 90) * k; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(x, y);
+        for (let d = 0; d < len; d += 10) { a += (r() - 0.5) * 0.7; x += Math.cos(a) * 10; y += Math.sin(a) * 10 * 0.7; ctx.lineTo(x, y); ctx.lineWidth = Math.max(0.6, 2.4 - d / 40); } ctx.stroke(); }
+      ctx.restore(); };
     const k1 = clamp((lt - 0.0) / 0.15, 0, 1), k2 = clamp((lt - 0.5) / 0.15, 0, 1);
+    crack(UI_W / 2 - 40, 132, clamp((lt - 0.15) / 0.25, 0, 1), 7, 'rgba(8,6,12,0.85)');
+    crack(UI_W / 2 + 90, 192, clamp((lt - 0.65) / 0.25, 0, 1), 19, 'rgba(8,6,20,0.85)');
+    if (lt > 0.65) crack(UI_W / 2 + 90, 192, clamp((lt - 0.7) / 0.4, 0, 1) * 0.6, 23, rgba('#2a6aff', 0.6 * clamp(lt - 0.7, 0, 1)));
     if (k1 > 0) drawGraffiti(ctx, 'CONCRETE', UI_W / 2 - 40, 132, 64, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], glow: '#ff3fa4', drips: true }, 2.4 - easeOut(k1) * 1.4, k1);
     if (k2 > 0) drawGraffiti(ctx, 'KINGS', UI_W / 2 + 90, 192, 70, { fill: ['#ffffff', '#5affff', '#2a6aff'], glow: '#ffffff', drips: true, rot: -0.05 }, 2.4 - easeOut(k2) * 1.4, k2);
+    for (const s of this.shards) { // flying chunks of the wall
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.globalAlpha = clamp(s.life * 2, 0, 1);
+      ctx.fillStyle = s.col; ctx.strokeStyle = '#0b0710'; ctx.lineWidth = 1.2; ctx.beginPath(); s.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
     const k3 = clamp((lt - 1.1) / 0.4, 0, 1);
     if (k3 > 0) { ctx.save(); ctx.globalAlpha = k3; inkText(ctx, 'UNDERGROUND FIGHTING CIRCUIT', UI_W / 2, 238, 12, '#ffd23a', 'center', { lw: 3 });
       inkText(ctx, `${ROSTER.length} FIGHTERS  •  ${STAGE_LIST.length} STAGES  •  NO RULES`, UI_W / 2, 256, 9, '#ffffff', 'center', { lw: 2, italic: false, weight: 700 }); ctx.restore(); }
-    if (lt > 3.6) { ctx.fillStyle = rgba('#000000', clamp((lt - 3.6) / 0.9, 0, 1)); ctx.fillRect(0, 0, UI_W, UI_H); }
+    if (lt > 4.9) { ctx.fillStyle = rgba('#000000', clamp((lt - 4.9) / 0.9, 0, 1)); ctx.fillRect(0, 0, UI_W, UI_H); }
   }
 }
 
@@ -281,7 +409,7 @@ class TitleScene {
 
 /* ------------------------------------------------------------ main menu */
 const MAIN_ITEMS = [
-  { id: 'arcade', label: 'ARCADE', desc: '10 levels: rivals, a bonus round, your shadow, the Enforcer and the Black Sun. No continues = the secret true boss.' },
+  { id: 'arcade', label: 'ARCADE', desc: '10 levels: rivals, a bonus round, your shadow, the Enforcer and the Black Sun. No continues = two secret bosses.' },
   { id: 'survival', label: 'SURVIVAL', desc: 'Endless fights. Health carries over with a small heal. How long can you last?' },
   { id: 'timeattack', label: 'TIME ATTACK', desc: 'Six one-round fights against the clock. Losing costs a 10 second penalty.' },
   { id: 'team', label: 'TEAM BATTLE', desc: 'Pick three fighters. 3 vs 3 elimination: the winner stays in with their health.' },
@@ -414,7 +542,7 @@ class SelectScene {
         const p1 = { def: s.def, costume: s.costume, palette: s.palette, modern: s.modern };
         const p2 = { def: r.def, costume: r.costume, palette: r.palette, modern: r.modern };
         if (p1.def === p2.def && p1.costume === p2.costume && p1.palette === p2.palette) p2.palette = (p2.palette + 1) % p2.def.palettes.length;
-        const pool = STAGE_LIST.filter(x => x !== 'eclipse'), home = [p1.def.stage, p2.def.stage].filter(x => STAGES[x]);
+        const pool = STAGE_LIST.filter(x => x !== 'eclipse' && x !== 'abyss'), home = [p1.def.stage, p2.def.stage].filter(x => STAGES[x]);
         const stage = home.length && Math.random() < 0.5 ? home[(Math.random() * home.length) | 0] : pool[(Math.random() * pool.length) | 0];
         m.start(m.postCfg(this.netN, p1, p2, stage));
         return true;
@@ -960,6 +1088,18 @@ const ENDINGS = {
     'Two rattan sticks, one rhythm, no gaps. When the Black Sun finally falls, Tala taps him once on the shoulder with the tip of her stick: lesson over.',
     'Next morning the jeepney runs its first trip with a new sign painted on the side: TWIN RATTAN EXPRESS. Lola rides up front for free, and tells every passenger how it happened. She gets it wrong on purpose.',
     '"Lola, your rules worked. All hundred of them."'] },
+  kirana: { title: 'THE TIGER CLOSES SHOP', beats: [
+    'The Black Sun reaches for her and finds nothing there. She was already under him, low in the old harimau stance, and the claw that ends it comes up from the floor.',
+    'By the weekend the whole of Kali Besar knows. The collectors stop coming round. Her stall sells out of martabak by nine every night, and there is a queue of kids on the canal bank waiting for her to close up and teach them.',
+    '"Lower. Lower. Now you look like a tiger."'] },
+  tejas: { title: 'THE EIGHTH POINT', beats: [
+    'Seven marma points, struck in order. The Black Sun is still standing after all of them, which Tejas has never seen before. The eighth puts him on the floor.',
+    'He takes the night ferry back to Fort Kochi and walks into the kalari before sunrise. His gurukkal is already there, oiling the floor. Neither of them mentions the fight. They train until noon.',
+    '"The old ways still work. They just needed someone to test them."'] },
+  zoraku: { title: 'THE CITY GOES DOWN', beats: [
+    'The Black Sun is the last one standing on top of the underground. Zoraku takes him by the face, and the floor of the throne room opens like water.',
+    'Within a week the basements of the city start to flood. Then the subway lines. Nobody can find where the water is coming from, and every night the lights in the tunnels burn a little bluer.',
+    '"Everyone goes down. Everyone."'] },
   vanta: { title: 'THE BLACK SUN RISES', beats: [
     'The last challenger falls. The Black Sun does not even look down.',
     'The throne waits, as it always has. The underground learns its oldest lesson one more time: nobody takes the crown.',
@@ -972,6 +1112,8 @@ ENDINGS.magna = { title: 'TOPPING OUT', beats: [
 /** act one of the true ending: the champion over the fallen Architect, high above the city */
 const TRUE_ENDING = d => d.id === 'vanta' ? 'The Black Sun stands on the 88th floor over the landlord who rented him his throne. For the first time, nobody above him. Below, the whole city is lit up and watching, and every building in it is his.'
   : `${d.full || d.name} stands on the 88th floor over the woman who owned the underground. The Black Sun was only ever her tenant, and tonight the lease ran out. Below, the whole city is lit up and watching.`;
+/** act one of the last ending: the champion standing over Zoraku at the bottom of the Abyss */
+const ABYSS_ENDING = d => `Forty metres under Magna Tower, ${d.full || d.name} stands over the thing that was down here before the city was. The blue fire gutters out one flame at a time. The water goes still. Somewhere far above, the lights of the city come back on.`;
 const endingFor = d => ENDINGS[d.id] || { title: 'A NEW LEGEND', beats: [
   `${d.full || d.name} stands over the fallen Black Sun. Nobody built in a lab was supposed to make it this far.`,
   'By morning the word has spread through every alley, rooftop and rail yard in the city: the underground has a new king, and nobody had ever seen them fight before tonight.',
@@ -979,7 +1121,7 @@ const endingFor = d => ENDINGS[d.id] || { title: 'A NEW LEGEND', beats: [
 const RIVALS = {
   hayato: 'shiki', shiki: 'hayato', volt: 'deuce', deuce: 'volt', grimm: 'dozer', dozer: 'grimm', pim: 'moth', moth: 'pim',
   nova: 'sora', sora: 'nova', bao: 'lin', lin: 'bao', rook: 'braxton', braxton: 'rook', tora: 'tala', tala: 'tora',
-  iara: 'remy', remy: 'iara', echo: 'hayato',
+  iara: 'remy', remy: 'iara', echo: 'hayato', kirana: 'tejas', tejas: 'kirana',
 };
 const SHADOW_PAL = { skin: '#2a2238', hair: '#0b0710', eye: '#ff2a4a', primary: '#1a1424', secondary: '#120e1a', accent: '#7a3aff', outer: '#1a1424', metal: '#3a3050', glow: '#7a3aff', wrap: '#2a2238' };
 /** a variant of a fighter: an extra palette slot so its portrait and model cache keys never collide with the original */
@@ -997,6 +1139,7 @@ const ARCADE_KINDS = {
   enforcer: { tag: 'THE ENFORCER', col: '#ff7a1a', rule: "The Black Sun's right hand. Tougher, meaner, more health." },
   boss: { tag: 'FINAL BOSS', col: '#ff2a4a', rule: 'Vanta, the Black Sun. Everything you have.' },
   secret: { tag: 'SECRET: THE ARCHITECT', col: '#ffc400', rule: 'No continues used. The Black Sun only rented his throne. Now the woman who owns the whole underground comes to collect. The true final boss.' },
+  abyss: { tag: 'SECRET: THE ABYSS', col: '#3a7aff', rule: 'Still no continues. Something has been living under Magna Tower since before the tower. Tonight it climbed out. The last fight in the game.' },
   unbound: { tag: 'SECRET: BLACK SUN UNBOUND', col: '#ff2a4a', rule: 'No continues used. The Black Sun rises again, stronger. End it for good.' },
 };
 /* ------------------------------------------------------------ arcade: ten levels and a secret one */
@@ -1027,9 +1170,11 @@ class ArcadeRun {
     // the true final boss: MAGNA, the Architect. If you are her, the Black Sun comes back unbound instead
     this.secret = me.id !== 'magna' && ROSTER_BY_ID.magna ? L('secret', [ROSTER_BY_ID.magna], 'tower', { bossAI: true, hpMul: 1.1, bump: 2 })
       : L('secret', [variantDef(ROSTER_BY_ID.vanta, { def: { title: 'Black Sun Unbound' } })], 'eclipse', { bossAI: true, hpMul: 1.35, bump: 2, unbound: true });
+    // and under the tower, if they still haven't used a continue: Zoraku, the Abyss
+    this.abyss = me.id !== 'zoraku' && ROSTER_BY_ID.zoraku ? L('abyss', [ROSTER_BY_ID.zoraku], 'abyss', { bossAI: true, hpMul: 1.1, bump: 3 }) : null;
     this.ladder = this.levels.map(l => l.opps[l.opps.length - 1]);   // the ending reads the last rung as the fallen boss
   }
-  level(i = this.idx) { return i < this.levels.length ? this.levels[i] : this.secret; }
+  level(i = this.idx) { return i < this.levels.length ? this.levels[i] : i === this.levels.length || !this.abyss ? this.secret : this.abyss; }
   get total() { return this.levels.length; }
   cfgFor(i) {
     const lv = this.level(i), opp = lv.opps[this.sub], boss = !!opp.boss || lv.bossAI;
@@ -1040,18 +1185,19 @@ class ArcadeRun {
       mode: 'arcade', stage, rounds: lv.rounds, timer: lv.timer,
       p1: p1Cfg(this.p1, lv.kind === 'double' && this.sub > 0 && this.carryHp != null ? { startHp: this.carryHp } : {}),
       p2: { def: opp, costume: 0, palette: pal, cpu: true, level: lv.kind === 'clock' ? clamp(Options.difficulty - 1, 1, 8) : lvl, bossAI: boss, hpMul: lv.hpMul },
-      music: lv.kind === 'secret' ? (opp.theme || 'boss') : boss ? 'boss' : STAGES[stage].music,
+      music: lv.kind === 'secret' || lv.kind === 'abyss' ? (opp.theme || 'boss') : boss ? 'boss' : STAGES[stage].music,
     };
     if (lv.kind === 'clock') cfg.hudExtra = ctx => hudBadge(ctx, 'BONUS', 'BEAT THE CLOCK', '#5affff');
     if (lv.kind === 'double') { const n = this.sub + 1; cfg.hudExtra = ctx => hudBadge(ctx, 'DOUBLE TROUBLE', n + ' / 2', '#ffd23a'); }
+    if (lv.kind === 'abyss') cfg.hudExtra = ctx => hudBadge(ctx, 'SECRET', 'THE ABYSS', '#3a7aff');
     if (lv.kind === 'secret') cfg.hudExtra = lv.unbound ? ctx => hudBadge(ctx, 'SECRET', 'UNBOUND', '#ff2a4a') : ctx => hudBadge(ctx, 'SECRET', 'TRUE BOSS', '#ffc400');
     return cfg;
   }
   /** the ladder map, then the VS screen (and the warning for bosses), then the fight */
   next() {
-    const i = this.idx, lv = this.level(i), cfg = this.cfgFor(i), boss = lv.kind === 'boss' || lv.kind === 'secret';
+    const i = this.idx, lv = this.level(i), cfg = this.cfgFor(i), boss = lv.kind === 'boss' || lv.kind === 'secret' || lv.kind === 'abyss';
     const fight = () => new BattleScene(cfg, res => this.onResult(res));
-    const label = (i < this.total ? 'LEVEL ' + (i + 1) + ' / ' + this.total : 'SECRET LEVEL') + ' • ' + ARCADE_KINDS[lv.unbound ? 'unbound' : lv.kind].tag + (lv.kind === 'double' ? ' ' + (this.sub + 1) + '/2' : '');
+    const label = (i < this.total ? 'LEVEL ' + (i + 1) + ' / ' + this.total : lv.kind === 'abyss' ? 'FINAL SECRET' : 'SECRET LEVEL') + ' • ' + ARCADE_KINDS[lv.unbound ? 'unbound' : lv.kind].tag + (lv.kind === 'double' ? ' ' + (this.sub + 1) + '/2' : '');
     const vs = () => new VSScene(cfg, { label, next: fight });
     const go = () => boss ? new WarningScene(lv.opps[0], vs, lv.kind === 'secret') : vs();
     return this.sub > 0 ? go() : new ArcadeMapScene(this, go);
@@ -1065,13 +1211,14 @@ class ArcadeRun {
       return this.advance();
     }
     if (!won) { this.sub = 0; this.carryHp = null; Game.go(new ContinueScene(this)); return; }
-    this.score += 10000 + (res.perfect ? 5000 : 0) + res.stats.maxCombo[0] * 500 + (lv.kind === 'secret' ? 50000 : lv.kind === 'boss' ? 20000 : 0);
+    this.score += 10000 + (res.perfect ? 5000 : 0) + res.stats.maxCombo[0] * 500 + (lv.kind === 'abyss' ? 100000 : lv.kind === 'secret' ? 50000 : lv.kind === 'boss' ? 20000 : 0);
     if (lv.kind === 'double' && this.sub === 0) { this.sub = 1; this.carryHp = Math.min(res.maxHp[0], res.hp[0] + 120); Game.go(this.next()); return; }
     this.advance();
   }
   advance() {
     this.sub = 0; this.carryHp = null; this.idx++;
     if (this.idx === this.total && this.continues === 0) { this.secretOpen = true; Game.go(this.next()); return; }
+    if (this.idx === this.total + 1 && this.continues === 0 && this.abyss) { this.abyssOpen = true; Game.go(new AbyssOpensScene(() => this.next())); return; }
     if (this.idx >= this.total) { Game.go(new EndingScene(this)); return; }
     Game.go(this.next());
   }
@@ -1082,7 +1229,8 @@ class ArcadeMapScene {
   enter() { Music.play('select'); if (this.run.idx > 0) SFX.play('select'); }
   nodes() {
     // rows wind upward: 1-4 left to right, 5-8 right to left, 9, 10 and the secret rung on top
-    return [[58, 300], [138, 300], [218, 300], [298, 300], [318, 216], [238, 216], [158, 216], [78, 216], [118, 130], [228, 124], [338, 124]];
+    const N = [[58, 300], [138, 300], [218, 300], [298, 300], [318, 216], [238, 216], [158, 216], [78, 216], [88, 130], [172, 124], [260, 124], [348, 124]];
+    return N.slice(0, this.run.abyss ? 12 : 11);
   }
   update(ev) {
     this.t++;
@@ -1102,7 +1250,7 @@ class ArcadeMapScene {
     inkText(ctx, 'SCORE ' + run.score + '   CONTINUES ' + run.continues, 236, 60, 9, '#ffd23a', 'left', { lw: 2 });
     if (run.lastBonus) inkText(ctx, run.lastBonus, 236, 46, 9, run.lastBonus === 'BONUS CLEAR' ? '#5affff' : '#9a9ab0', 'left', { lw: 2 });
     // the line
-    const shown = run.secretOpen ? N.length : N.length - 1;
+    const shown = run.abyssOpen ? 12 : run.secretOpen ? 11 : 10;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const [w, col] of [[11, '#0b0710'], [6, '#3a3050']]) {
       ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
@@ -1112,12 +1260,12 @@ class ArcadeMapScene {
     N.slice(0, cur + 1).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
     // rungs
     for (let i = 0; i < N.length; i++) {
-      const [x, y] = N[i], lv = run.level(i), K = ARCADE_KINDS[lv.unbound ? 'unbound' : lv.kind], big = lv.kind === 'boss' || lv.kind === 'secret';
+      const [x, y] = N[i], lv = run.level(i), K = ARCADE_KINDS[lv.unbound ? 'unbound' : lv.kind], big = lv.kind === 'boss' || lv.kind === 'secret' || lv.kind === 'abyss';
       const s = big ? 46 : 36, done = i < cur, here = i === cur;
       if (i >= shown) {   // the secret rung stays locked until earned
         ctx.fillStyle = '#0b0710'; ctx.fillRect(x - 22, y - 22, 44, 44); ctx.fillStyle = '#1a1424'; ctx.fillRect(x - 20, y - 20, 40, 40);
         drawGraffiti(ctx, '?', x, y, 26, { fill: ['#5a5468', '#3a3050'], drips: false });
-        inkText(ctx, 'NO CONTINUES', x, y - 29, 6, '#7a7490', 'center', { lw: 2, italic: false });
+        inkText(ctx, 'NO CONTINUES', x, y - 29, 6, i > 10 ? '#3a5aaa' : '#7a7490', 'center', { lw: 2, italic: false });
         continue;
       }
       if (lv.kind === 'double') { this.portrait(ctx, lv.opps[0], 0, x - 7, y - 5, 28); this.portrait(ctx, lv.opps[1], 0, x + 7, y + 5, 28); }
@@ -1128,7 +1276,7 @@ class ArcadeMapScene {
         ctx.strokeStyle = '#ff2a4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - s / 2 + 5, y - s / 2 + 5); ctx.lineTo(x + s / 2 - 5, y + s / 2 - 5); ctx.moveTo(x + s / 2 - 5, y - s / 2 + 5); ctx.lineTo(x - s / 2 + 5, y + s / 2 - 5); ctx.stroke();
       }
       if (here) { const p = (Math.sin(t * 0.15) + 1) / 2; ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = 2 + p * 2; ctx.strokeRect(x - s / 2 - 4, y - s / 2 - 4, s + 8, s + 8); }
-      inkText(ctx, i < 10 ? String(i + 1) : 'S', x - s / 2 - 1, y - s / 2 - 1, 8, here ? '#ffd23a' : '#ffffff', 'center', { lw: 2 });
+      inkText(ctx, i < 10 ? String(i + 1) : i === 10 ? 'S' : 'X', x - s / 2 - 1, y - s / 2 - 1, 8, here ? '#ffd23a' : '#ffffff', 'center', { lw: 2 });
       if (lv.kind !== 'fight') inkText(ctx, K.tag.replace('BONUS: ', '').replace('SECRET: ', ''), x, y + s / 2 + 9, 6, K.col, 'center', { lw: 2, italic: false });
     }
     // you are here
@@ -1140,7 +1288,7 @@ class ArcadeMapScene {
     // next fight card
     const lv = run.level(), K = ARCADE_KINDS[lv.unbound ? 'unbound' : lv.kind], opp = lv.opps[0];
     UI.plate(ctx, 388, 80, 240, 220, 'rgba(11,7,16,0.9)', { slant: 10 });
-    inkText(ctx, cur < run.total ? 'LEVEL ' + (cur + 1) + ' / ' + run.total : 'SECRET LEVEL', 508, 96, 10, '#9a9ab0', 'center', { lw: 2 });
+    inkText(ctx, cur < run.total ? 'LEVEL ' + (cur + 1) + ' / ' + run.total : lv.kind === 'abyss' ? 'FINAL SECRET' : 'SECRET LEVEL', 508, 96, 10, '#9a9ab0', 'center', { lw: 2 });
     drawGraffiti(ctx, K.tag.replace('BONUS: ', '').replace('SECRET: ', ''), 508, 118, K.tag.length > 16 ? 15 : 19, { fill: ['#ffffff', K.col], drips: false });
     if (lv.kind === 'double') { this.portrait(ctx, lv.opps[0], 0, 468, 176, 62); this.portrait(ctx, lv.opps[1], 0, 548, 176, 62); }
     else this.portrait(ctx, opp, lv.pal || 0, 508, 176, 72, { expr: 'shout' });
@@ -1157,7 +1305,7 @@ class ArcadeMapScene {
 }
 /* ------------------------------------------------------------ run modes: survival, time attack, team battle */
 const fmtTime = s => { const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(2); };
-const randomStage = () => { const l = STAGE_LIST.filter(s => s !== 'eclipse' && s !== 'tower'); return l[(Math.random() * l.length) | 0]; };
+const randomStage = () => { const l = STAGE_LIST.filter(s => s !== 'eclipse' && s !== 'tower' && s !== 'abyss'); return l[(Math.random() * l.length) | 0]; };
 const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /** small two-line badge under the round timer */
 function hudBadge(ctx, title, value, col) {
@@ -1170,6 +1318,7 @@ const p1Cfg = (p, extra) => Object.assign({ def: p.def, costume: p.costume, pale
 class SurvivalRun {
   constructor(p1) { this.kind = 'survival'; this.p1 = p1; this.wins = 0; this.hp = null; this.meter = 0; this.score = 0; this.pool = []; }
   nextOpp() {
+    if ((this.wins + 1) % 30 === 0 && this.p1.def.id !== 'zoraku' && ROSTER_BY_ID.zoraku) return ROSTER_BY_ID.zoraku;   // and every 30th, the floor opens
     if ((this.wins + 1) % 25 === 0 && this.p1.def.id !== 'magna') return ROSTER_BY_ID.magna;   // the Architect comes to collect every 25th fight
     if ((this.wins + 1) % 10 === 0 && !this.p1.def.boss) return ROSTER_BY_ID.vanta;   // the Black Sun drops in every tenth fight
     if (!this.pool.length) this.pool = shuffled(ROSTER.filter(d => !d.boss && d.id !== this.p1.def.id));
@@ -1343,18 +1492,22 @@ class RunResultScene {
   }
 }
 class WarningScene {
-  constructor(boss, next, again) { this.boss = boss; this.nextFn = next; this.t = 0; this.again = !!again; this.magna = boss.id === 'magna'; }
+  constructor(boss, next, again) { this.boss = boss; this.nextFn = next; this.t = 0; this.again = !!again; this.magna = boss.id === 'magna'; this.abyss = boss.id === 'zoraku'; }
   enter() { Music.stop(0.3); SFX.play('aura'); }
   update(ev) {
     this.t++;
-    if (this.t === 30) Announcer.say(this.magna ? 'Warning. The owner has arrived.' : this.again ? 'Warning. The Black Sun rises again.' : 'Warning. The Black Sun approaches.', { pitch: this.magna ? 0.45 : 0.3 });
+    if (this.t === 30) Announcer.say(this.abyss ? 'Warning. The abyss wakes.' : this.magna ? 'Warning. The owner has arrived.' : this.again ? 'Warning. The Black Sun rises again.' : 'Warning. The Black Sun approaches.', { pitch: this.abyss ? 0.22 : this.magna ? 0.45 : 0.3 });
     if (this.t % 40 === 1) SFX.play(this.magna && this.t % 80 === 1 ? 'bell' : 'aura');
     if (this.t > 240 || (this.t > 60 && (ev.any.confirm || ev.mouse.click))) Game.go(this.nextFn());
   }
   render(time) {
-    const ctx = R.fgCtx, bg = R.bgCtx, t = this.t, M = this.magna;
-    const hot = M ? '#ffc400' : '#ff2a4a', deep = M ? ['#1a1404', '#0c0a02'] : ['#2a0008', '#140004'];
+    const ctx = R.fgCtx, bg = R.bgCtx, t = this.t, M = this.magna, Z = this.abyss;
+    const hot = Z ? '#3a7aff' : M ? '#ffc400' : '#ff2a4a', deep = Z ? ['#02040e', '#050a1c'] : M ? ['#1a1404', '#0c0a02'] : ['#2a0008', '#140004'];
     bg.fillStyle = (t >> 4) % 2 ? deep[0] : deep[1]; bg.fillRect(0, 0, UI_W, UI_H);
+    if (Z) for (let i = 0; i < 46; i++) {   // blue embers rising off the floor
+      const x = (i * 137.5) % UI_W + Math.sin(t * 0.03 + i) * 8, y = UI_H + 20 - ((t * (0.7 + (i % 5) * 0.35) + i * 53) % (UI_H + 40));
+      bg.fillStyle = rgba(i % 4 ? '#2a5aff' : '#9ae0ff', 0.25 + (i % 3) * 0.15); bg.fillRect(x, y, 2 + (i % 3), 3 + (i % 4) * 2);
+    }
     if (M) { bg.strokeStyle = 'rgba(255,196,0,0.12)'; bg.lineWidth = 1; for (let x = (t * 0.5) % 24; x < UI_W; x += 24) { bg.beginPath(); bg.moveTo(x, 0); bg.lineTo(x, UI_H); bg.stroke(); } for (let y = 0; y < UI_H; y += 24) { bg.beginPath(); bg.moveTo(0, y); bg.lineTo(UI_W, y); bg.stroke(); } }   // blueprint grid
     ctx.clearRect(0, 0, UI_W, UI_H);
     for (let i = 0; i < 2; i++) {
@@ -1362,7 +1515,7 @@ class WarningScene {
       ctx.fillStyle = hot; ctx.fillRect(0, y, UI_W, 22);
       ctx.save(); ctx.beginPath(); ctx.rect(0, y, UI_W, 22); ctx.clip();
       const span = UI_W + 90;
-      for (let k = 0; k < 8; k++) inkText(ctx, M ? (k % 2 ? 'CONDEMNED' : 'WARNING') : 'WARNING', ((((k * span / 8 + t * (i ? -2 : 2)) % span) + span) % span) - 45, y + 11, 13, '#0b0710', 'center', { lw: 0 });
+      for (let k = 0; k < 8; k++) inkText(ctx, Z ? (k % 2 ? 'THE ABYSS' : 'WARNING') : M ? (k % 2 ? 'CONDEMNED' : 'WARNING') : 'WARNING', ((((k * span / 8 + t * (i ? -2 : 2)) % span) + span) % span) - 45, y + 11, 13, '#0b0710', 'center', { lw: 0 });
       ctx.restore();
     }
     const look = fighterLook(this.boss, 0, 0);
@@ -1370,8 +1523,60 @@ class WarningScene {
     ctx.globalAlpha = clamp((t - 20) / 30, 0, 1);
     ctx.drawImage(por, 230, 84, 180, 180);
     ctx.globalAlpha = 1;
-    drawGraffiti(ctx, M ? 'THE OWNER ARRIVES' : this.again ? 'IT RISES AGAIN' : 'HERE COMES', 320, 120, 26, { fill: ['#ffffff', hot], drips: false }, 1, clamp((t - 40) / 20, 0, 1));
-    drawGraffiti(ctx, M ? 'THE ARCHITECT' : 'THE BLACK SUN', 320, 250, 40, { fill: ['#ffffff', hot, M ? '#4a3000' : '#5a0010'], glow: hot, drips: true }, 1, clamp((t - 60) / 20, 0, 1));
+    drawGraffiti(ctx, Z ? 'THE ABYSS WAKES' : M ? 'THE OWNER ARRIVES' : this.again ? 'IT RISES AGAIN' : 'HERE COMES', 320, 120, 26, { fill: ['#ffffff', hot], drips: false }, 1, clamp((t - 40) / 20, 0, 1));
+    drawGraffiti(ctx, Z ? 'ZORAKU' : M ? 'THE ARCHITECT' : 'THE BLACK SUN', 320, 250, 40, { fill: ['#ffffff', hot, Z ? '#0a1a5a' : M ? '#4a3000' : '#5a0010'], glow: hot, drips: true }, 1, clamp((t - 60) / 20, 0, 1));
+    R.frame(null, null, time);
+  }
+}
+/** After the secret boss falls with no continues used: the floor of Magna Tower cracks, breaks and drops away into blue fire. */
+class AbyssOpensScene {
+  constructor(next) {
+    this.nextFn = next; this.t = 0; this.shake = 0; const r = RNG(91);
+    this.chunks = Array.from({ length: 40 }, (_, i) => ({ x: (i % 10) * 70 + 15 + (r() - 0.5) * 16, y: Math.floor(i / 10) * 100 + 40 + (r() - 0.5) * 16, vx: (r() - 0.5) * 1.5, vy: 0, rot: 0, vr: (r() - 0.5) * 0.06, s: 1,
+      delay: Math.hypot((i % 10) - 4.5, Math.floor(i / 10) - 1.5) * 6 + r() * 10, col: shade('#5a5662', (r() - 0.5) * 0.3),
+      pts: Array.from({ length: 6 }, (_, j) => { const a = j / 6 * TAU + r() * 0.5, rr = 56 + r() * 16; return [Math.cos(a) * rr, Math.sin(a) * rr]; }) }));
+  }
+  enter() { Music.stop(0.3); SFX.play('aura'); }
+  update(ev) {
+    this.t++; const t = this.t;
+    if (t === 24 || t === 70 || t === 108) { SFX.play('hit', { lvl: 2 }); this.shake = 10 + t / 12; }
+    if (t === 136) { SFX.play('ko'); SFX.play('fall'); this.shake = 20; R.flashWhite = 0.7; }
+    if (t === 190) Announcer.say('Something is under the tower.', { pitch: 0.22 });
+    if (t > 136) for (const c of this.chunks) if (t - 136 > c.delay) { c.vy += 0.35; c.y += c.vy; c.x += c.vx; c.rot += c.vr; c.s = Math.max(0, c.s - 0.014); }
+    if (R.flashWhite > 0) R.flashWhite = Math.max(0, R.flashWhite - 0.03);
+    this.shake *= 0.88;
+    if (t > 330 || (t > 60 && (ev.any.confirm || ev.any.start || ev.mouse.click))) Game.go(this.nextFn());
+  }
+  render(time) {
+    const ctx = R.fgCtx, bg = R.bgCtx, t = this.t, cx = UI_W / 2, cy = UI_H / 2;
+    ctx.clearRect(0, 0, UI_W, UI_H);
+    // the abyss under the floor: black, blue fire at the bottom of it
+    const g = bg.createRadialGradient(cx, cy, 10, cx, cy, UI_W * 0.6);
+    g.addColorStop(0, '#3a7aff'); g.addColorStop(0.18, '#0c1e6a'); g.addColorStop(0.55, '#02040e'); g.addColorStop(1, '#000000');
+    bg.fillStyle = g; bg.fillRect(0, 0, UI_W, UI_H);
+    for (let i = 0; i < 50; i++) { const a = i * 2.4 + t * 0.004, d = ((t * (1 + (i % 4) * 0.4) + i * 37) % 260) * (UI_W / 520);
+      bg.fillStyle = rgba(i % 3 ? '#5a9aff' : '#cfefff', 0.5 * (1 - d / 320)); bg.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.6, 2, 2); }
+    ctx.save(); ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+    const crack = (k, seed, w, col) => { if (k <= 0) return; const r = RNG(seed); ctx.strokeStyle = col; ctx.lineCap = 'round';
+      for (let i = 0; i < 9; i++) { let x = cx + (r() - 0.5) * 40, y = cy + (r() - 0.5) * 30, a = i / 9 * TAU + r() * 0.5; const len = (120 + r() * 200) * k; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, y);
+        for (let d = 0; d < len; d += 12) { a += (r() - 0.5) * 0.8; x += Math.cos(a) * 12; y += Math.sin(a) * 12 * 0.7; ctx.lineTo(x, y); } ctx.stroke(); } };
+    if (t < 136) {   // the floor: concrete, cracking under every hit, blue light leaking through
+      ctx.fillStyle = '#4a4652'; ctx.fillRect(-20, -20, UI_W + 40, UI_H + 40);
+      const r = RNG(5); for (let i = 0; i < 160; i++) { ctx.fillStyle = rgba(r() < 0.5 ? '#2a2630' : '#6a6672', 0.4); ctx.fillRect(r() * UI_W, r() * UI_H, 2 + r() * 6, 2 + r() * 4); }
+      ctx.fillStyle = '#ffc400'; for (let x = -40; x < UI_W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 30); ctx.lineTo(x + 30, 30); ctx.lineTo(x + 50, 44); ctx.lineTo(x + 20, 44); ctx.fill(); }
+      for (const [s0, seed] of [[24, 3], [70, 8], [108, 13]]) { const k = clamp((t - s0) / 12, 0, 1); crack(k, seed, 7, rgba('#3a7aff', 0.35 + (t - s0) / 300)); crack(k, seed, 2.2, '#0b0710'); }
+      if (t > 108) { ctx.fillStyle = rgba('#5a9aff', 0.2 * Math.sin((t - 108) * 0.5) ** 2); ctx.fillRect(0, 0, UI_W, UI_H); }
+    } else for (const c of this.chunks) {   // and then it goes
+      if (c.s <= 0) continue;
+      ctx.save(); ctx.translate(cx + (c.x - cx) * (0.6 + c.s * 0.4), cy + (c.y - cy) * (0.6 + c.s * 0.4)); ctx.rotate(c.rot); ctx.scale(c.s, c.s);
+      ctx.fillStyle = shade(c.col, -(1 - c.s) * 0.7); ctx.strokeStyle = '#0b0710'; ctx.lineWidth = 2; ctx.beginPath(); c.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = rgba('#5a9aff', 0.6 * c.s); ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+    }
+    ctx.restore();
+    if (t > 150) drawGraffiti(ctx, 'THE FLOOR GIVES WAY', cx, 120, 34, { fill: ['#ffffff', '#9ae0ff', '#2a5aff'], glow: '#3a7aff', drips: true }, t < 160 ? 1.6 - (t - 150) / 10 * 0.6 : 1, clamp((t - 150) / 8, 0, 1));
+    if (t > 200) { ctx.save(); ctx.globalAlpha = clamp((t - 200) / 20, 0, 1);
+      inkText(ctx, 'NO CONTINUES. NO WAY BACK UP.', cx, 232, 12, '#ffffff', 'center', { lw: 3 });
+      inkText(ctx, 'FINAL SECRET  •  THE ABYSS', cx, 252, 10, '#5a9aff', 'center', { lw: 2 }); ctx.restore(); }
     R.frame(null, null, time);
   }
 }
@@ -1413,9 +1618,11 @@ class EndingScene {
     const p = run.p1, d = p.def;
     this.def = d; this.end = endingFor(d);
     this.trueEnd = run.idx > run.total && run.secret && run.secret.opps[0].id === 'magna';   // beat the Architect: the true ending
-    this.fallen = this.trueEnd ? run.secret.opps[0] : run.ladder[run.ladder.length - 1] || ROSTER_BY_ID.vanta;
-    this.firstStage = this.trueEnd ? 'tower' : 'eclipse';
-    if (this.trueEnd) this.end = Object.assign({}, this.end, { beats: [TRUE_ENDING(d)].concat(this.end.beats.slice(1)) });
+    this.abyssEnd = !!run.abyss && run.idx > run.total + 1;   // beat Zoraku too: the city is saved from what was under it
+    if (this.abyssEnd) this.trueEnd = true;
+    this.fallen = this.abyssEnd ? run.abyss.opps[0] : this.trueEnd ? run.secret.opps[0] : run.ladder[run.ladder.length - 1] || ROSTER_BY_ID.vanta;
+    this.firstStage = this.abyssEnd ? 'abyss' : this.trueEnd ? 'tower' : 'eclipse';
+    if (this.trueEnd) this.end = Object.assign({}, this.end, { beats: [this.abyssEnd ? ABYSS_ENDING(d) : TRUE_ENDING(d)].concat(this.end.beats.slice(1)) });
     this.homeId = STAGES[d.stage] ? d.stage : 'alley';
     this.scene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 150);
@@ -1464,7 +1671,7 @@ class EndingScene {
     }
     if (this.at >= this.actLen()) { this.setAct(this.act + 1); return; }
     const a = this.act, at = this.at;
-    if (a === 0 && at === 40) Announcer.say(this.def.boss ? 'The Black Sun remains.' : this.trueEnd ? 'The Architect has fallen. The city is yours.' : 'Congratulations! You are the new king of the underground.', { pitch: this.def.boss ? 0.3 : 0.55 });
+    if (a === 0 && at === 40) Announcer.say(this.abyssEnd ? 'The abyss is sealed. The city is yours.' : this.def.boss ? 'The Black Sun remains.' : this.trueEnd ? 'The Architect has fallen. The city is yours.' : 'Congratulations! You are the new king of the underground.', { pitch: this.def.boss ? 0.3 : 0.55 });
     if (a < 2 && this.stage && at % 100 === 20) this.stage.hype(1);
     if (a === 1 && at === 30) SFX.play('cheer', { v: 1.2 });
     if (a === 2 && at === 150) { SFX.play('hit', { lvl: 2 }); SFX.play('ko'); this.shake = 12; }
@@ -1523,7 +1730,7 @@ class EndingScene {
   drawBars(ctx, at) {
     const top = 28, bot = 74, d = this.def, st = STAGES[this.stageId];
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, UI_W, top); ctx.fillRect(0, UI_H - bot, UI_W, bot);
-    inkText(ctx, d.name + (this.trueEnd ? '  •  TRUE ENDING' : '  •  ENDING'), 14, 15, 10, d.color || '#ffd23a', 'left', { lw: 2 });
+    inkText(ctx, d.name + (this.abyssEnd ? '  •  THE LAST ENDING' : this.trueEnd ? '  •  TRUE ENDING' : '  •  ENDING'), 14, 15, 10, d.color || '#ffd23a', 'left', { lw: 2 });
     if (st) inkText(ctx, st.name + '  •  ' + (st.sub || ''), UI_W - 14, 15, 9, '#9ae000', 'right', { lw: 2, italic: false, weight: 700 });
     const beat = this.end.beats[this.act] || '';
     ctx.save(); ctx.fillStyle = '#fff'; ctx.font = 'italic 700 12px Georgia, serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -1551,7 +1758,7 @@ class EndingScene {
     ctx.textAlign = 'left';
     if (at >= 150) drawGraffiti(ctx, 'THE END', 430, 232, 44, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], glow: '#ffffff', drips: true }, at < 160 ? 1.8 - (at - 150) / 10 * 0.8 : 1, clamp((at - 150) / 6, 0, 1));
     if (at >= 170) inkText(ctx, 'SCORE ' + this.run.score + '   CONTINUES ' + this.run.continues, 430, 286, 11, '#ffd23a', 'center', { lw: 3 });
-    if (at >= 190 && this.trueEnd) inkText(ctx, '★ TRUE ENDING: THE ARCHITECT DEFEATED ★', 430, 268, 9, '#ffc400', 'center', { lw: 2 });
+    if (at >= 190 && this.trueEnd) inkText(ctx, this.abyssEnd ? '★ THE ABYSS SEALED: EVERY BOSS DEFEATED ★' : '★ TRUE ENDING: THE ARCHITECT DEFEATED ★', 430, 268, 9, this.abyssEnd ? '#5a9aff' : '#ffc400', 'center', { lw: 2 });
     ctx.restore();
     if (at > 100 && (this.t >> 4) % 2) inkText(ctx, 'PRESS CONFIRM', 430, 330, 11, '#ffffff', 'center', { lw: 3 });
     if (at < 12) { ctx.fillStyle = rgba('#ffffff', 0.6 * (1 - at / 12)); ctx.fillRect(0, 0, UI_W, UI_H); }

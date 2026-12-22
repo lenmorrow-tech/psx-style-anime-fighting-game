@@ -4,16 +4,16 @@
 
 ## Features
 
-- 19 fighters plus two bosses, each with their own fighting style, specials, Super Art, cinematic Ultimate, theme music, home stage and arcade ending
-- Bosses: VANTA, the Black Sun, waits at the top of the Arcade ladder. MAGNA, the Architect, is the hidden true final boss: the property tycoon who owns every building the underground fights in. Clear Arcade without a continue and she comes to collect on the 88th floor of her unfinished tower, with concrete pillars, rebar lances, a wrecking ball and the Demolition Order Ultimate. Beat her for the true ending. Both bosses are playable in Versus and Training
+- 21 fighters plus three bosses, each with their own fighting style, specials, Super Art, cinematic Ultimate, theme music, home stage and arcade ending
+- Bosses: VANTA, the Black Sun, waits at the top of the Arcade ladder. MAGNA, the Architect, is the hidden true final boss: the property tycoon who owns every building the underground fights in. Clear Arcade without a continue and she comes to collect on the 88th floor of her unfinished tower, with concrete pillars, rebar lances, a wrecking ball and the Demolition Order Ultimate. Beat her for the true ending. ZORAKU, the Abyss, is the last secret: a horned demon wreathed in blue-black flame who has lived under Magna Tower since before the tower. Beat Magna without a continue and the floor gives way. He waits at the bottom with his Drowned Fist style, soul lanterns, abyss geysers and The Abyss Calls Ultimate. Beat him for the last ending. All three bosses are playable in Versus and Training
 - Arcade endings play out in three acts once the Black Sun falls: the champion over the fallen boss, a scene back on their home stage, and an end card with their closing line
 - Parry and red parry, chain combos, throws, projectiles, EX moves, damage states and clothing tears
 - Taunts: every fighter has four taunts (hold neutral, forward, back or down while taunting) and their own lines in a speech bubble (HP+HK, `T`, Numpad `.` or the gamepad's Select / View button). A taunting fighter takes counter hits, but a finished taunt builds a little meter. CPU fighters taunt too
-- An animated, skippable intro (name cards and logo slam with its own track) that also replays as an attract loop on the title screen
+- A cinematic, skippable intro cut to its own track: a night descent over Magna Tower, eight fighters each striking on the beat on their home stages, the bosses, Zoraku climbing out of the floor, and the logo smashed into concrete. It also replays as an attract loop on the title screen
 - Classic or Modern (one-button specials) controls
 - Online play: host a match and share its 4-letter code or an invite link, join one, or quick match. Fights stay in sync with delay-based lockstep netcode
 - A 10-level Arcade ladder with a secret level, Survival, Time Attack, Team Battle, Versus (CPU or 2 players on one keyboard), Training, and Create-a-Fighter, which covers body, skin tone, face shape, eyes, brows, mouth, hair, outfit, colorways, moves and combo routes
-- 24 procedural stages, from a rail yard and a rooftop to a moonlit shrine festival, a Seoul karaoke strip, a dirt sumo ring under Tokyo's train tracks and an Accra block party, each with its own music
+- 27 procedural stages, from a rail yard and a rooftop to a moonlit shrine festival, a Seoul karaoke strip, a monsoon night market on a Jakarta canal, the fishing nets of Fort Kochi at sunset and the drowned shrine under Magna Tower, each with its own music
 
 ## Build
 

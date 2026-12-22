@@ -78,6 +78,7 @@ function drawPortrait(ctx, x, y, size, look, o = {}) {
       for (const [w, col, d] of [[2.2, celShadow(skin, 0.62), 0], [0.8, rgba(mixHex(skin, '#ffffff', 0.25), 0.85), 1]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(64 + d, 79); ctx.quadraticCurveTo(54 + d, 88, 41 + d, 102); ctx.stroke(); }
     }
     if (has('tattoo')) { ctx.fillStyle = '#1a1428'; for (let i = 0; i < 4; i++) { const x = 6 + i * 4, y = 92 - i * 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 3, y - 7); ctx.lineTo(x + 2, y - 1); ctx.lineTo(x + 6, y - 4); ctx.lineTo(x + 4, y + 3); ctx.fill(); } }
+    if (has('veins')) { const g = C.glow || '#3a9aff'; for (const [w, col] of [[2.4, rgba(g, 0.42)], [0.8, shade(g, 0.4)]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(30, 101); ctx.lineTo(34, 95); ctx.lineTo(31, 90); ctx.lineTo(36, 85); ctx.moveTo(31, 90); ctx.lineTo(25, 87); ctx.moveTo(71, 101); ctx.lineTo(67, 94); ctx.lineTo(71, 89); ctx.lineTo(66, 83); ctx.moveTo(13, 97); ctx.lineTo(17, 91); ctx.lineTo(14, 86); ctx.stroke(); } }
     if (top === 'sportsbra') { fillStroke([[30, 101], [34, 92], [66, 92], [70, 101]], C.accent, 1.6); fillStroke([[34, 92], [32, 80], [36, 80], [38, 92]], C.accent, 1.2); fillStroke([[66, 92], [68, 80], [64, 80], [62, 92]], C.accent, 1.2); }
     if (top === 'bandage') for (let i = 0; i < 3; i++) fillStroke([[18, 92 + i * 3], [82, 90 + i * 3], [82, 92 + i * 3], [18, 94 + i * 3]], C.wrap, 0.8);
     if (top === 'harness') { ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(30, 80); ctx.lineTo(50, 96); ctx.lineTo(70, 80); ctx.moveTo(50, 96); ctx.lineTo(50, 101); ctx.stroke(); ctx.strokeStyle = '#3a2626'; ctx.lineWidth = 2.4; ctx.stroke(); curve([[47, 93], [53, 93], [53, 99], [47, 99]], C.metal, 1); }
@@ -269,6 +270,16 @@ function drawPortrait(ctx, x, y, size, look, o = {}) {
   if (spec.facePaint === 'tears') { ctx.strokeStyle = C.accent; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(40, 54); ctx.lineTo(39, 66); ctx.moveTo(61, 54); ctx.lineTo(62, 64); ctx.stroke(); }
   if (spec.facePaint === 'kabuki') { ctx.strokeStyle = C.accent; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(35, 52); ctx.quadraticCurveTo(29, 46, 28, 36); ctx.moveTo(67, 51); ctx.quadraticCurveTo(70, 45, 69, 37); ctx.stroke(); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(51, 32); ctx.lineTo(52, 40); ctx.stroke(); }
   if (spec.facePaint === 'eyeblack') { ctx.fillStyle = '#1a1418'; ctx.beginPath(); ctx.ellipse(41, 56.5, 5.5, 1.8, 0.05, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(62, 55.5, 4, 1.5, -0.1, 0, TAU); ctx.fill(); }
+  if (spec.facePaint === 'cracks') { // glowing fissures under each eye and down the middle of the forehead
+    const g = C.glow || '#3a9aff';
+    for (const [w, col] of [[2.8, rgba(g, 0.45)], [0.9, shade(g, 0.45)]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+      ctx.moveTo(38, 55); ctx.lineTo(35, 60); ctx.lineTo(37, 65); ctx.lineTo(33, 71); ctx.moveTo(35, 60); ctx.lineTo(30, 62);
+      ctx.moveTo(63, 54); ctx.lineTo(67, 59); ctx.lineTo(65, 64); ctx.lineTo(69, 70); ctx.moveTo(65, 64); ctx.lineTo(61, 68);
+      ctx.moveTo(53, 26); ctx.lineTo(50, 33); ctx.lineTo(52, 38); ctx.lineTo(50, 43); ctx.moveTo(50, 33); ctx.lineTo(45, 29);
+      ctx.stroke();
+    }
+  }
   if (spec.facePaint === 'calavera') {
     ctx.save();
     ctx.beginPath(); { const n = face.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let m = mid(face[n - 1], face[0]); ctx.moveTo(m[0], m[1]); for (let i = 0; i < n; i++) { const p = face[i], q = face[(i + 1) % n], mm = mid(p, q); ctx.quadraticCurveTo(p[0], p[1], mm[0], mm[1]); } ctx.closePath(); }
@@ -753,6 +764,15 @@ function drawHeadwear(ctx, spec, C, curve, fillStroke) {
     ctx.save(); ctx.setLineDash([1.2, 1.2]); ctx.strokeStyle = celShadow(C.accent, 0.5); ctx.lineWidth = 0.7;
     for (const k of [0.4, 0.75]) { ctx.beginPath(); ctx.moveTo(lerp(24, 14, k), lerp(32, 44, k)); ctx.quadraticCurveTo(50, lerp(29, 40, k) - 4, lerp(76, 86, k), lerp(32, 42, k)); ctx.stroke(); }
     ctx.restore();
+  }
+  if (hw === 'horns') { // out of the temples, up, and swept back; ridged, with a pale edge where the light catches
+    const col = C.metal || '#4a4e5a';
+    for (const m of [x => x, x => 101 - x]) {
+      fillStroke([[29, 31], [23, 25], [18, 17], [16, 8], [19, 0], [21, 8], [25, 16], [31, 21], [36, 24]].map(([x, y]) => [m(x), y]), col, 1.4);
+      ctx.save(); ctx.strokeStyle = celShadow(col, 0.5); ctx.lineWidth = 0.8; ctx.beginPath();
+      for (const [x, y, x2, y2] of [[24, 24, 30, 20], [20, 17, 25, 14], [18, 10, 21, 8]]) { ctx.moveTo(m(x), y); ctx.lineTo(m(x2), y2); }
+      ctx.stroke(); ctx.strokeStyle = shade(col, 0.45); ctx.beginPath(); ctx.moveTo(m(20), 3); ctx.quadraticCurveTo(m(18), 14, m(24), 21); ctx.stroke(); ctx.restore();
+    }
   }
   if (hw === 'hardhat') {
     curve([[27, 36], [28, 15], [50, 5], [72, 15], [73, 34], [50, 30]], C.accent);

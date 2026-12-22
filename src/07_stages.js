@@ -1299,6 +1299,191 @@ const STAGES = {
       S.crowd(8, -7, 7, -4.2, -4.8, ['#2a0a1a', '#3a1a2a', '#1a0a10'], { tint: 0x804050 });
     }
   },
+  abyss: {
+    id: 'abyss', name: 'THE ABYSS', sub: 'Beneath Magna Tower • The Drowned Shrine', music: 'zoraku',
+    light: { dir: [0.1, 0.9, 0.35], col: '#6a90ff', amb: '#080c20', rim: '#2a6aff', fog: '#02040c', near: 7, far: 34 },
+    build(S) {
+      const BLUE = '#2a6aff', ICE = '#8ad8ff';
+      // the cavern wall: wet black rock split by veins of the same cold light he carries
+      const rock = cachedTex('abyssRock', 256, 128, (x, w, h, r) => { Paint.concrete(x, w, h, r, { base: '#0e1220' });
+        for (let i = 0; i < 14; i++) { let px = r() * w, py = r() * h; x.strokeStyle = rgba(BLUE, 0.35 + r() * 0.4); x.lineWidth = 1 + (r() < 0.3 ? 1 : 0); x.beginPath(); x.moveTo(px, py);
+          for (let k = 0; k < 6; k++) { px += (r() - 0.5) * 22; py += r() * 14; x.lineTo(px, py); } x.stroke(); }
+        const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,0.85)'); g.addColorStop(0.6, 'rgba(0,0,0,0.2)'); g.addColorStop(1, 'rgba(10,30,90,0.35)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }, { repeat: false });
+      S.plane(96, 40, rock, 0, 15, -36, { unlit: true, fog: 0.4, segs: 1 });
+      for (const [px, pz, w, h] of [[-16, -16, 8, 18], [15, -15, 9, 16], [-7, -22, 10, 22], [7, -24, 12, 24]]) S.box(w, h, 3, rock, px, h / 2 - 2, pz, { tint: '#3a4460' });
+      // shrine floor: old flagstones, cracked, slick with water
+      S.floor(cachedTex('abyssFloor', 256, 128, (x, w, h, r) => { Paint.concrete(x, w, h, r, { base: '#1c2030' });
+        x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 2; for (let i = 0; i <= 8; i++) { x.beginPath(); x.moveTo(i * 32, 0); x.lineTo(i * 32, h); x.stroke(); } for (let j = 0; j <= 4; j++) { x.beginPath(); x.moveTo(0, j * 32); x.lineTo(w, j * 32); x.stroke(); }
+        for (let i = 0; i < 9; i++) { x.fillStyle = rgba('#4a70c0', 0.18 + r() * 0.15); x.beginPath(); x.ellipse(r() * w, r() * h, 10 + r() * 22, 4 + r() * 8, 0, 0, TAU); x.fill(); }   // standing water
+        for (let i = 0; i < 6; i++) { let px = r() * w, py = r() * h; x.strokeStyle = rgba(ICE, 0.5); x.lineWidth = 1; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 5; k++) { px += (r() - 0.5) * 16; py += (r() - 0.5) * 16; x.lineTo(px, py); } x.stroke(); }
+      }, { repeat: true }), [4, 1]);
+      // black water behind the shrine floor, glinting where the blue light touches it
+      const water = cachedTex('abyssWater', 64, 64, (x, w, h, r) => { x.fillStyle = '#04070f'; x.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { x.fillStyle = rgba(r() < 0.5 ? BLUE : ICE, 0.15 + r() * 0.3); x.fillRect(r() * w, r() * h, 3 + r() * 8, 1); } });
+      S.plane(90, 30, water, 0, -0.25, -21, { rotX: -Math.PI / 2, scroll: [0.004, 0.012], segs: 8, rep: [24, 8] });
+      S.box(40, 0.5, 0.6, null, 0, -0.05, -6.2, { tint: '#1a1e2a' });   // the shrine floor's broken lip
+      // a torii gate half sunk in the black water, leaning, the vermilion long gone to the colour of dried blood
+      const torii = new THREE.Group(), red = psxMat({ tint: '#4a1416', toon: 0.5 }), blk = psxMat({ tint: '#100c10', toon: 0.5 });
+      for (const sx of [-1.6, 1.6]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 6, 8), red); post.position.set(sx, 2.2, 0); torii.add(post); }
+      const kasagi = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.34, 0.4), blk); kasagi.position.y = 5.3; torii.add(kasagi);
+      const nuki = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 0.26), red); nuki.position.y = 4.4; torii.add(nuki);
+      for (const sx of [-2.6, 2.6]) { const tip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.4), blk); tip.position.set(sx, 5.42, 0); tip.rotation.z = sx < 0 ? -0.18 : 0.18; torii.add(tip); }
+      torii.position.set(3.5, -1.4, -13); torii.rotation.set(0.05, -0.25, 0.12); S.group.add(torii);
+      // Magna's foundation piles, driven straight down through the shrine roof into the water
+      for (const [px, pz, w] of [[-9.5, -10, 1.3], [-2.5, -17, 1.6], [11, -12, 1.4]]) { const pl = concretePillar(w, 26); pl.position.set(px, -1.5, pz); S.group.add(pl); }
+      // chains hanging out of the dark, some still swinging
+      const iron = psxMat({ tint: '#3a3e4a', toon: 0.5 }), chains = [];
+      for (const [cx, cz, n] of [[-6, -5.5, 14], [-3.2, -8, 18], [5.8, -6, 12], [8.4, -9, 20], [1.0, -11, 16]]) {
+        const c = new THREE.Group(); c.position.set(cx, 8.6, cz); S.group.add(c);
+        for (let i = 0; i < n; i++) { const l = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 4, 8), iron); l.position.y = -i * 0.16; l.rotation.y = i % 2 ? Math.PI / 2 : 0; c.add(l); }
+        chains.push(c);
+      }
+      S.updaters.push(t => chains.forEach((c, i) => { c.rotation.z = Math.sin(t * 0.7 + i * 1.3) * 0.05; c.rotation.x = Math.sin(t * 0.5 + i) * 0.03; }));
+      // stone lanterns burning with cold blue fire at the edge of the floor
+      const stone = cachedTex('abyssStone', 64, 64, (x, w, h, r) => Paint.concrete(x, w, h, r, { base: '#3a4050' }));
+      for (const lx of [-7.5, 7.5]) {
+        S.box(0.7, 0.25, 0.7, stone, lx, 0.12, -4.6); S.box(0.24, 1.1, 0.24, stone, lx, 0.8, -4.6); S.box(0.6, 0.5, 0.6, stone, lx, 1.55, -4.6);
+        S.box(0.95, 0.16, 0.95, stone, lx, 1.88, -4.6); S.box(0.3, 0.22, 0.3, stone, lx, 2.06, -4.6);
+        S.fire(lx, 1.42, -4.25, 0.42, 0x3a7aff); S.glowSprite(BLUE, lx, 1.55, -4.2, 2.2, { opacity: 0.4, flicker: true });
+      }
+      // the drowned stand in the water and watch
+      S.crowd(9, -10, 10, -7.4, -8.6, ['#0a0c14', '#121624', '#0e1220'], { tint: 0x3a4a7a });
+      // light falling from a crack far above, and cold sparks rising off the water
+      S.glowSprite('#4a7aff', -1, 9, -14, 14, { opacity: 0.12 });
+      S.glowSprite(ICE, 3.5, 3.4, -12.6, 3.2, { opacity: 0.3, flicker: true });
+      const motes = [];
+      for (let i = 0; i < 34; i++) { const sp = makeStripSprite(FXTex.ball, 4, { color: i % 3 ? BLUE : ICE, additive: true, depthTest: true }); sp.scale.set(0.07, 0.07, 1); sp.position.set(-10 + Math.random() * 20, Math.random() * 7, -2.5 - Math.random() * 9); S.group.add(sp); motes.push(sp); }
+      S.updaters.push(t => { for (const m of motes) { m.position.y += 0.009; m.position.x += Math.sin(t * 1.3 + m.position.z * 3) * 0.004; m.material.opacity = 0.4 + 0.4 * Math.sin(t * 3 + m.position.x); if (m.position.y > 7.5) m.position.y = 0; } });
+    }
+  },
+  kalibesar: {
+    id: 'kalibesar', name: 'KALI BESAR', sub: 'Jakarta • Monsoon Night Market', music: 'kirana',
+    light: { dir: [0.3, 0.9, 0.45], col: '#ffd8b0', amb: '#20263a', rim: '#ff9a1a', fog: '#0c0f18', near: 10, far: 44 },
+    build(S) {
+      const ORANGE = '#ff9a1a', RED = '#c8102e';
+      S.sky({ sky: ['#05070c', '#0e121c', '#1e2232', '#2e2a36'], bld: '#0a0c12', stars: false, win: '#ffc880' });
+      // wet stone setts of the old town square, orange and white lights smeared across the puddles
+      S.floor(cachedTex('kbFloor', 256, 128, (x, w, h, r) => { x.fillStyle = '#2a2c34'; x.fillRect(0, 0, w, h);
+        for (let j = 0; j < h; j += 8) for (let i = (j / 8) % 2 ? -6 : 0; i < w; i += 12) { x.fillStyle = shade('#3a3c46', (r() - 0.5) * 0.25); x.fillRect(i + 1, j + 1, 10, 6); }
+        for (let i = 0; i < 12; i++) { const px = r() * w, py = r() * h, c = r() < 0.6 ? ORANGE : '#f0f0ff'; x.fillStyle = rgba(c, 0.12 + r() * 0.12); x.fillRect(px, py, 2 + r() * 4, 10 + r() * 20); }
+        for (let i = 0; i < 8; i++) { x.fillStyle = rgba('#6a7a9a', 0.18); x.beginPath(); x.ellipse(r() * w, r() * h, 12 + r() * 20, 4 + r() * 5, 0, 0, TAU); x.fill(); }
+      }, { repeat: true }), [4, 1]);
+      // the canal: a stone embankment, a rail, and the slow brown water behind it
+      const water = cachedTex('kbWater', 64, 64, (x, w, h, r) => { x.fillStyle = '#141a1e'; x.fillRect(0, 0, w, h); for (let i = 0; i < 30; i++) { x.fillStyle = rgba(r() < 0.5 ? ORANGE : '#ffe0b0', 0.1 + r() * 0.25); x.fillRect(r() * w, r() * h, 6 + r() * 10, 1); } });
+      S.plane(60, 7, water, 0, -0.7, -9.2, { rotX: -Math.PI / 2, scroll: [0.01, 0.004], segs: 6, rep: [16, 2] });
+      S.box(60, 0.9, 0.5, null, 0, -0.25, -5.9, { tint: '#5a5650' }); S.box(60, 1.4, 0.5, null, 0, -0.1, -12.6, { tint: '#5a5650' });
+      for (let i = -14; i <= 14; i += 2) S.box(0.08, 0.8, 0.08, null, i, 0.4, -5.7, { tint: '#1a1a1e' });
+      S.box(30, 0.06, 0.06, null, 0, 0.8, -5.7, { tint: '#1a1a1e' });
+      // across the water: Dutch-era warehouses and offices, whitewash gone grey, tall green shutters, red tile roofs
+      const facade = cachedTex('kbFacade', 128, 128, (x, w, h, r) => { Paint.concrete(x, w, h, r, { base: '#c8c0ac' }); x.fillStyle = 'rgba(40,40,30,0.25)'; x.fillRect(0, h * 0.85, w, h * 0.15);
+        for (let row = 0; row < 2; row++) for (let c = 0; c < 4; c++) { const wx = 8 + c * 30, wy = 14 + row * 56; const lit = r() < 0.4;
+          x.fillStyle = lit ? '#ffcf80' : '#1a1a20'; x.fillRect(wx + 5, wy, 12, 36); x.fillStyle = '#2a5a3a'; x.fillRect(wx, wy, 5, 36); x.fillRect(wx + 17, wy, 5, 36);
+          x.fillStyle = 'rgba(0,0,0,0.3)'; for (let k = 0; k < 36; k += 3) { x.fillRect(wx, wy + k, 5, 1); x.fillRect(wx + 17, wy + k, 5, 1); }
+          x.fillStyle = '#e8e0cc'; x.fillRect(wx - 1, wy - 4, 24, 3); }
+        for (let i = 0; i < 20; i++) { x.fillStyle = rgba('#3a3a2a', 0.2); x.fillRect(r() * w, r() * h * 0.3, 1 + r() * 2, 10 + r() * 30); } }, { repeat: false });
+      for (const [px, ww, hh] of [[-15, 8, 7.5], [-6.5, 9, 8.5], [2.5, 8, 7], [11, 9, 8]]) {
+        S.box(ww, hh, 2, facade, px, hh / 2 - 0.5, -15, { tint: '#ffffff' });
+        const roof = S.box(ww + 0.6, 0.4, 3.2, null, px, hh - 0.3, -15.2, { tint: '#8a3a26' }); roof.rotation.x = 0.35;
+        S.box(ww + 0.4, 0.3, 0.3, null, px, hh * 0.5 - 0.2, -13.9, { tint: '#e8e0cc' });
+      }
+      // the old white drawbridge over the canal, its counterweight frames standing up into the rain
+      for (const bx of [7.5, 10.5]) { S.box(0.25, 5.2, 0.25, null, bx, 2.0, -7.2, { tint: '#e8e4dc' }); S.box(0.25, 5.2, 0.25, null, bx, 2.0, -11.2, { tint: '#e8e4dc' }); S.box(0.2, 0.2, 4.2, null, bx, 4.5, -9.2, { tint: '#e8e4dc' }); S.box(0.2, 0.2, 4.2, null, bx, 3.2, -9.2, { tint: '#e8e4dc' }); }
+      S.box(3.4, 0.25, 4.4, null, 9, 0.1, -9.2, { tint: '#9a8a70' });
+      // night market carts along the bank: glass cases, gas lamps, painted signs
+      const carts = [['NASI GORENG', '#ffd23a'], ['SATE AYAM', RED], ['ES TEH', '#40c8ff'], ['MARTABAK', ORANGE]];
+      carts.forEach(([name, col], i) => {
+        const cx = -11 + i * 6.2, cz = -5.1;
+        S.box(1.9, 0.9, 0.8, null, cx, 0.75, cz, { tint: i % 2 ? '#2a6aa0' : '#c84a2a' });
+        S.box(1.7, 0.6, 0.7, null, cx, 1.5, cz, { tint: '#b8d8e0', unlit: true, transparent: true, opacity: 0.35 });
+        S.box(2.0, 0.06, 0.9, null, cx, 1.82, cz, { tint: '#d8d0c0' });
+        for (const wx of [-0.6, 0.6]) { const wh = S.cyl(0.22, 0.22, 0.08, null, cx + wx, 0.24, cz + 0.42, { tint: '#141416', segs: 10 }); wh.rotation.x = Math.PI / 2; }
+        const sign = cachedTex('kbSign' + i, 128, 32, (x, w, h, r) => Paint.neon(x, w, h, r, { text: name, col, size: 13 }), { repeat: false });
+        S.plane(1.9, 0.48, sign, cx, 1.18, cz + 0.42, { unlit: true, fog: 0.15 });
+        S.glowSprite('#ffd890', cx, 2.05, cz, 1.6, { opacity: 0.45, flicker: true });
+        const tarp = S.plane(2.6, 1.6, null, cx, 2.45, cz - 0.1, { tint: i % 2 ? '#1a5aa0' : '#e05a1a', double: true, rotX: -Math.PI / 2 + 0.25, segs: 1 });
+      });
+      // a parked bajaj, orange, with its little cab
+      { const bx = 9.2, bz = -4.3; S.box(1.7, 0.9, 1.1, null, bx, 0.75, bz, { tint: '#ff6a1a' }); S.box(1.1, 0.8, 1.05, null, bx + 0.25, 1.55, bz, { tint: '#ff6a1a' }); S.box(1.2, 0.08, 1.15, null, bx + 0.25, 1.98, bz, { tint: '#2a2a2e' });
+        S.box(0.05, 0.6, 0.9, null, bx - 0.86, 1.4, bz, { tint: '#9ab8c8', unlit: true, transparent: true, opacity: 0.4 }); S.glowSprite('#fff4c0', bx - 0.9, 0.95, bz, 0.7, { opacity: 0.5 });
+        for (const [wx, wz] of [[-0.65, 0], [0.6, 0.52], [0.6, -0.52]]) { const wh = S.cyl(0.24, 0.24, 0.14, null, bx + wx, 0.24, bz + wz, { tint: '#141416', segs: 10 }); wh.rotation.x = Math.PI / 2; } }
+      // strings of bulbs from pole to pole over the square
+      for (const [fy, fz] of [[4.6, -5.2], [4.2, -3.6]]) { S.box(30, 0.015, 0.015, null, 0, fy, fz, { tint: '#2a2a2a' }); for (let i = 0; i < 24; i++) S.glowSprite(i % 3 ? '#ffd890' : ORANGE, -14 + i * 1.22, fy - 0.12 - Math.sin(i * 0.8) * 0.04, fz, 0.45, { opacity: 0.75, flicker: i % 5 === 0 }); }
+      for (const px of [-14.5, 14.5]) S.cyl(0.07, 0.07, 4.8, null, px, 2.4, -4.4, { tint: '#2a2a2e', segs: 6 });
+      S.lamp(-3.5, -5.3, 3.6, '#ffc070'); S.lamp(5.5, -5.3, 3.6, '#ffc070');
+      // the crowd sheltering under the tarps
+      S.crowd(9, -12, 12, -4.1, -4.4, ['#1a1a24', RED, '#f2efe6', '#2a6aa0', '#ffd23a', '#16a030'], { tint: 0xc0b0a8 });
+      // monsoon rain
+      const rain = [];
+      for (let i = 0; i < 52; i++) { const sp = makeStripSprite(FXTex.streak, 1, { color: '#a8b8d8', depthTest: true }); sp.material.rotation = Math.PI / 2 + 0.12; sp.scale.set(0.6, 0.035, 1); sp.position.set(-10 + Math.random() * 20, Math.random() * 7, -1 - Math.random() * 8); S.group.add(sp); rain.push(sp); }
+      S.updaters.push(() => { for (const r of rain) { r.position.y -= 0.26; r.position.x -= 0.025; if (r.position.y < 0) { r.position.y = 7; r.position.x = -10 + Math.random() * 20; } } });
+    }
+  },
+  kochi: {
+    id: 'kochi', name: 'FORT KOCHI', sub: 'Kerala • Sunset at the Nets', music: 'tejas',
+    light: { dir: [-0.6, 0.5, 0.45], col: '#ffb478', amb: '#3a2a3a', rim: '#ff7a1a', fog: '#5a3040', near: 14, far: 62 },
+    build(S) {
+      const SUN = '#ffb040', SAFF = '#ff7a1a';
+      // a sunset sky over the Arabian Sea: no city, just a low sun, a ship on the line and palms along the shore
+      const sky = cachedTex('kochiSky', 512, 256, (x, w, h, r) => {
+        const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1a1430'); g.addColorStop(0.35, '#6a2a4a'); g.addColorStop(0.62, '#e0603a'); g.addColorStop(0.8, '#ffb060'); g.addColorStop(1, '#ffd890'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+        const sg = x.createRadialGradient(w * 0.34, h * 0.8, 0, w * 0.34, h * 0.8, 90); sg.addColorStop(0, 'rgba(255,240,190,1)'); sg.addColorStop(0.2, 'rgba(255,200,120,0.9)'); sg.addColorStop(1, 'rgba(255,140,80,0)'); x.fillStyle = sg; x.fillRect(0, 0, w, h);
+        x.fillStyle = '#fff0c0'; x.beginPath(); x.arc(w * 0.34, h * 0.82, 16, 0, TAU); x.fill();
+        for (let i = 0; i < 9; i++) { x.fillStyle = rgba(i % 2 ? '#3a1a3a' : '#8a3a4a', 0.45); const cy = h * (0.25 + r() * 0.45); x.fillRect(r() * w - 40, cy, 80 + r() * 160, 2 + r() * 3); }
+        x.fillStyle = '#2a1424'; x.fillRect(0, h * 0.9, w, h * 0.1);
+        x.fillRect(w * 0.62, h * 0.86, 46, 7); x.fillRect(w * 0.64, h * 0.82, 12, 5); x.fillRect(w * 0.68, h * 0.8, 3, 6);   // a cargo ship on the horizon
+        for (let i = 0; i < 14; i++) { const px = (i * 41 + r() * 20) % w, ph = 18 + r() * 22; x.strokeStyle = '#1a0c18'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, h * 0.92); x.quadraticCurveTo(px + 4, h * 0.92 - ph * 0.6, px + 2, h * 0.92 - ph); x.stroke();
+          x.fillStyle = '#1a0c18'; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; x.beginPath(); x.ellipse(px + 2 + Math.cos(a) * 6, h * 0.92 - ph + Math.sin(a) * 2, 7, 1.6, a, 0, TAU); x.fill(); } }
+      }, { repeat: false });
+      S.plane(96, 40, sky, 0, 15, -38, { unlit: true, fog: 0, segs: 1 });
+      // the sea, burning orange under the sun
+      const water = cachedTex('kochiWater', 64, 64, (x, w, h, r) => { x.fillStyle = '#4a2a40'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { x.fillStyle = rgba(r() < 0.6 ? SUN : '#ffe0b0', 0.2 + r() * 0.4); x.fillRect(r() * w, r() * h, 4 + r() * 10, 1); } });
+      S.plane(90, 30, water, 0, -0.3, -24, { rotX: -Math.PI / 2, scroll: [0.01, 0.006], segs: 8, rep: [26, 9] });
+      // red laterite earth, packed hard: a kalari would be dug out of the same soil
+      S.floor(cachedTex('kochiFloor', 256, 128, (x, w, h, r) => { Paint.concrete(x, w, h, r, { base: '#8a4a30' }); for (let i = 0; i < 260; i++) { x.fillStyle = rgba(r() < 0.5 ? '#c87a4a' : '#4a2418', 0.3); x.fillRect(r() * w, r() * h, 1 + r() * 2, 1); }
+        x.fillStyle = 'rgba(255,220,160,0.08)'; for (let i = 0; i < 6; i++) x.fillRect(0, r() * h, w, 2); }, { repeat: true }), [4, 1]);
+      S.box(40, 0.6, 0.8, null, 0, -0.1, -7.4, { tint: '#6a4a3a' });   // the sea wall
+      // the Chinese fishing nets: a teak cantilever on a platform, the net hung at the far end, stones on ropes for counterweight
+      const net = cachedTex('kochiNet', 64, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = 'rgba(30,16,24,0.9)'; x.lineWidth = 1; for (let i = 0; i <= w; i += 6) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(w, i); x.stroke(); } }, { repeat: false });
+      const teak = psxMat({ tint: '#3a2418', toon: 0.5 }), rope = psxMat({ tint: '#2a1a14', toon: 0.5 }), nets = [];
+      const rod = (g, a, b, r0) => { const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r0 * 1.2, d.length(), 5), teak); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(m); return m; };
+      for (const [nx, nz, s, flip] of [[-8.5, -10.5, 1, 1], [8, -13, 0.9, -1]]) {
+        const g = new THREE.Group(); g.position.set(nx, 0, nz); g.scale.setScalar(s); S.group.add(g);
+        const plat = new THREE.Mesh(new THREE.BoxGeometry(3, 0.3, 2), teak); plat.position.set(-flip * 2.6, 0.6, 0); g.add(plat);
+        for (const [px, pz] of [[-1.2, -0.8], [1.2, -0.8], [-1.2, 0.8], [1.2, 0.8]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.6, 5), teak); p.position.set(-flip * 2.6 + px, -0.1, pz); g.add(p); }
+        const pivot = new THREE.Group(); pivot.position.set(-flip * 1.6, 1.0, 0); g.add(pivot); nets.push([pivot, flip]);
+        const V = (x, y, z) => new THREE.Vector3(x * flip, y, z);
+        rod(pivot, V(-1.8, -0.3, 0), V(6.8, 3.6, 0), 0.09);   // the main boom
+        const tip = V(6.8, 3.6, 0); for (const [dx, dz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) rod(pivot, tip, V(6.8 + dx, 0.6, dz), 0.04);   // four spars splaying out to hold the net
+        const nm = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2, 1, 1), psxMat({ map: net, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, tint: '#ffffff' })); nm.rotation.x = -Math.PI / 2; nm.position.copy(V(6.8, 0.55, 0)); pivot.add(nm);
+        for (let k = 0; k < 4; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.26), psxMat({ tint: '#6a6058', toon: 0.5 })); const rl = 1.0 + k * 0.35; st.position.copy(V(-1.6 + k * 0.08, -0.3 - rl, (k - 1.5) * 0.25)); pivot.add(st);
+          const rp = new THREE.Mesh(new THREE.BoxGeometry(0.02, rl, 0.02), rope); rp.position.copy(V(-1.6 + k * 0.08, -0.3 - rl / 2, (k - 1.5) * 0.25)); pivot.add(rp); }
+      }
+      S.updaters.push(t => nets.forEach(([p, f], i) => { p.rotation.z = f * (-0.18 + Math.sin(t * 0.25 + i * 2) * 0.16); }));   // the nets dip into the sea and come back up
+      // coconut palms leaning out over the water
+      const frond = cachedTex('frond', 64, 16, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#1e3a1a'; x.fillRect(0, h / 2 - 1, w, 2); for (let i = 2; i < w - 2; i += 3) { const l = 7 * Math.sin(i / w * Math.PI); x.fillRect(i, h / 2 - l, 1, l * 2); } }, { repeat: false });
+      for (const [px, pz, lean, ht] of [[-13, -8.5, 0.25, 7], [12.5, -8, -0.3, 7.6], [15.5, -11, -0.15, 6.2], [-4.5, -16, 0.1, 6.8]]) {
+        const g = new THREE.Group(); g.position.set(px, 0, pz); S.group.add(g); let x0 = 0, y0 = 0;
+        for (let k = 0; k < 6; k++) { const a = lean * (k / 5) ** 1.5, len = ht / 6, m = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, len, 6), psxMat({ tint: '#5a4232', toon: 0.5 })); m.position.set(x0 + Math.sin(a) * len / 2, y0 + Math.cos(a) * len / 2, 0); m.rotation.z = -a; g.add(m); x0 += Math.sin(a) * len; y0 += Math.cos(a) * len; }
+        const crown = new THREE.Group(); crown.position.set(x0, y0, 0); g.add(crown);
+        for (let k = 0; k < 8; k++) { const f = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), psxMat({ map: frond, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide })); f.geometry.translate(1.3, 0, 0); f.rotation.set(0, k / 8 * TAU, -0.35 - (k % 2) * 0.25); crown.add(f); }
+        S.updaters.push(t => { crown.rotation.y = Math.sin(t * 0.6 + px) * 0.08; crown.rotation.z = Math.sin(t * 0.8 + px) * 0.04; });
+      }
+      // two fishing boats pulled up against the wall
+      for (const [bx, bz, col] of [[-1.5, -9.4, '#2a6a8a'], [3.8, -10.6, '#a83a2a']]) { S.box(3.2, 0.5, 0.9, null, bx, -0.05, bz, { tint: col }); S.box(2.8, 0.12, 0.7, null, bx, 0.24, bz, { tint: '#3a2418' }); S.cyl(0.03, 0.03, 1.6, null, bx + 0.4, 0.9, bz, { tint: '#3a2418', segs: 4 }); }
+      // brass nilavilakku lamps at the edge of the ground, five wicks burning on each
+      for (const lx of [-6, 6]) {
+        S.cyl(0.32, 0.4, 0.12, null, lx, 0.06, -4.4, { tint: '#c8961e', segs: 10 }); S.cyl(0.06, 0.09, 1.5, null, lx, 0.85, -4.4, { tint: '#d8a42a', segs: 8 });
+        S.cyl(0.3, 0.12, 0.14, null, lx, 1.62, -4.4, { tint: '#d8a42a', segs: 10 }); S.cyl(0.03, 0.06, 0.3, null, lx, 1.84, -4.4, { tint: '#d8a42a', segs: 6 });
+        for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; S.fire(lx + Math.cos(a) * 0.24, 1.7, -4.4 + Math.sin(a) * 0.16, 0.2, 0xffb040); }
+        S.glowSprite(SUN, lx, 1.8, -4.2, 2.4, { opacity: 0.4, flicker: true });
+      }
+      // kites circling over the boats
+      const birds = [];
+      for (let i = 0; i < 5; i++) { const b = S.plane(0.5, 0.12, null, 0, 0, 0, { tint: '#1a0c14', double: true, segs: 1 }); birds.push(b); }
+      S.updaters.push(t => birds.forEach((b, i) => { const a = t * 0.25 + i * 1.3; b.position.set(Math.cos(a) * (6 + i), 7 + i * 0.6 + Math.sin(t + i) * 0.3, -14 + Math.sin(a) * 3); b.rotation.z = Math.sin(t * 4 + i) * 0.3; }));
+      // tourists and the net crews
+      S.crowd(9, -12, 11, -5.4, -6.2, ['#f2efe6', '#a80c1e', '#2a6a8a', '#ffd23a', '#16141a', '#e8a0c0'], { tint: 0xe8b8a0 });
+    }
+  },
   tower: {
     id: 'tower', name: 'MAGNA TOWER', sub: 'Floor 88 • Topping-out Night', music: 'magna',
     light: { dir: [0.3, 0.8, 0.5], col: '#ffe6c0', amb: '#30304a', rim: '#ffc400', fog: '#141626', near: 14, far: 72 },
@@ -1346,7 +1531,7 @@ const STAGES = {
     }
   },
 };
-const STAGE_LIST = ['alley', 'subway', 'docks', 'market', 'underpass', 'rooftop', 'court', 'kowloon', 'arena', 'riverbank', 'ladeira', 'railyard', 'shrine', 'garage', 'junkyard', 'noraebang', 'tracks', 'soundclash', 'pit', 'chinatown', 'toits', 'jeepney', 'eclipse', 'tower'];
+const STAGE_LIST = ['alley', 'subway', 'docks', 'market', 'underpass', 'rooftop', 'court', 'kowloon', 'arena', 'riverbank', 'ladeira', 'railyard', 'shrine', 'garage', 'junkyard', 'noraebang', 'tracks', 'soundclash', 'pit', 'chinatown', 'toits', 'jeepney', 'kalibesar', 'kochi', 'eclipse', 'tower', 'abyss'];
 
 function buildStage(id) {
   const def = STAGES[id] || STAGES.alley;

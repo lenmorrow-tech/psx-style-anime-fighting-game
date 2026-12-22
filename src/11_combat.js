@@ -281,6 +281,18 @@ Object.assign(Battle.prototype, {
       this.scene.add(g); p.mesh = g; p.pillar = true;
       this.fx.dust(p.x, 0, 0, 2.2); this.shake(5);
     }
+    if (p.type === 'geyser') { // ZORAKU: blue-black fire bursting up out of the floor, a column of flame tongues that grows with its hitbox
+      p.x = clamp(p.x, -STAGE_HALF + 0.2, STAGE_HALF - 0.2); p.y = 0; p.y0 = 0; p.fullH = p.h; p.h = 0.01;
+      const g = new THREE.Group();
+      for (let i = 0; i < 9; i++) { const sp = makeStripSprite(FXTex.flame, 4, { color: i % 3 === 2 ? '#9ae0ff' : i % 2 ? '#1a3aff' : p.color, additive: true, depthTest: true }); sp.renderOrder = 9; g.add(sp); }
+      const dark = makeStripSprite(FXTex.flame, 4, { color: '#02040a', depthTest: true }); dark.renderOrder = 8; g.add(dark);
+      this.scene.add(g); p.mesh = g; p.pillar = true; p.geyser = true;
+      this.fx.ring(p.x, 0.1, p.color, 1.6); this.fx.dust(p.x, 0, 0, 1.6); this.shake(5);
+    }
+    if (p.type === 'soul') { // a lantern of ghost-fire: a cold core with blue flame licking up off it
+      for (let i = 0; i < 3; i++) { const sp = makeStripSprite(FXTex.flame, 4, { color: i ? '#2a5aff' : '#8ad8ff', additive: true, depthTest: false }); sp.renderOrder = 9; this.scene.add(sp); p.sprites.push(sp); }
+      p.soul = true;
+    }
     if (p.type === 'rebar') { // a length of rebar, thrown point first and spinning on its long axis
       const g = new THREE.Group(), m = psxMat({ tint: '#8a5a34', toon: 0.4 });
       const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 5), m); rod.rotation.z = Math.PI / 2; g.add(rod);
@@ -301,7 +313,7 @@ Object.assign(Battle.prototype, {
       g.scale.setScalar(1.5 * S); this.scene.add(g); p.mesh = g;
     }
     this.projectiles.push(p);
-    SFX.play(p.pillar ? 'fall' : 'fireball', { dark: p.type === 'orb' || p.type === 'wreck' });
+    SFX.play(p.pillar && !p.geyser ? 'fall' : 'fireball', { dark: p.type === 'orb' || p.type === 'wreck' || p.type === 'soul' || p.type === 'geyser' });
     return p;
   },
   spawnRain(f, P, m) {
@@ -312,7 +324,7 @@ Object.assign(Battle.prototype, {
   removeProj(p) {
     for (const s of p.sprites) { this.scene.remove(s); s.material.map.dispose(); s.material.dispose(); }
     if (p.core) { this.scene.remove(p.core); p.core.material.map.dispose(); p.core.material.dispose(); }
-    if (p.mesh) { this.scene.remove(p.mesh); p.mesh.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
+    if (p.mesh) { this.scene.remove(p.mesh); p.mesh.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } else if (o.isSprite) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
   },
   updateProjectiles() {
     const ps = this.projectiles;
@@ -380,6 +392,31 @@ Object.assign(Battle.prototype, {
         s.scale.set(k * (flat < 1 ? 1.5 : 1), k * (p.h / p.w) * flat, 1); s.setFrame((t * 18 + i) % 4); s.material.opacity = 0.85 - i * 0.3;
       });
       p.core.position.set(p.x, p.y, 0.56); p.core.scale.setScalar(p.w * 0.6 * big); p.core.setFrame((t * 24) % 4);
+      if (p.geyser) { // flame tongues stacked up the column, each flickering on its own beat; a smear of black smoke inside
+        for (const s of p.sprites) s.visible = false; p.core.visible = false;
+        const n = p.mesh.children.length - 1;
+        p.mesh.position.set(p.x, 0, 0.45);
+        p.mesh.children.forEach((s, i) => {
+          const dark = i === n, k = dark ? 0.55 : i / (n - 1);
+          const w = p.w * (dark ? 1.2 : 1.6 - k * 0.7) * (1 + Math.sin(t * 25 + i * 1.7) * 0.12);
+          s.position.set(Math.sin(t * 9 + i) * 0.06, p.h * (0.1 + k * 0.85), (i % 2) * 0.02);
+          s.scale.set(w, Math.max(0.05, p.h * (dark ? 0.7 : 0.42)), 1); s.setFrame((t * 16 + i) % 4);
+          s.material.opacity = dark ? 0.45 : 0.9 * (p.life < 8 ? p.life / 8 : 1);
+        });
+        continue;
+      }
+      if (p.soul) { // the lantern: flames above the core sway with its wobble
+        p.sprites.forEach((s, i) => {
+          if (i < 3) { s.scale.multiplyScalar(0.8); return; }
+          const j = i - 3;
+          s.position.set(p.x - Math.sign(p.vx || 1) * (0.05 + j * 0.12), p.y + 0.12 + j * 0.06, 0.56);
+          const k = p.w * (1.25 - j * 0.2) * (1 + Math.sin(t * 28 + j * 2) * 0.15);
+          s.scale.set(k * 0.8, k * 1.5, 1); s.setFrame((t * 15 + j) % 4); s.material.opacity = 0.9 - j * 0.15;
+          s.material.rotation = -Math.sign(p.vx || 1) * (0.5 + j * 0.15);
+        });
+        p.core.scale.setScalar(p.w * 0.45);
+        continue;
+      }
       if (p.pillar) { // the column rises out of the floor, no glow
         p.mesh.position.set(p.x, p.h - p.fullH, 0); p.mesh.rotation.y = 0.35;
         for (const s of p.sprites) s.visible = false; p.core.visible = false;

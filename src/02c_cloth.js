@@ -351,6 +351,10 @@ function buildClothes(spec, C, D, HD, J, add, chain, seed) {
     }
     if (hands === 'mma') ring(J[p + 'Hand'], [{ y: 0.012, rx: 0.034, rz: 0.04 }, { y: -0.02, rx: 0.038, rz: 0.048 }], REG.strap, 6);
     if (hands === 'gauntlets') ring(J[p + 'Fore'], [{ y: -0.03, rx: D.rFore * 1.28, rz: D.rFore * 1.3 }, { y: -D.forearm * 0.55, rx: D.rFore * 1.32, rz: D.rFore * 1.35 }, { y: -D.forearm + 0.01, rx: D.rFore * 1.18, rz: D.rFore * 1.2 }], REG.metal, 7);
+    if (hands === 'shackles') { // a thick iron cuff at each wrist with the chain snapped off a few links down
+      ring(J[p + 'Fore'], [{ y: -D.forearm + 0.085, rx: D.rFore * 1.42, rz: D.rFore * 1.46 }, { y: -D.forearm + 0.07, rx: D.rFore * 1.55, rz: D.rFore * 1.6 }, { y: -D.forearm + 0.02, rx: D.rFore * 1.55, rz: D.rFore * 1.6 }, { y: -D.forearm + 0.005, rx: D.rFore * 1.4, rz: D.rFore * 1.44 }], REG.metal, 8);
+      chain(J[p + 'Fore'], [0, -D.forearm + 0.04, -D.rFore * 1.6], [0, -1, -0.35], p === 'l' ? 4 : 3, 0.055, 0.013, 0.012, REG.metal, { shape: 'braid', stiff: 0.25, grav: 1 });
+    }
     if (hands === 'claws') {
       const g = new GB(); for (let i = 0; i < 3; i++) spikeGeo(g, V3((i - 1) * 0.02, -0.085, 0.034), [0, -1, 0.18], 0.11, 0.007, REG.metal, 4, 0.35);
       add(J[p + 'Hand'], g.build(), { noOutline: true });

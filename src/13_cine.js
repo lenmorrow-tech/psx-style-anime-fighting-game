@@ -4,7 +4,7 @@
    orbiting camera angles, multi-hit choreography and a big finisher.
    ========================================================================== */
 
-const CINE_DMG = { flurry: 470, titan: 520, wheel: 460, eclipse: 500, knockout: 480, riot: 470, cypher: 470, crane: 480, lucha: 520, bancho: 510, roda: 480, tag: 480, skyline: 480, dohyo: 520, mixtape: 480, octagon: 490, dummy: 480, paris: 490, rattan: 490, demolition: 500 };
+const CINE_DMG = { abyss: 520, harimau: 480, kalari: 480, flurry: 470, titan: 520, wheel: 460, eclipse: 500, knockout: 480, riot: 470, cypher: 470, crane: 480, lucha: 520, bancho: 510, roda: 480, tag: 480, skyline: 480, dohyo: 520, mixtape: 480, octagon: 490, dummy: 480, paris: 490, rattan: 490, demolition: 500 };
 /** DOZER's overhead press: both arms locked straight up, wide base */
 const SUMO_LIFT = { root: [0, -0.1, 0], hips: [6, -40, 0], chest: [-12, 14, 0], head: [-26, 20, 0], lArm: [-172, 0, 22], lFore: [-26, 0, 0], lHand: [-30, 0, 0], rArm: [-172, 0, -22], rFore: [-26, 0, 0], rHand: [-30, 0, 0], ikL: [0.23, 0, 0.2], ikR: [-0.23, 0, -0.18] };
 const _atkPoseCache = new Map();
@@ -33,7 +33,7 @@ class Cine {
     const room = this.dir > 0 ? STAGE_HALF - 2.4 : -STAGE_HALF + 2.4;
     if ((this.dir > 0 && att.x > room) || (this.dir < 0 && att.x < room)) this.x0 = room;
     for (const p of B.projectiles) B.removeProj(p); B.projectiles.length = 0;
-    this.len = { flurry: 250, titan: 230, wheel: 230, eclipse: 260, knockout: 240, riot: 230, cypher: 235, crane: 240, lucha: 225, bancho: 235, roda: 240, tag: 245, skyline: 240, dohyo: 232, mixtape: 240, octagon: 245, dummy: 240, paris: 240, rattan: 240, demolition: 250 }[this.type] || 240;
+    this.len = { abyss: 280, harimau: 245, kalari: 245, flurry: 250, titan: 230, wheel: 230, eclipse: 260, knockout: 240, riot: 230, cypher: 235, crane: 240, lucha: 225, bancho: 235, roda: 240, tag: 245, skyline: 240, dohyo: 232, mixtape: 240, octagon: 245, dummy: 240, paris: 240, rattan: 240, demolition: 250 }[this.type] || 240;
     SFX.play('ultimate');
     B.stage.hype(1.5);
   }
@@ -690,6 +690,180 @@ class Cine {
     }
   }
   /** a scenery piece that only lives for this cinematic */
+  /* ZORAKU: The Abyss Calls. He takes your face in his hand, the lights die, and the floor opens. Hands come up out of the dark and pull you under;
+     the abyss spits you back out on a column of blue fire, and he is waiting in the air when you come up */
+  run_abyss(t, a, v, d, S) {
+    const x0 = this.x0, BLUE = '#2a6aff', ICE = '#9ae0ff', N = 26, B = this.B;
+    a.auraT = 10;
+    if (!this.abyssProps) { // built once: the hole in the floor, its cold rim, six ghost hands and the geyser
+      const P = this.abyssProps = {};
+      const hole = new THREE.Group();
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 20), psxMat({ tint: '#000000', unlit: true, toon: 0 })); disc.rotation.x = -Math.PI / 2; hole.add(disc);
+      const rim = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.18, 20), psxMat({ tint: BLUE, unlit: true, transparent: true, additive: true, opacity: 0.9, depthWrite: false })); rim.rotation.x = -Math.PI / 2; rim.position.y = 0.004; hole.add(rim);
+      hole.scale.setScalar(0.001); hole.position.y = 0.02; P.hole = this.prop(hole);
+      const ghost = psxMat({ tint: '#3a7aff', unlit: true, transparent: true, additive: true, opacity: 0.75, depthWrite: false });
+      P.hands = [];
+      for (let i = 0; i < 6; i++) { // a palm and four long fingers, crooked like they are still reaching
+        const h = new THREE.Group(), m = ghost.clone();
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.05), m); h.add(palm);
+        for (let f = 0; f < 4; f++) { const fg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.03), m); fg.position.set(-0.06 + f * 0.04, 0.18, 0); fg.rotation.x = -0.4 - f * 0.08; h.add(fg); }
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.9, 5), m); arm.position.y = -0.52; h.add(arm);
+        h.visible = false; P.hands.push(this.prop(h));
+      }
+      const gz = new THREE.Group();
+      for (let i = 0; i < 12; i++) { const sp = makeStripSprite(FXTex.flame, 4, { color: i % 3 === 2 ? ICE : i % 2 ? '#1a3aff' : BLUE, additive: true, depthTest: true }); sp.renderOrder = 9; gz.add(sp); }
+      gz.visible = false; P.geyser = this.prop(gz);
+    }
+    const P = this.abyssProps;
+    const hx = a.x + d * 0.95 * S; // where the floor opens
+    if (t < 20) { // the claw lands
+      a.x = lerp(a.x, x0, 0.2); v.x = a.x + d * this.gap;
+      atkPose(a, 'clawRake', clamp(t / 9, 0, 1), a.cinePose); v.cinePose.set(genPose('hitHigh', v.style, v.D));
+      if (t === 9) { this.hit(N, { col: BLUE }); B.fx.ring(v.x, 1.3, BLUE, 1.4); }
+      this.setCam(a.x - d * 1.4, 1.4, 3.4, (a.x + v.x) / 2, 1.3, 0, 32);
+    } else if (t < 84) { // the grip: lifted by the face, kicking, while the lights die and the hands come up
+      const k = easeOut(clamp((t - 20) / 16, 0, 1));
+      atkPose(a, 'skullHold', 1, a.cinePose);
+      v.x = lerp(v.x, a.x + d * 0.62 * S, 0.3); v.y = k * 0.8 * S;
+      v.cinePose.set(genPose('grabbed', v.style, v.D)); Pose.add(v.cinePose, 'lThigh', Math.sin(t * 0.7) * 22, 0, 0); Pose.add(v.cinePose, 'rThigh', -Math.sin(t * 0.7) * 22, 0, 0);
+      PSXU.uDarken.value = Math.min(0.9, 0.62 + (t - 20) * 0.01);
+      if (t === 24) B.fx.pop('THE ABYSS CALLS', a.x, 2.6 * S, { color: ICE, len: 60, big: true });
+      if (t % 10 === 4) { this.hit(N, { col: BLUE, dy: 0.35, shake: 2 }); B.fx.burst(v.x, v.y + 1.4 * S, BLUE, 4, 0.03); }
+      const ho = clamp((t - 40) / 24, 0, 1); P.hole.position.x = hx; P.hole.scale.setScalar(Math.max(0.001, easeOut(ho) * 0.9 * S));
+      P.hands.forEach((h, i) => { // hands climb out of the hole and reach for the dangling legs
+        const st = 50 + i * 4, kk = clamp((t - st) / 14, 0, 1); h.visible = kk > 0;
+        const ang = i / 6 * TAU, r = 0.45 * S;
+        h.position.set(hx + Math.cos(ang) * r, -0.5 + kk * (0.9 + (i % 3) * 0.2) * S, Math.sin(ang) * r * 0.6);
+        h.rotation.set(Math.sin(t * 0.3 + i) * 0.3, 0, -Math.cos(ang) * 0.4 + Math.sin(t * 0.4 + i) * 0.2); h.scale.setScalar(S * 1.1);
+      });
+      const ang = (t - 20) * 0.012 * d;
+      this.setCam(a.x + d * 1.1 + Math.sin(ang) * 1.5, 0.45, 3.3 + Math.cos(ang) * 0.4, (a.x + v.x) / 2, 1.55 * S, 0, 40, 0.1);
+    } else if (t < 140) { // dragged under: he lets go, and the hands do the rest
+      const k = clamp((t - 84) / 50, 0, 1);
+      atkPose(a, 'skullHold', 1 - clamp((t - 84) / 10, 0, 1), a.cinePose);
+      if (t > 94) a.cinePose.set(Pose.from(WIN_POSES.abyss[0], stanceBase('abyss')));
+      v.x = lerp(v.x, hx, 0.15); v.y = 0.8 * S * (1 - clamp(k * 3, 0, 1)) - easeIn(k) * 2.1 * S;
+      v.cinePose.set(genPose(k < 0.35 ? 'airHit' : 'hitHigh', v.style, v.D)); Pose.add(v.cinePose, 'lArm', -120 * k, 0, 20); Pose.add(v.cinePose, 'rArm', -120 * k, 0, -20);
+      PSXU.uDarken.value = 0.9;
+      if (t % 9 === 0) this.hit(N, { col: BLUE, dy: -0.3, shake: 3 });
+      P.hands.forEach((h, i) => { const ang = i / 6 * TAU + t * 0.02, r = 0.3 * S; h.position.set(v.x + Math.cos(ang) * r, v.y + (0.6 + (i % 3) * 0.25) * S, Math.sin(ang) * r * 0.6); h.rotation.set(0.2, 0, Math.PI * (0.85 + (i % 2) * 0.3)); });
+      if (t === 132) P.hands.forEach(h => { h.visible = false; });
+      this.setCam(hx + d * 0.4, 2.4, 3.6, hx, 0.2, 0, 42, 0.08);
+    } else if (t < 196) { // the abyss gives them back: a column of blue fire, with them in it
+      const k = clamp((t - 140) / 16, 0, 1);
+      a.cinePose.set(Pose.from(WIN_POSES.abyss[0], stanceBase('abyss')));
+      if (t === 146) { this.hit(N, { col: ICE, dy: 0.6, shake: 12 }); B.fx.ring(hx, 0.2, BLUE, 3.2); B.fx.burst(hx, 0.4, ICE, 16, 0.1); R.flashWhite = 0.35; }
+      const up = t < 146 ? -2.1 * S : -2.1 * S + easeOut(clamp((t - 146) / 28, 0, 1)) * 6.2 * S;
+      v.x = hx; v.y = up; v.cinePose.set(genPose('thrown', v.style, v.D)); v.cineRot = t < 146 ? 0 : (t - 146) * 14;
+      if (t > 150 && t % 7 === 0) this.hit(N, { col: BLUE, shake: 2 });
+      const g = P.geyser, gh = (t < 146 ? 0.3 * k : 4.8 * (1 - Math.max(0, (t - 182) / 14))) * S;
+      g.visible = true; g.position.set(hx, 0, 0.2);
+      g.children.forEach((sp, i) => { const kk = i / 11; sp.position.set(Math.sin(t * 0.8 + i) * 0.08, gh * (0.06 + kk * 0.9), (i % 2) * 0.03); sp.scale.set(S * (1.6 - kk * 0.8) * (1 + 0.15 * Math.sin(t * 2.3 + i)), Math.max(0.05, gh * 0.36), 1); sp.setFrame((t + i) % 4); sp.material.opacity = 0.9; });
+      P.hole.scale.setScalar(Math.max(0.001, 0.9 * S * (1 - clamp((t - 176) / 18, 0, 1))));
+      PSXU.uDarken.value = 0.86;
+      this.setCam(hx + d * 3.2, 1.0, 5.6, hx, Math.max(1.4, v.y * 0.7 + 1), 0, 48, 0.12);
+    } else if (t < 232) { // waiting at the top: one overhead claw, straight back down
+      P.geyser.visible = false;
+      const k = clamp((t - 196) / 16, 0, 1);
+      a.x = lerp(a.x, hx - d * 0.5 * S, 0.2); a.y = Math.sin(Math.min(1, (t - 196) / 24) * Math.PI * 0.5) * 3.6 * S * (t < 214 ? 1 : 1 - easeIn(clamp((t - 214) / 14, 0, 1)));
+      atkPose(a, 'abyssSlam', t < 210 ? 0.15 : clamp((t - 210) / 5, 0.15, 1), a.cinePose);
+      if (t < 212) { v.y = lerp(v.y, 4.2 * S, 0.2); v.cineRot += 8; v.cinePose.set(genPose('thrown', v.style, v.D)); }
+      else { v.y = Math.max(0, v.y - 0.32 * S); v.cineRot = 180 + 90; v.cinePose.set(genPose('airHit', v.style, v.D)); }
+      if (t === 212) { this.hit(N, { final: true, col: BLUE }); B.fx.pop('DROWNED.', v.x, v.y + 0.6, { color: ICE, len: 70, big: true }); }
+      if (t === 226 || (v.y <= 0 && !this.landed)) { if (!this.landed) { this.landed = true; B.fx.dust(v.x, 0, -1, 2.6); B.fx.dust(v.x, 0, 1, 2.6); B.fx.ring(v.x, 0.2, BLUE, 3.6); B.shake(10); } }
+      PSXU.uDarken.value = 0.8 - k * 0.1;
+      this.setCam(hx - d * 2.6, 1.6 + a.y * 0.4, 5.4, (a.x + v.x) / 2, 1.2 + a.y * 0.6, 0, 46, 0.14);
+    } else { // he lands; they don't get up
+      a.y = Math.max(0, a.y - 0.25); v.y = 0; v.cineRot = 0;
+      v.cinePose.set(genPose('lie', v.style, v.D));
+      a.cinePose.set(Pose.from(WIN_POSES.abyss[0], stanceBase('abyss')));
+      PSXU.uDarken.value = 0.7;
+      this.setCam(a.x - d * 1.0, 1.6, 3.8, a.x + d * 0.7, 0.8, 0, 38, 0.06);
+    }
+  }
+  /* KIRANA: Raja Rimba. The tiger plays with its kill: claws from every side, the pounce, and one last strike from on top */
+  run_harimau(t, a, v, d, S) {
+    const x0 = this.x0, ORANGE = '#ff9a1a', GOLD = '#ffd040', N = 24, B = this.B;
+    if (t < 18) {
+      a.x = lerp(a.x, x0, 0.2); v.x = a.x + d * this.gap;
+      atkPose(a, 'pounce', clamp(t / 8, 0, 1), a.cinePose); v.cinePose.set(genPose('hitMid', v.style, v.D));
+      if (t === 8) { this.hit(N, { col: ORANGE }); B.fx.ring(v.x, 1.0, ORANGE, 1.3); }
+      this.setCam(a.x - d * 1.4, 0.9, 3.2, (a.x + v.x) / 2, 1.0, 0, 34);
+    } else if (t < 110) { // circling: she cuts across them again and again, a claw on every pass
+      const ph = (t - 18) % 18, side = Math.floor((t - 18) / 18) % 2 ? -1 : 1, k = ph / 18;
+      v.x = lerp(v.x, x0 + d * this.gap, 0.2);
+      a.x = lerp(a.x, v.x - d * side * this.gap * 0.95, 0.35); a.facing = d * side;
+      atkPose(a, ph < 9 ? 'harimauClaw' : 'claw', clamp((ph % 9) / 6, 0.3, 1), a.cinePose);
+      v.cinePose.set(genPose(ph < 9 ? 'hitMid' : 'hitHigh', v.style, v.D)); Pose.add(v.cinePose, 'chest', 0, Math.sin(t * 0.4) * 10, 0);
+      if (ph === 5 || ph === 14) { this.hit(N, { col: ph < 9 ? ORANGE : GOLD, dy: ph < 9 ? -0.2 : 0.15, shake: 3 }); B.fx.burst(v.x, 1.1 * S, ORANGE, 3, 0.03); }
+      if (t === 30) B.fx.pop('RAJA RIMBA!', v.x, 2.3 * S, { color: GOLD, len: 54, big: true });
+      const ang = (t - 18) * 0.03 * d;
+      this.setCam(v.x + Math.sin(ang) * 2.6, 0.7, Math.cos(ang) * 2.6 + 0.6, v.x, 0.95, 0, 40, 0.14);
+    } else if (t < 160) { // the pounce: up and onto them, both of them going down
+      a.facing = d;
+      const k = clamp((t - 110) / 26, 0, 1);
+      a.x = lerp(x0, v.x - d * 0.2 * S, easeOut(k)); a.y = Math.sin(k * Math.PI) * 1.4 * S;
+      atkPose(a, 'pounce', k < 0.5 ? 0.2 : 1, a.cinePose);
+      if (t === 132) { this.hit(N, { col: ORANGE, shake: 8 }); }
+      if (t >= 132) { const kk = clamp((t - 132) / 12, 0, 1); v.x = lerp(v.x, a.x + d * 0.7 * S, 0.2); v.y = Math.sin(kk * Math.PI) * 0.4; v.cineRot = kk * 90; v.cinePose.set(genPose(kk < 1 ? 'airHit' : 'lie', v.style, v.D)); if (t === 144) { B.fx.dust(v.x, 0, d, 2.2); v.cineRot = 0; } }
+      else v.cinePose.set(genPose('hitHigh', v.style, v.D));
+      if (t > 136) { a.y = 0; a.x = lerp(a.x, v.x - d * 0.15 * S, 0.2); a.cinePose.set(Pose.from(WIN_POSES.silat[0], stanceBase('silat'))); }
+      this.setCam(a.x - d * 2.4, 1.0, 4.2, (a.x + v.x) / 2, 0.8, 0, 42, 0.12);
+    } else if (t < 205) { // on top of them: the claw goes up, and comes down
+      v.y = 0; v.cineRot = 0; v.cinePose.set(genPose('lie', v.style, v.D));
+      if (t < 182) atkPose(a, 'risingClaw', clamp((t - 160) / 14, 0, 1) * 0.6, a.cinePose);
+      else atkPose(a, 'harimauClaw', clamp((t - 182) / 5, 0, 1), a.cinePose);
+      a.y = 0;
+      if (t === 186) { this.hit(N, { final: true, col: ORANGE, dy: -0.8 }); B.fx.ring(v.x, 0.2, ORANGE, 3.2); B.fx.dust(v.x, 0, 1, 2.2); B.fx.dust(v.x, 0, -1, 2.2); }
+      this.setCam(a.x + d * 0.8, 0.4, 2.6, a.x + d * 0.4, 0.8, 0, 36, 0.12);
+    } else { // she stays low over them like a tiger that's finished
+      v.cinePose.set(genPose('lie', v.style, v.D));
+      a.cinePose.set(Pose.from(WIN_POSES.silat[0], stanceBase('silat')));
+      this.setCam(a.x - d * 1.7, 0.6, 3.0, a.x + d * 0.4, 0.7, 0, 34, 0.06);
+    }
+  }
+  /* TEJAS: Ankathattu. Seven marma points struck in order, each one left glowing; the peacock kick sends them up, and the eighth strike puts them down */
+  run_kalari(t, a, v, d, S) {
+    const x0 = this.x0, GOLD = '#ffc24a', SAFF = '#ff7a1a', N = 14, B = this.B;
+    const pts = this.marma || (this.marma = [1.62, 1.35, 1.18, 0.95, 1.5, 0.7, 1.25]);
+    if (t < 18) {
+      a.x = lerp(a.x, x0, 0.2); v.x = a.x + d * this.gap;
+      atkPose(a, 'spearHand', clamp(t / 8, 0, 1), a.cinePose); v.cinePose.set(genPose('hitHigh', v.style, v.D));
+      if (t === 8) { this.hit(N, { col: GOLD }); B.fx.ring(v.x, 1.35, GOLD, 1.2); }
+      this.setCam(a.x - d * 1.3, 1.4, 3.2, (a.x + v.x) / 2, 1.3, 0, 32);
+    } else if (t < 102) { // the marma points: one exact strike every twelve frames, each spot lights up and stays lit
+      const i = Math.floor((t - 18) / 12), ph = (t - 18) % 12;
+      v.x = lerp(v.x, a.x + d * this.gap, 0.3);
+      atkPose(a, i % 3 === 2 ? 'palm' : i % 3 === 1 ? 'elbow' : 'spearHand', clamp(ph / 5, 0.3, 1), a.cinePose);
+      v.cinePose.set(genPose(i % 2 ? 'hitMid' : 'hitHigh', v.style, v.D));
+      if (ph === 4 && i < 7) { this.hit(N, { col: GOLD, dy: (pts[i] - 1.15) * S, shake: 2 }); B.fx.pop(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][i], v.x, (pts[i] + 0.5) * S, { color: GOLD, len: 30 }); }
+      for (let j = 0; j < Math.min(7, i + (ph >= 4 ? 1 : 0)); j++) if (t % 6 === j % 6) B.fx.burst(v.x - d * 0.12, v.y + pts[j] * S, GOLD, 1, 0.005);
+      if (t === 26) B.fx.pop('ANKATHATTU', a.x, 2.5 * S, { color: SAFF, len: 54, big: true });
+      this.setCam(a.x + d * 0.6, 1.3, 2.9, (a.x + v.x) / 2, 1.2, 0, 34, 0.12);
+    } else if (t < 150) { // the peacock: a rising kick that takes them up off the floor
+      const k = clamp((t - 102) / 14, 0, 1);
+      atkPose(a, 'flipKick', k, a.cinePose); a.y = Math.sin(clamp((t - 102) / 30, 0, 1) * Math.PI) * 0.9 * S; a.cineRot = 0;
+      if (t === 110) { this.hit(N, { col: SAFF, dy: 0.2, shake: 6 }); }
+      if (t >= 110) { const kk = clamp((t - 110) / 30, 0, 1); v.y = Math.sin(kk * Math.PI * 0.5) * 2.4 * S; v.x = lerp(v.x, a.x + d * 0.8 * S, 0.1); v.cinePose.set(genPose('airHit', v.style, v.D)); v.cineRot = kk * 200; }
+      else v.cinePose.set(genPose('hitHigh', v.style, v.D));
+      this.setCam(a.x + d * 2.6, 0.6, 4.6, (a.x + v.x) / 2, 1.4 + v.y * 0.4, 0, 44, 0.12);
+    } else if (t < 196) { // they come down onto their feet, dazed, every point still burning; the last strike goes to the heart
+      a.y = Math.max(0, a.y - 0.1); a.cineRot = 0;
+      const k = clamp((t - 150) / 16, 0, 1);
+      v.y = 2.4 * S * (1 - easeIn(k)); v.cineRot = 200 + k * 160;
+      if (k >= 1) { v.cineRot = 0; v.cinePose.set(genPose('dizzy', v.style, v.D)); } else v.cinePose.set(genPose('airHit', v.style, v.D));
+      v.x = lerp(v.x, a.x + d * this.gap, 0.15);
+      if (t === 166) B.fx.dust(v.x, 0, 0, 1.6);
+      if (t > 166 && t % 4 === 0) for (const y of pts) B.fx.burst(v.x - d * 0.1, y * S, GOLD, 1, 0.01);
+      atkPose(a, 'spearHand', t < 182 ? 0.25 : clamp((t - 182) / 4, 0, 1), a.cinePose);
+      if (t === 184) { this.hit(N, { final: true, col: GOLD, dy: 0.2 }); for (const y of pts) B.fx.ring(v.x, y * S, GOLD, 1.1); B.fx.burst(v.x, 1.3 * S, SAFF, 18, 0.07); }
+      this.setCam(a.x - d * 0.4, 1.3, 2.7, (a.x + v.x) / 2, 1.25, 0, 32, 0.12);
+    } else { // they fold up; he gives the pit its bow
+      v.y = 0; v.cineRot = 0; v.cinePose.set(genPose(t < 210 ? 'hitMid' : 'lie', v.style, v.D));
+      a.cinePose.set(Pose.from(INTRO_POSES.kalari ? INTRO_POSES.kalari[0] : WIN_POSES.kalari[0], stanceBase('kalari')));
+      this.setCam(a.x - d * 1.8, 0.8, 3.2, (a.x + v.x) / 2, 0.9, 0, 36, 0.06);
+    }
+  }
   prop(obj) { (this.props || (this.props = [])).push(obj); this.B.scene.add(obj); return obj; }
   run_demolition(t, a, v, d, S) { // MAGNA: Demolition Order. The inspection, the hoist, the foundation, the girders
     const x0 = this.x0, GOLD = '#ffc400', RUST = '#ff6a2a', N = 30;
@@ -751,7 +925,7 @@ class Cine {
   }
   finish() {
     const B = this.B, a = this.att, v = this.vic;
-    if (this.props) for (const o of this.props) { B.scene.remove(o); o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); }
+    if (this.props) for (const o of this.props) { B.scene.remove(o); o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } else if (m.isSprite) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } }); }
     this.props = null;
     for (const f of [a, v]) { f.cine = false; f.visible = true; f.cineRot = 0; f.fm.mat.uniforms.uDarkenMul.value = 1; }
     v.cineVictim = false;

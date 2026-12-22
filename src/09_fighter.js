@@ -44,6 +44,17 @@ class Fighter {
     }
     this.auraAlways = !!def.aura;
     this.auraCol = auraCol;
+    // ZORAKU: an abyss aura that never goes out. Blue fire climbing the whole body, black smoke that rises off it like steam off cold water,
+    // two pin-points of light where the eyes are, and a cold glow pooled on the floor at his feet
+    this.auraKind = def.auraKind || null; this.auraExtra = [];
+    if (this.auraKind === 'abyss') {
+      for (let i = 0; i < 7; i++) { const sp = makeStripSprite(FXTex.flame, 4, { color: i % 3 === 0 ? '#7ac8ff' : i % 3 === 1 ? '#2a5aff' : '#1a2ad0', additive: true, depthTest: true }); sp.material.opacity = 0; this.aura.push(sp); }
+      this.smoke = [];
+      for (let i = 0; i < 6; i++) { const sp = makeStripSprite(FXTex.flame, 4, { color: '#02040a', additive: false, depthTest: true }); sp.material.opacity = 0; this.smoke.push(sp); this.auraExtra.push(sp); }
+      this.eyeGlow = [0, 1].map(() => { const sp = makeStripSprite(FXTex.ball, 4, { color: '#9ae0ff', additive: true, depthTest: false }); sp.renderOrder = 8; this.auraExtra.push(sp); return sp; });
+      const gg = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), psxMat({ map: FXTex.shadow, transparent: true, unlit: true, additive: true, tint: '#1a48ff', opacity: 0.8, depthWrite: false }));
+      gg.rotation.x = -Math.PI / 2; gg.renderOrder = 1; this.groundGlow = gg; this.auraExtra.push(gg);
+    }
   }
   reset(x, facing) {
     this.x = x; this.y = 0; this.vx = 0; this.vy = 0; this.push = 0;
@@ -682,6 +693,7 @@ class Fighter {
     if (this.auraT > 0) this.auraT--;
     const chest = this._cw || (this._cw = new THREE.Vector3());
     this.fm.J.chest.getWorldPosition(chest);
+    if (this.auraKind === 'abyss') { this.updateAbyssAura(t, chest); return; }
     for (let i = 0; i < this.aura.length; i++) {
       const s = this.aura[i];
       const a = auraOn ? (this.auraAlways ? 0.5 : (this.auraT > 0 ? 0.75 : 0.3)) : 0;
@@ -694,6 +706,38 @@ class Fighter {
       s.setFrame((t * 14 + i) % 4);
     }
   }
+  updateAbyssAura(t, chest) {
+    const S = this.S, vis = this.visible, hot = this.auraT > 0 || this.meter >= 300 ? 1.35 : 1;
+    // flames: each one is born at the feet, climbs the body and dies above the head, leaning back like it's caught in a current
+    for (let i = 0; i < this.aura.length; i++) {
+      const s = this.aura[i], n = this.aura.length;
+      const p = (t * 0.55 + i / n + Math.sin(i * 7.3) * 0.13) % 1;
+      const ang = t * 1.4 + i * TAU / n;
+      const r = (0.36 - p * 0.14) * S;
+      s.position.set(chest.x + Math.cos(ang) * r - this.facing * p * 0.18 * S, this.y + (0.05 + p * 2.05) * S, chest.z + Math.sin(ang) * r * 0.7);
+      const life = Math.sin(p * Math.PI);
+      s.material.opacity = Math.min(1, 0.62 * life * hot * (0.75 + 0.25 * Math.sin(t * 11 + i * 3)));
+      const sc = (0.26 + life * 0.3) * S * (i < 3 ? 1.15 : 0.85) * hot;
+      s.scale.set(sc * 0.65, sc * 1.5, 1); s.setFrame((t * 13 + i) % 4); s.visible = vis;
+    }
+    for (let i = 0; i < this.smoke.length; i++) { // black smoke: slower, wider, drifting up and back off the shoulders
+      const s = this.smoke[i], p = (t * 0.22 + i / this.smoke.length) % 1, ang = i * 2.1 + t * 0.5;
+      s.position.set(chest.x + Math.cos(ang) * 0.3 * S - this.facing * p * 0.5 * S, this.y + (0.9 + p * 1.9) * S, chest.z - 0.12 + Math.sin(ang) * 0.15);
+      s.material.opacity = 0.5 * Math.sin(p * Math.PI); s.material.rotation = Math.sin(t + i) * 0.4;
+      const sc = (0.4 + p * 0.6) * S; s.scale.set(sc * 0.9, sc * 1.2, 1); s.setFrame((t * 6 + i) % 4); s.visible = vis;
+    }
+    // eyes: two small cold lights that blink on a slow pulse, set just in front of the face
+    const hd = this._hw || (this._hw = new THREE.Vector3()); this.fm.J.head.getWorldPosition(hd);
+    const ry = this.fm.root.rotation.y, fx = Math.sin(ry) * this.facing, fz = Math.cos(ry);
+    const pulse = 0.75 + 0.25 * Math.sin(t * 3.1);
+    this.eyeGlow.forEach((s, i) => {
+      const side = i ? 1 : -1;
+      s.position.set(hd.x + fx * 0.11 * S + fz * side * 0.035 * S, hd.y + 0.035 * S, hd.z + fz * 0.11 * S - fx * side * 0.035 * S + 0.02);
+      s.scale.setScalar(0.11 * S * pulse); s.material.opacity = 0.9; s.setFrame((t * 20 + i) % 4); s.visible = vis && this.state !== 'down';
+    });
+    const g = this.groundGlow; g.position.set(this.x, 0.016, 0.05); g.scale.set(S * (1 + 0.08 * Math.sin(t * 2.2)), S, 1); g.visible = vis;
+    g.material.uniforms.uOpacity.value = 0.55 * hot * clamp(1 - this.y / 2.5, 0.2, 1);
+  }
   updateDamageLevel() {
     const r = this.hp / this.maxHp;
     let lvl = this.dmgBase;
@@ -702,13 +746,14 @@ class Fighter {
     if (this.hp <= 0) lvl = Math.max(lvl, 2);
     if (lvl !== this.dmgLevel) { this.dmgLevel = lvl; this.fm.repaint(lvl); }
   }
-  addToScene(scene) { scene.add(this.holder); scene.add(this.shadow); for (const s of this.aura) scene.add(s); }
-  removeFromScene(scene) { scene.remove(this.holder); scene.remove(this.shadow); for (const s of this.aura) scene.remove(s); }
+  addToScene(scene) { scene.add(this.holder); scene.add(this.shadow); for (const s of this.aura) scene.add(s); for (const s of this.auraExtra) scene.add(s); }
+  removeFromScene(scene) { scene.remove(this.holder); scene.remove(this.shadow); for (const s of this.aura) scene.remove(s); for (const s of this.auraExtra) scene.remove(s); }
   dispose() {
     this.fm.root.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.fm.tex.dispose(); this.fm.mat.dispose(); this.fm.omat.dispose();
     this.shadow.geometry.dispose(); this.shadow.material.dispose();
     for (const s of this.aura) { s.material.map.dispose(); s.material.dispose(); }
+    for (const s of this.auraExtra) { if (s.material.map) s.material.map.dispose(); s.material.dispose(); if (s.geometry && !s.isSprite) s.geometry.dispose(); }
   }
 }
 

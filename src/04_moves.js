@@ -102,6 +102,9 @@ const NORMALS = {
   stickCross: N('Sinawali Cross', 'stickCross', 'H', 10, 4, 19, 106, [0.8, 1.2, 0.68, 0.6]),
   redondaN: N('Redonda', 'redonda', 'H', 10, 8, 18, 0, null, { hits: [{ s: 10, e: 12, dmg: 52 }, { s: 15, e: 17, dmg: 58 }].map(h => Object.assign({ box: [0.72, 1.25, 0.92, 0.46] }, h)) }),
   jStickSmash: N('Air Double Smash', 'jHammer', 'H', 8, 5, 2, 98, [0.66, -0.25, 0.68, 0.58], { posture: 'air', lvl: 'air' }),
+  clawRakeN: N('Drowned Claw', 'clawRake', 'H', 11, 4, 21, 110, [0.72, 1.15, 0.62, 0.55]),
+  harimauClawN: N('Harimau Claw', 'harimauClaw', 'H', 9, 4, 18, 98, [0.68, 0.8, 0.56, 0.42]),
+  spearHandN: N('Cobra Spear', 'spearHand', 'M', 7, 3, 13, 62, [0.74, 1.36, 0.5, 0.22]),
   stickOH: N('Payong Overhead', 'stickOH', 'M', 16, 3, 14, 72, [0.78, 1.3, 0.62, 0.6], { lvl: 'overhead', cmd: true }),
 };
 for (const k in NORMALS) NORMALS[k].id = k;
@@ -169,6 +172,15 @@ const NORMAL_SETS = {
     cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
     jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jDive' },
   architect: { LP: 'backfist', MP: 'palm', HP: 'girder', LK: 'lowKick', MK: 'roundhouse', HK: 'sideKick',
+    cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
+    jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jRound' },
+  abyss: { LP: 'backfist', MP: 'palm', HP: 'clawRakeN', LK: 'lowKick', MK: 'knee', HK: 'sideKick',
+    cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
+    jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jDive' },
+  silat: { LP: 'jab', MP: 'palm', HP: 'harimauClawN', LK: 'lowKick', MK: 'roundhouse', HK: 'spinKick',
+    cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
+    jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jRound' },
+  kalari: { LP: 'jab', MP: 'spearHandN', HP: 'elbow', LK: 'frontKick', MK: 'pushKick', HK: 'highKick',
     cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
     jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jRound' },
 };
@@ -464,6 +476,47 @@ const SPECIALS = {
       EX: { armor: [1, 12, 2], spin: { vx: 0.065, y: 0 }, hits: [{ s: 10, e: 13, dmg: 44, kd: 'none' }, { s: 16, e: 19, dmg: 44, kd: 'none' }, { s: 22, e: 27, dmg: 70, launch: [0.06, 0.14] }].map(h => Object.assign({ box: [0.7, 1.25, 1.05, 0.5] }, h)) } } },
   hostileTakeover: { name: 'Hostile Takeover', anim: 'grab', beh: 'cmdgrab', startup: 6, active: 3, recovery: 32, posture: 'stand',
     grab: { range: 1.0, dmg: 200, script: 'takeover' }, vary: { L: { grab: { range: 0.85, dmg: 180 } }, H: { startup: 8, grab: { range: 1.15, dmg: 215 } }, EX: { inv: [1, 7], grab: { range: 1.15, dmg: 250 } } } },
+  /* ---- ZORAKU, the Abyss */
+  soulLantern: { name: 'Soul Lantern', anim: 'lantern', beh: 'projectile', startup: 15, active: 1, recovery: 30, posture: 'stand',
+    proj: { f: 15, type: 'soul', dmg: 78, speed: 0.065, hits: 1, size: [0.6, 0.6], y: 1.05, life: 170, color: '#2a6aff', hitstun: 20, blockstun: 16, wobble: true },
+    vary: { L: { proj: { speed: 0.048 } }, H: { proj: { speed: 0.085 } }, EX: { proj: { speed: 0.075, hits: 2, dmg: 56, color: '#7ac8ff' }, recovery: 22 } } },
+  graveRise: { name: 'Grave Rise', anim: 'graveRise', beh: 'rising', startup: 6, active: 12, recovery: 22, posture: 'stand', inv: [1, 7], kd: 'hard', antiAir: true,
+    rise: { vx: 0.02, vy: 0.15 }, hits: [{ s: 6, e: 9, dmg: 60, box: [0.4, 1.2, 0.62, 0.9], kd: 'none' }, { s: 10, e: 15, dmg: 62, box: [0.35, 1.75, 0.6, 1.1], launch: [0.04, 0.17] }],
+    vary: { L: { inv: [1, 6], rise: { vy: 0.12 }, hits: [{ s: 6, e: 12, dmg: 98, box: [0.4, 1.4, 0.6, 1.0], launch: [0.03, 0.15] }] }, H: { rise: { vy: 0.18 } },
+      EX: { inv: [1, 14], rise: { vy: 0.19 }, hits: [{ s: 6, e: 8, dmg: 50, box: [0.4, 1.2, 0.62, 0.9], kd: 'none' }, { s: 9, e: 11, dmg: 50, box: [0.4, 1.5, 0.62, 1.0], kd: 'none' }, { s: 12, e: 16, dmg: 66, box: [0.35, 1.8, 0.6, 1.2], launch: [0.04, 0.2] }] } } },
+  wraithStep: { name: 'Wraith Step', anim: 'vanish', beh: 'teleport', startup: 12, active: 8, recovery: 14, posture: 'stand', inv: [7, 24],
+    tele: { where: 'front' }, vary: { L: { tele: { where: 'back' } }, H: { tele: { where: 'behind' } }, EX: { tele: { where: 'behind' }, inv: [1, 28], recovery: 6 } } },
+  abyssGeyser: { name: 'Abyss Geyser', anim: 'abyssSlam', beh: 'pillar', startup: 17, active: 1, recovery: 28, posture: 'stand', antiAir: true,
+    proj: { f: 17, type: 'geyser', dmg: 52, speed: 0, hits: 2, interval: 9, size: [0.62, 2.9], y: 1.45, dx: 1.6, life: 36, color: '#2a6aff', hitstun: 26, blockstun: 16, launch: [0.02, 0.15] },
+    vary: { L: { proj: { dx: 1.1 } }, H: { proj: { dx: 2.3 } }, EX: { inv: [1, 14], proj: { dx: 1.7, hits: 3, dmg: 44, interval: 7, color: '#7ac8ff' } } } },
+  drownedGrip: { name: 'Drowned Grip', anim: 'grab', beh: 'cmdgrab', startup: 7, active: 3, recovery: 32, posture: 'stand',
+    grab: { range: 1.0, dmg: 205, script: 'drown' }, vary: { L: { grab: { range: 0.85, dmg: 185 } }, H: { startup: 9, grab: { range: 1.15, dmg: 220 } }, EX: { inv: [1, 8], grab: { range: 1.15, dmg: 255 } } } },
+  /* ---- KIRANA: Harimau Silat */
+  harimauPounce: { name: 'Harimau Pounce', anim: 'pounce', beh: 'rush', startup: 11, active: 8, recovery: 18, posture: 'stand', kd: 'soft',
+    rush: { vx: 0.14, from: 3, to: 17 }, hits: [{ s: 11, e: 18, dmg: 96, box: [0.6, 1.0, 0.72, 0.6] }],
+    vary: { L: { rush: { vx: 0.1 } }, H: { rush: { vx: 0.17 }, hits: [{ s: 11, e: 18, dmg: 108, box: [0.6, 1.0, 0.72, 0.6] }] },
+      EX: { armor: [1, 14, 1], rush: { vx: 0.17 }, hits: [{ s: 11, e: 13, dmg: 60, box: [0.6, 1.0, 0.72, 0.6], kd: 'none' }, { s: 15, e: 19, dmg: 70, box: [0.6, 1.0, 0.72, 0.6], launch: [0.06, 0.13] }] } } },
+  cakarLangit: { name: 'Cakar Langit', anim: 'risingClaw', beh: 'rising', startup: 5, active: 10, recovery: 18, posture: 'stand', inv: [1, 6], kd: 'hard', antiAir: true,
+    rise: { vx: 0.015, vy: 0.155 }, hits: [{ s: 5, e: 11, dmg: 108, box: [0.35, 1.5, 0.6, 1.1], launch: [0.03, 0.17] }],
+    vary: { L: { inv: [1, 5], rise: { vy: 0.125 }, hits: [{ s: 5, e: 10, dmg: 90, box: [0.35, 1.4, 0.6, 1.0], launch: [0.03, 0.15] }] }, H: { rise: { vy: 0.185 }, hits: [{ s: 5, e: 12, dmg: 122, box: [0.35, 1.6, 0.6, 1.2], launch: [0.03, 0.19] }] },
+      EX: { inv: [1, 13], rise: { vy: 0.2 }, hits: [{ s: 5, e: 8, dmg: 66, box: [0.35, 1.4, 0.6, 1.0], kd: 'none' }, { s: 10, e: 14, dmg: 80, box: [0.35, 1.7, 0.6, 1.2], launch: [0.03, 0.2] }] } } },
+  guntingan: { name: 'Guntingan', anim: 'cForward', beh: 'cmdgrab', startup: 6, active: 3, recovery: 30, posture: 'stand',
+    grab: { range: 0.95, dmg: 190, script: 'gunting' }, vary: { L: { grab: { range: 0.8, dmg: 170 } }, H: { startup: 8, grab: { range: 1.1, dmg: 205 } }, EX: { inv: [1, 7], grab: { range: 1.1, dmg: 240 } } } },
+  elakan: { name: 'Elakan', anim: 'counter', beh: 'counter', startup: 3, active: 20, recovery: 18, posture: 'stand',
+    counter: { dmg: 150, window: [3, 22] }, vary: { L: { counter: { window: [3, 16] } }, H: { counter: { window: [3, 26], dmg: 170 } }, EX: { counter: { window: [1, 28], dmg: 200 }, recovery: 10 } } },
+  /* ---- TEJAS: Kalaripayattu */
+  gajaCharge: { name: 'Gaja Charge', anim: 'bash', beh: 'rush', startup: 13, active: 6, recovery: 18, posture: 'stand', kd: 'soft', armor: [4, 15, 1],
+    rush: { vx: 0.12, from: 4, to: 18 }, hits: [{ s: 13, e: 18, dmg: 102, box: [0.5, 1.15, 0.6, 0.7] }],
+    vary: { L: { rush: { vx: 0.09 } }, H: { rush: { vx: 0.15 }, hits: [{ s: 13, e: 18, dmg: 116, box: [0.5, 1.15, 0.6, 0.7] }] }, EX: { armor: [1, 19, 3], rush: { vx: 0.16 }, hits: [{ s: 13, e: 18, dmg: 128, box: [0.5, 1.15, 0.6, 0.7], launch: [0.07, 0.14] }] } } },
+  mayilAscent: { name: 'Mayil Ascent', anim: 'flipKick', beh: 'rising', startup: 5, active: 10, recovery: 18, posture: 'stand', inv: [1, 6], kd: 'hard', antiAir: true,
+    rise: { vx: -0.004, vy: 0.165 }, hits: [{ s: 5, e: 11, dmg: 110, box: [0.3, 1.5, 0.6, 1.1], launch: [0.03, 0.17] }],
+    vary: { L: { inv: [1, 5], rise: { vy: 0.13 }, hits: [{ s: 5, e: 10, dmg: 92, box: [0.3, 1.4, 0.6, 1.0], launch: [0.03, 0.15] }] }, H: { rise: { vy: 0.19 }, hits: [{ s: 5, e: 12, dmg: 124, box: [0.3, 1.6, 0.6, 1.2], launch: [0.03, 0.19] }] },
+      EX: { inv: [1, 13], rise: { vy: 0.2 }, hits: [{ s: 5, e: 8, dmg: 70, box: [0.3, 1.4, 0.6, 1.0] }, { s: 10, e: 14, dmg: 80, box: [0.3, 1.7, 0.6, 1.2], launch: [0.03, 0.2] }] } } },
+  simhaLeap: { name: 'Simha Leap', anim: 'hammerDrop', beh: 'leap', startup: 24, active: 4, recovery: 16, posture: 'stand', lvl: 'overhead',
+    leap: { vx: 0.065, vy: 0.15, land: true }, hits: [{ s: 0, e: 0, dmg: 106, box: [0.55, 0.9, 0.7, 0.9], lvl: 'overhead', onLand: true }],
+    vary: { L: { leap: { vx: 0.045 } }, H: { leap: { vx: 0.09 } }, EX: { leap: { vx: 0.075, vy: 0.17 }, armor: [1, 20, 1], hits: [{ s: 0, e: 0, dmg: 136, box: [0.6, 0.9, 0.9, 0.9], lvl: 'overhead', onLand: true, kd: 'hard' }] } } },
+  sarpaCoil: { name: 'Sarpa Coil', anim: 'counter', beh: 'counter', startup: 3, active: 20, recovery: 18, posture: 'stand',
+    counter: { dmg: 148, window: [3, 22] }, vary: { L: { counter: { window: [3, 16] } }, H: { counter: { window: [3, 26], dmg: 168 } }, EX: { counter: { window: [1, 28], dmg: 198 }, recovery: 10 } } },
 };
 
 /* ---------------------------------------------------------- SUPER ARTS (1 bar) */
@@ -515,6 +568,12 @@ const SUPERS = {
     rush: { vx: 0.17, from: 1, to: 12, stopOnHit: true }, hits: [7, 10, 13, 16, 19, 22, 25, 28, 31, 36].map((s, i) => ({ s, e: s + 1, dmg: i === 9 ? 84 : 29, box: [0.82, 1.25, 0.76, 0.62], push: 0.015, kd: i === 9 ? 'hard' : 'none', launch: i === 9 ? [0.08, 0.16] : null, fx: i === 9 ? 'rumble' : null })) },
   wreckingBall: { name: 'Wrecking Ball', anim: 'twinPalm', beh: 'projectile', startup: 12, active: 1, recovery: 38, inv: [1, 12],
     proj: { f: 12, type: 'wreck', dmg: 62, speed: 0.075, hits: 5, size: [1.0, 1.0], y: 1.2, life: 150, color: '#ff8a2a', hitstun: 26, blockstun: 18, interval: 6 } },
+  abyssalTide: { name: 'Abyssal Tide', anim: 'lantern', beh: 'projectile', startup: 13, active: 1, recovery: 38, inv: [1, 13],
+    proj: { f: 13, type: 'beam', dmg: 46, speed: 0, hits: 8, size: [6.2, 0.75], y: 1.15, life: 48, color: '#2a5aff', hitstun: 28, blockstun: 18, interval: 6, beam: true } },
+  amukanHarimau: { name: 'Amukan Harimau', anim: 'harimauClaw', beh: 'rush', startup: 7, active: 30, recovery: 20, inv: [1, 8], kd: 'hard',
+    rush: { vx: 0.19, from: 1, to: 12, stopOnHit: true }, hits: [7, 11, 14, 17, 20, 23, 26, 31].map((s, i) => ({ s, e: s + 1, dmg: i === 7 ? 84 : 34, box: [0.7, 1.0, 0.72, 0.62], push: 0.02, launch: i === 7 ? [0.07, 0.17] : null })) },
+  marmaBarrage: { name: 'Marma Barrage', anim: 'spearHand', beh: 'rush', startup: 8, active: 30, recovery: 20, inv: [1, 8], kd: 'hard',
+    rush: { vx: 0.17, from: 1, to: 12, stopOnHit: true }, hits: [8, 12, 15, 18, 21, 24, 27, 32].map((s, i) => ({ s, e: s + 1, dmg: i === 7 ? 88 : 33, box: [0.74, 1.3, 0.62, 0.5], push: 0.02, launch: i === 7 ? [0.07, 0.17] : null })) },
 };
 for (const k in SUPERS) Object.assign(SUPERS[k], { id: k, kind: 'super', posture: 'stand', cost: 100 });
 
@@ -558,6 +617,12 @@ const ULTIMATES = {
     rush: { vx: 0.21, from: 1, to: 12 }, hits: [{ s: 8, e: 13, dmg: 60, box: [0.7, 1.3, 0.72, 0.6] }], total: 480 },
   demolitionOrder: { name: 'Demolition Order', anim: 'palm', cine: 'demolition', startup: 9, active: 6, recovery: 34, inv: [1, 15],
     rush: { vx: 0.21, from: 2, to: 14 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.82, 1.25, 0.8, 0.8] }], total: 490 },
+  abyssCalls: { name: 'The Abyss Calls', anim: 'clawRake', cine: 'abyss', startup: 10, active: 6, recovery: 34, inv: [1, 16],
+    rush: { vx: 0.2, from: 2, to: 15 }, hits: [{ s: 10, e: 16, dmg: 60, box: [0.82, 1.25, 0.8, 0.8] }], total: 520 },
+  rajaRimba: { name: 'Raja Rimba', anim: 'pounce', cine: 'harimau', startup: 9, active: 6, recovery: 34, inv: [1, 15],
+    rush: { vx: 0.22, from: 2, to: 14 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.8, 1.0, 0.8, 0.7] }], total: 480 },
+  ankathattu: { name: 'Ankathattu', anim: 'spearHand', cine: 'kalari', startup: 9, active: 6, recovery: 34, inv: [1, 15],
+    rush: { vx: 0.21, from: 2, to: 14 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.82, 1.3, 0.8, 0.6] }], total: 480 },
   parisFinale: { name: 'Grand Finale Parisien', anim: 'sideKick', cine: 'paris', startup: 9, active: 6, recovery: 34, inv: [1, 15],
     rush: { vx: 0.21, from: 2, to: 14 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.84, 1.05, 0.72, 0.6] }], total: 480 },
   rattanMonsoon: { name: 'Thousand Rattan Monsoon', anim: 'sinawali', cine: 'rattan', startup: 8, active: 6, recovery: 34, inv: [1, 15],
@@ -632,6 +697,8 @@ const THROW_SCRIPTS = {
   piledriver: { len: 70, hit: 56, keys: [[0, 0.5, 0, 0], [16, 0.25, 0.9, -180], [36, 0.25, 2.4, -180], [56, 0.3, 0.4, -180], [70, 0.6, 0, -270]], atk: ['throwGrab', 'throwSlam'], jump: true, dmg: 230, shake: 16 },
   none: { len: 2, hit: 1, keys: [[0, 0.5, 0, 0], [2, 0.5, 0, 0]], atk: ['throwGrab', 'throwGrab'], dmg: 0 },
   ddt: { len: 46, hit: 32, keys: [[0, 0.5, 0, 0], [12, 0.42, 0.45, -70], [24, 0.38, 1.0, -165], [32, 0.45, 0.08, -180], [46, 0.8, 0, -270]], atk: ['throwGrab', 'throwSlam'], dmg: 180, shake: 10 },
+  drown: { len: 58, hit: 44, keys: [[0, 0.5, 0, 0], [14, 0.42, 1.0, -12], [30, 0.44, 1.55, -24], [44, 0.92, 0.05, -95], [58, 1.12, 0, -90]], atk: ['skullHold', 'abyssSlam'], dmg: 205, shake: 15 },   // lifted by the skull, held there, then driven face-first into the floor
+  gunting: { len: 44, hit: 26, keys: [[0, 0.5, 0, 0], [12, 0.6, 0.25, -50], [26, 0.78, 0.04, -95], [44, 0.86, 0, -90]], atk: ['cForward', 'harimauClaw'], dmg: 190, shake: 10 },   // the legs scissored out from under them, then a claw on the way down
   takeover: { len: 54, hit: 40, keys: [[0, 0.5, 0, 0], [14, 0.32, 1.25, -90], [28, 0.25, 2.15, -180], [40, 0.95, 0.12, -260], [54, 1.15, 0, -270]], atk: ['throwGrab', 'gavel'], dmg: 200, shake: 14 },   // hoisted overhead like a beam, then brought down in front
   powerbomb: { len: 60, hit: 44, keys: [[0, 0.5, 0, 0], [14, 0.3, 1.1, -110], [30, 0.32, 2.0, -170], [44, 0.62, 0.12, -255], [60, 0.78, 0, -270]], atk: ['throwGrab', 'throwSlam'], dmg: 220, shake: 14 },
 };
