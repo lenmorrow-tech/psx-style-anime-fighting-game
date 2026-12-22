@@ -224,9 +224,18 @@ const STYLES = {
     idle(P, t) { const b = Math.sin(t * TAU / 100); Pose.add(P, 'chest', b * 3, 0, 0); Pose.add(P, 'lArm', 0, 0, b * 3); Pose.add(P, 'rArm', 0, 0, -b * 3); Pose.add(P, 'lFore', b * 6, 0, 0); Pose.root(P, 0, b * 0.01, 0); },
     walk: { period: 44, stride: 0.09, lift: 0.02 }, jumpFlip: false, float: false,
   },
+  architect: {
+    // Iron Blueprint: tall and unhurried, the lead hand open at chest height as if measuring you for demolition, the rear fist parked at the hip
+    stance: { root: [0, -0.03, 0], hips: [0, -26, 0], spine: [0, 0, 0], chest: [-4, -6, 0], neck: [2, 6, 0], head: [-10, 24, 0],
+      lArm: [-56, 22, 12], lFore: [-58, 0, 0], lHand: [-6, 0, 0], rArm: [-6, 10, -26], rFore: [-96, 0, 0], rHand: [0, 0, 0],
+      ikL: [0.08, 0, 0.17], ikR: [-0.1, 0, -0.15], lFoot: [0, 12, 0], rFoot: [0, 36, 0] },
+    // barely moves: the open hand drifts like a level settling, the head tilts as she sizes you up
+    idle(P, t) { const ph = t * TAU / 90, b = Math.sin(ph); Pose.root(P, 0, Math.abs(b) * 0.008, 0); Pose.add(P, 'chest', b * 2, 0, 0); Pose.add(P, 'lFore', b * 5, 0, 0); Pose.add(P, 'lHand', -b * 8, 0, 0); Pose.add(P, 'head', 0, Math.sin(ph * 0.5) * 4, Math.sin(ph * 0.5) * 3); },
+    walk: { period: 36, stride: 0.1, lift: 0.025 }, jumpFlip: false,
+  },
 };
-const STYLE_LIST = ['shoto', 'brawler', 'grappler', 'kickbox', 'mystic', 'boxer', 'breaker', 'kungfu', 'lucha', 'bancho', 'capoeira', 'tagger', 'taekwondo', 'sumo', 'dj', 'mma', 'wingchun', 'savate', 'escrima', 'boss'];
-const STYLE_NAMES = { shoto: 'Street Kenpo', brawler: 'Street Brawler', grappler: 'Wrestler', kickbox: 'Muay Thai', mystic: 'Shadow Arts', boxer: 'Street Boxer', breaker: 'B-Girl Breaking', kungfu: 'Iron Crane Kung Fu', lucha: 'Lucha Libre', bancho: 'Bancho Kenka', capoeira: 'Capoeira', tagger: 'Night Tagger', taekwondo: 'Street Taekwondo', sumo: 'Street Sumo', dj: 'Soundclash', mma: 'Mixed Martial Arts', wingchun: 'Wing Chun', savate: 'Savate', escrima: 'Kali Escrima', boss: 'Black Sun' };
+const STYLE_LIST = ['shoto', 'brawler', 'grappler', 'kickbox', 'mystic', 'boxer', 'breaker', 'kungfu', 'lucha', 'bancho', 'capoeira', 'tagger', 'taekwondo', 'sumo', 'dj', 'mma', 'wingchun', 'savate', 'escrima', 'boss', 'architect'];
+const STYLE_NAMES = { shoto: 'Street Kenpo', brawler: 'Street Brawler', grappler: 'Wrestler', kickbox: 'Muay Thai', mystic: 'Shadow Arts', boxer: 'Street Boxer', breaker: 'B-Girl Breaking', kungfu: 'Iron Crane Kung Fu', lucha: 'Lucha Libre', bancho: 'Bancho Kenka', capoeira: 'Capoeira', tagger: 'Night Tagger', taekwondo: 'Street Taekwondo', sumo: 'Street Sumo', dj: 'Soundclash', mma: 'Mixed Martial Arts', wingchun: 'Wing Chun', savate: 'Savate', escrima: 'Kali Escrima', boss: 'Black Sun', architect: 'Iron Blueprint' };
 
 const _stanceCache = new Map();
 function stanceBase(style) {
@@ -314,6 +323,7 @@ const WIN_POSES = {
   savate: [{ root: [0, 0, 0], hips: [0, -20, 0], chest: [-6, 10, 0], head: [-10, 12, -6], lArm: [6, 0, 14], lFore: [-20, 0, 0], rArm: [-150, -20, -20], rFore: [-90, 0, 0], rHand: [-20, 0, 0], ikL: [0.08, 0, 0.05], ikR: [-0.06, 0, -0.08], rFoot: [0, 30, 0] }], // tips the cap
   escrima: [{ root: [0, 0, 0], hips: [0, -12, 0], chest: [-8, 8, 0], head: [-12, 8, 0], lArm: [-40, 0, 70], lFore: [-30, 0, 0], lHand: [-30, 0, 0], rArm: [-150, 10, -20], rFore: [-30, 0, 0], rHand: [-50, 0, 0], ikL: [0.12, 0, 0.05], ikR: [-0.12, 0, -0.06] }], // one stick high, one out wide
   boss: [{ root: [0, 0.04, 0], hips: [0, 0, 0], chest: [-14, 0, 0], head: [-26, 0, 0], lArm: [-30, 0, 70], lFore: [-30, 0, 0], rArm: [-30, 0, -70], rFore: [-30, 0, 0], ikL: [0.16, 0, 0.06], ikR: [-0.16, 0, -0.06] }],
+  architect: [{ root: [0, 0, 0], hips: [0, -16, 0], chest: [-8, 10, 0], head: [-16, 14, -6], lArm: [-16, -62, 8], lFore: [-94, 0, 0], rArm: [-22, 62, -8], rFore: [-92, 0, 0], ikL: [0.08, 0, 0.06], ikR: [-0.1, 0, -0.06] }], // arms folded, chin up: already bored
 };
 const INTRO_POSES = {
   shoto: [{ root: [0, 0, 0], hips: [0, -12, 0], chest: [-4, 8, 0], head: [-6, -14, 8], lArm: [8, 0, 12], lFore: [-36, 0, 0], rArm: [-96, 30, -10], rFore: [-70, 0, 0], rHand: [0, 0, 20], ikL: [0.09, 0, 0.04], ikR: [-0.09, 0, -0.06] }],    // hand in pocket, cracks his knuckles, head tilt
@@ -336,13 +346,27 @@ const INTRO_POSES = {
   savate: [{ root: [0, 0, 0], hips: [0, -10, 0], chest: [-4, 6, 0], head: [-4, 4, 0], lArm: [-20, 20, 20], lFore: [-120, 0, 0], rArm: [-110, -10, -30], rFore: [-120, 0, 0], ikL: [0.08, 0, 0.05], ikR: [-0.08, 0, -0.05] }], // straightens his cuffs
   escrima: [{ root: [0, -0.04, 0], hips: [0, -20, 0], chest: [0, 10, 0], head: [-6, 10, 0], lArm: [-100, 40, 40], lFore: [-90, 0, 0], lHand: [-20, 0, 0], rArm: [-100, 30, -40], rFore: [-90, 0, 0], rHand: [-20, 0, 0], ikL: [0.14, 0, 0.1], ikR: [-0.14, 0, -0.1] }], // sticks crossed in salute
   boss: [{ root: [0, 0.02, 0], hips: [0, 0, 0], chest: [-10, 0, 0], head: [-20, 0, 0], lArm: [-60, 0, 60], lFore: [-90, 0, 0], rArm: [-60, 0, -60], rFore: [-90, 0, 0], ikL: [0.15, 0, 0.05], ikR: [-0.15, 0, -0.05] }],
+  architect: [{ root: [0, 0, 0], hips: [0, -20, 0], chest: [-10, 6, 0], head: [-22, 20, 0], lArm: [-64, 12, 10], lFore: [-6, 0, 0], lHand: [50, 0, 0], rArm: [16, 20, -20], rFore: [-100, 0, 0], ikL: [0.08, 0, 0.1], ikR: [-0.1, 0, -0.08] }], // palm down at the floor: kneel
 };
 
 /* ---------------------------------------------- per-frame pose functions */
 /* ------------------------------------------------------------- taunts
-   Six taunts, each two key poses over the style's stance: a loop between them
-   (or a one-way switch for 'point'), eased in from and out to the stance. */
-const TAUNT_TYPE = { shoto: 'beckon', brawler: 'flex', grappler: 'flex', kickbox: 'beckon', mystic: 'beckon', boxer: 'bounce', breaker: 'bounce', kungfu: 'beckon', lucha: 'point', bancho: 'point', capoeira: 'bounce', tagger: 'shrug', taekwondo: 'bounce', sumo: 'flex', dj: 'shrug', mma: 'point', wingchun: 'beckon', savate: 'shrug', escrima: 'point', boss: 'laugh' };
+   Fourteen taunts, each two key poses over the style's stance: a loop between
+   them (or a one-way switch at `once`), eased in from and out to the stance.
+   Every style has a set of four, picked by the direction held while taunting:
+   neutral, forward, back, down. */
+const TAUNT_SETS = {
+  shoto: ['beckon', 'crack', 'brush', 'squat'], brawler: ['flex', 'crack', 'laugh', 'squat'], grappler: ['flex', 'clap', 'laugh', 'bow'],
+  kickbox: ['beckon', 'bow', 'crack', 'bounce'], mystic: ['beckon', 'wave', 'bow', 'squat'], boxer: ['bounce', 'brush', 'shrug', 'crack'],
+  breaker: ['bounce', 'dance', 'wave', 'squat'], kungfu: ['beckon', 'bow', 'brush', 'squat'], lucha: ['point', 'flex', 'clap', 'dance'],
+  bancho: ['point', 'squat', 'crack', 'brush'], capoeira: ['bounce', 'dance', 'clap', 'wave'], tagger: ['shrug', 'wave', 'dance', 'squat'],
+  taekwondo: ['bounce', 'bow', 'beckon', 'crack'], sumo: ['flex', 'clap', 'squat', 'laugh'], dj: ['shrug', 'dance', 'clap', 'wave'],
+  mma: ['point', 'crack', 'shrug', 'brush'], wingchun: ['beckon', 'bow', 'brush', 'check'], savate: ['shrug', 'bow', 'wave', 'brush'],
+  escrima: ['point', 'bow', 'clap', 'dance'], boss: ['laugh', 'beckon', 'crack', 'bow'], architect: ['check', 'clap', 'brush', 'bow'],
+};
+const TAUNT_DIRS = ['NEUTRAL', 'FORWARD', 'BACK', 'DOWN'];
+const TAUNT_NAMES = { beckon: 'Come on', flex: 'Flex', shrug: 'Shrug', bounce: 'Bounce', point: 'Call out', laugh: 'Laugh', brush: 'Brush off', clap: 'Slow clap',
+  crack: 'Neck crack', wave: 'Bye-bye', squat: 'Squat stare', dance: 'Two-step', check: 'Check watch', bow: 'Mock bow' };
 const TAUNT_KEYS = {
   // lead hand out, palm up, fingers curling "come on"; rear hand on the hip
   beckon: { len: 70, rate: 0.36,
@@ -351,11 +375,11 @@ const TAUNT_KEYS = {
   // double biceps, then a crunched "most muscular"
   flex: { len: 80, rate: 0.13,
     a: { root: [0, -0.03, 0], hips: [0, -6, 0], chest: [-10, 0, 0], head: [-16, 4, 0], lArm: [0, 0, 82], lFore: [-122, 0, 0], rArm: [0, 0, -82], rFore: [-122, 0, 0] },
-    b: { root: [0, -0.08, 0], hips: [10, -6, 0], spine: [6, 0, 0], chest: [14, 0, 0], head: [2, 4, 0], lArm: [-34, 34, 36], lFore: [-96, 0, 0], rArm: [-34, -34, -36], rFore: [-96, 0, 0] } },
+    b: { root: [0, -0.08, 0], hips: [10, -6, 0], spine: [6, 0, 0], chest: [14, 0, 0], head: [2, 4, 0], lArm: [-34, -34, 36], lFore: [-96, 0, 0], rArm: [-34, 34, -36], rFore: [-96, 0, 0] } },
   // palms up, shoulders up, head tilting side to side: "that's it?"
   shrug: { len: 64, rate: 0.2,
-    a: { hips: [0, -4, 0], chest: [-6, 22, 0], head: [-6, 10, 12], lArm: [-6, -56, 18], lFore: [-92, 0, 0], lHand: [0, 0, 50], rArm: [-6, 56, -18], rFore: [-92, 0, 0], rHand: [0, 0, -50] },
-    b: { root: [0, 0.025, 0], hips: [0, -4, 0], chest: [-10, 22, 0], head: [-8, 10, -12], lArm: [-10, -64, 30], lFore: [-86, 0, 0], lHand: [0, 0, 50], rArm: [-10, 64, -30], rFore: [-86, 0, 0], rHand: [0, 0, -50] } },
+    a: { hips: [0, -4, 0], chest: [-6, 22, 0], head: [-6, 10, 12], lArm: [-6, 56, 18], lFore: [-92, 0, 0], lHand: [0, 0, 50], rArm: [-6, -56, -18], rFore: [-92, 0, 0], rHand: [0, 0, -50] },
+    b: { root: [0, 0.025, 0], hips: [0, -4, 0], chest: [-10, 22, 0], head: [-8, 10, -12], lArm: [-10, 64, 30], lFore: [-86, 0, 0], lHand: [0, 0, 50], rArm: [-10, -64, -30], rFore: [-86, 0, 0], rHand: [0, 0, -50] } },
   // hands down, chin out, bouncing on the toes with a foot shuffle
   bounce: { len: 72, rate: 0.5, hop: 0.045, shuffle: 0.07,
     a: { hips: [0, -16, 0], chest: [-8, 8, 0], head: [-16, 16, 8], lArm: [12, 0, 12], lFore: [-30, 0, 0], rArm: [12, 0, -12], rFore: [-30, 0, 0] },
@@ -363,21 +387,55 @@ const TAUNT_KEYS = {
   // points at the opponent, then thumbs at their own chest
   point: { len: 70, once: 0.45,
     a: { hips: [0, -26, 0], chest: [-6, -8, 0], head: [-10, 22, 0], lArm: [-90, -4, 4], lFore: [-4, 0, 0], lHand: [0, 0, 0], rArm: [8, 0, -16], rFore: [-60, 0, 0] },
-    b: { hips: [0, -10, 0], chest: [-12, 12, 0], head: [-18, 10, 0], lArm: [-36, 52, 22], lFore: [-124, 0, 0], lHand: [-20, 0, 0], rArm: [8, 0, -16], rFore: [-60, 0, 0] } },
+    b: { hips: [0, -10, 0], chest: [-12, 12, 0], head: [-18, 10, 0], lArm: [-36, -52, 22], lFore: [-124, 0, 0], lHand: [-20, 0, 0], rArm: [8, 0, -16], rFore: [-60, 0, 0] } },
   // arms wide, head thrown back, shaking with laughter
   laugh: { len: 80, rate: 0.9,
     a: { root: [0, 0.02, 0], hips: [0, -6, 0], spine: [-8, 0, 0], chest: [-16, 0, 0], neck: [-10, 0, 0], head: [-26, 6, 0], lArm: [-30, 0, 70], lFore: [-30, 0, 0], rArm: [-30, 0, -70], rFore: [-30, 0, 0] },
     b: { root: [0, 0.035, 0], hips: [0, -6, 0], spine: [-6, 0, 0], chest: [-12, 0, 0], neck: [-8, 0, 0], head: [-20, 6, 0], lArm: [-34, 0, 74], lFore: [-36, 0, 0], rArm: [-34, 0, -74], rFore: [-36, 0, 0] } },
+  // rear hand flicks dust off the lead shoulder, twice, head turned away: "you missed a spot"
+  brush: { len: 66, rate: 0.42,
+    a: { hips: [0, -20, 0], chest: [-4, 4, 0], head: [-8, -10, 14], lArm: [6, 0, 14], lFore: [-30, 0, 0], rArm: [-74, 58, -8], rFore: [-112, 0, 0], rHand: [0, 0, -30] },
+    b: { hips: [0, -20, 0], chest: [-4, 6, 0], head: [-8, -12, 14], lArm: [6, 0, 14], lFore: [-30, 0, 0], rArm: [-62, 40, -16], rFore: [-84, 0, 0], rHand: [-50, 0, -30] } },
+  // a slow, sarcastic clap at chest height
+  clap: { len: 84, rate: 0.2, snap: true,
+    a: { hips: [0, -12, 0], chest: [-6, 6, 0], head: [-14, 12, 8], lArm: [-30, -13, 10], lFore: [-78, 0, 0], lHand: [0, 0, -20], rArm: [-30, 13, -10], rFore: [-78, 0, 0], rHand: [0, 0, 20] },
+    b: { hips: [0, -12, 0], chest: [-6, 6, 0], head: [-14, 12, 4], lArm: [-30, 2, 22], lFore: [-84, 0, 0], lHand: [0, 0, -20], rArm: [-30, -2, -22], rFore: [-84, 0, 0], rHand: [0, 0, 20] } },
+  // hands on hips, the head snapping one way then the other
+  crack: { len: 62, rate: 0.16, snap: true,
+    a: { hips: [0, -16, 0], chest: [-6, 6, 0], neck: [0, 0, 12], head: [-6, 18, 26], lArm: [14, -30, 38], lFore: [-100, 0, 0], lHand: [0, 0, -30], rArm: [14, 30, -38], rFore: [-100, 0, 0], rHand: [0, 0, 30] },
+    b: { hips: [0, -16, 0], chest: [-6, 6, 0], neck: [0, 0, -12], head: [-6, 18, -26], lArm: [14, -30, 38], lFore: [-100, 0, 0], lHand: [0, 0, -30], rArm: [14, 30, -38], rFore: [-100, 0, 0], rHand: [0, 0, 30] } },
+  // lead hand up, waving bye-bye
+  wave: { len: 64, rate: 0.55,
+    a: { hips: [0, -14, 0], chest: [-6, 6, 0], head: [-10, 14, 10], lArm: [-150, 10, 22], lFore: [-30, 0, 0], lHand: [-10, 0, 30], rArm: [8, 0, -16], rFore: [-50, 0, 0] },
+    b: { hips: [0, -14, 0], chest: [-6, 6, 0], head: [-10, 14, 4], lArm: [-150, 10, 2], lFore: [-30, 0, 0], lHand: [-10, 0, -30], rArm: [8, 0, -16], rFore: [-50, 0, 0] } },
+  // drops into a deep squat, elbows on knees, and stares; a slow nod
+  squat: { len: 90, rate: 0.12,
+    a: { root: [0, -0.4, 0.02], hips: [14, -16, 0], spine: [10, 0, 0], chest: [14, 0, 0], neck: [-10, 0, 0], head: [-26, 14, 0], lArm: [-36, 16, 18], lFore: [-50, 0, 0], lHand: [0, 0, 0], rArm: [-36, -16, -18], rFore: [-50, 0, 0], ikL: [0.18, 0, 0.16], ikR: [-0.18, 0, -0.14] },
+    b: { root: [0, -0.4, 0.02], hips: [14, -16, 0], spine: [10, 0, 0], chest: [16, 0, 0], neck: [-4, 0, 0], head: [-16, 14, 0], lArm: [-36, 16, 18], lFore: [-50, 0, 0], lHand: [0, 0, 0], rArm: [-36, -16, -18], rFore: [-50, 0, 0], ikL: [0.18, 0, 0.16], ikR: [-0.18, 0, -0.14] } },
+  // a loose two-step: hips swing, elbows pump, little hops
+  dance: { len: 80, rate: 0.4, hop: 0.03, shuffle: 0.06,
+    a: { hips: [0, -34, 6], chest: [-4, 22, -8], head: [-10, 0, 10], lArm: [-40, 0, 30], lFore: [-100, 0, 0], rArm: [-20, 0, -40], rFore: [-110, 0, 0] },
+    b: { hips: [0, -4, -6], chest: [-4, -8, 8], head: [-10, 24, -10], lArm: [-20, 0, 40], lFore: [-110, 0, 0], rArm: [-40, 0, -30], rFore: [-100, 0, 0] } },
+  // lead wrist up, a look at the watch, then a bored look back at you
+  check: { len: 84, once: 0.62,
+    a: { hips: [0, -18, 0], chest: [4, 8, 0], neck: [12, 0, 0], head: [18, 20, 0], lArm: [-50, -70, 0], lFore: [-80, 0, 0], lHand: [0, 0, 60], rArm: [4, 0, -18], rFore: [-60, 0, 0] },
+    b: { hips: [0, -18, 0], chest: [-6, 8, 0], neck: [0, 0, 0], head: [-14, 22, 6], lArm: [-50, -70, 0], lFore: [-80, 0, 0], lHand: [0, 0, 60], rArm: [4, 0, -18], rFore: [-60, 0, 0] } },
+  // a flourish of the lead hand, then a deep, mocking bow
+  bow: { len: 84, once: 0.3,
+    a: { hips: [0, -10, 0], chest: [-8, 8, 0], head: [-14, 10, 0], lArm: [-110, 0, 40], lFore: [-20, 0, 0], lHand: [-30, 0, 0], rArm: [-30, 40, -16], rFore: [-100, 0, 0] },
+    b: { root: [0, -0.04, -0.04], hips: [34, -8, 0], spine: [12, 0, 0], chest: [16, 4, 0], head: [-18, 6, 0], lArm: [-10, 0, 62], lFore: [-14, 0, 0], lHand: [-20, 0, 0], rArm: [-44, 44, -10], rFore: [-104, 0, 0] } },
 };
 const _tauntCache = new Map();
-function tauntDef(style) { return TAUNT_KEYS[TAUNT_TYPE[style]] || TAUNT_KEYS.beckon; }
-function tauntLen(style) { return tauntDef(style).len; }
-/** the taunt pose at frame f of a taunt that lasts len frames */
-function poseTaunt(out, style, f, len) {
-  const T = tauntDef(style), base = stanceBase(style);
-  let c = _tauntCache.get(style);
-  if (!c) { c = [Pose.from(T.a, base), Pose.from(T.b, base)]; _tauntCache.set(style, c); }
-  const k = T.once ? smooth(clamp((f / len - T.once) * 6, 0, 1)) : 0.5 - 0.5 * Math.cos(f * T.rate);
+function tauntType(style, v = 0) { const set = TAUNT_SETS[style] || TAUNT_SETS.shoto; return set[clamp(v | 0, 0, 3)] || set[0]; }
+function tauntDef(style, v = 0) { return TAUNT_KEYS[tauntType(style, v)] || TAUNT_KEYS.beckon; }
+function tauntLen(style, v = 0) { return tauntDef(style, v).len; }
+/** the taunt pose at frame f of a taunt that lasts len frames; v = which of the style's four taunts */
+function poseTaunt(out, style, f, len, v = 0) {
+  const type = tauntType(style, v), T = TAUNT_KEYS[type] || TAUNT_KEYS.beckon, base = stanceBase(style), key = style + ':' + type;
+  let c = _tauntCache.get(key);
+  if (!c) { c = [Pose.from(T.a, base), Pose.from(T.b, base)]; _tauntCache.set(key, c); }
+  let k = T.once ? smooth(clamp((f / len - T.once) * 6, 0, 1)) : 0.5 - 0.5 * Math.cos(f * T.rate);
+  if (T.snap) { k = k * k * (3 - 2 * k); k = k * k * (3 - 2 * k); }   // claps and neck cracks land with a snap
   Pose.lerp(out, c[0], c[1], k);
   if (T.hop) {
     Pose.root(out, 0, Math.abs(Math.sin(f * T.rate * 0.5)) * T.hop, 0);
@@ -654,6 +712,17 @@ const ATK = {
   tapi: { s: { root: [0, -0.12, -0.03], hips: [6, -30, 0], chest: [0, -10, 0], head: [-4, 20, 0], lArm: [-112, 44, 34], lFore: [-76, 0, 0], lHand: [-10, 0, 0], rArm: [-108, 30, -40], rFore: [-80, 0, 0], rHand: [-10, 0, 0] } },
   stickDive: { base: 'air', w: { chest: [-16, 0, 0], lArm: [-170, 0, 16], lFore: [-50, 0, 0], rArm: [-170, 0, -16], rFore: [-50, 0, 0] },
     s: { hips: [20, -10, 0], chest: [26, 0, 0], head: [10, 10, 0], lArm: [-60, 20, 10], lFore: [-10, 0, 0], lHand: [50, 0, 0], rArm: [-60, -10, -10], rFore: [-10, 0, 0], rHand: [50, 0, 0], lThigh: [-70, 0, 10], lShin: [110, 0, 0], rThigh: [-40, 0, -10], rShin: [90, 0, 0], fk: 'lr' } },
+  /* ---- MAGNA: Iron Blueprint */
+  girder: { w: { root: [0, -0.06, -0.02], hips: [0, -10, 0], chest: [0, 24, 0], head: [-6, 10, 0], lArm: [-80, -30, 50], lFore: [-120, 0, 0], rArm: [-10, 10, -30], rFore: [-90, 0, 0] },   // the lead arm swung out straight like a girder on a crane
+    s: { root: [0, -0.1, 0.08], hips: [4, -56, 0], chest: [2, -22, 0], head: [-6, 40, 0], lArm: [-92, 72, 4], lFore: [-2, 0, 0], lHand: [0, 0, 40], rArm: [-10, 10, -30], rFore: [-90, 0, 0] } },
+  gavel: { w: { root: [0, 0.02, -0.02], chest: [-16, 0, 0], head: [-16, 0, 0], lArm: [-172, 14, 8], lFore: [-40, 0, 0], rArm: [-172, -14, -8], rFore: [-40, 0, 0] },   // both fists locked overhead, brought down like a judge's gavel
+    s: { root: [0, -0.18, 0.1], hips: [22, 0, 0], spine: [12, 0, 0], chest: [20, 0, 0], head: [-6, 0, 0], lArm: [-62, 20, 6], lFore: [-20, 0, 0], rArm: [-62, -20, -6], rFore: [-20, 0, 0] } },
+  lance: { w: { root: [0, -0.04, -0.06], hips: [0, -62, 0], chest: [-10, -20, 0], head: [-6, 42, 0], rArm: [30, 0, -70], rFore: [-20, 0, 0], rHand: [0, 0, 0], lArm: [-84, 20, 10], lFore: [-8, 0, 0] },   // a steel rod thrown like a javelin, lead hand sighting the target
+    s: { root: [0, -0.1, 0.1], hips: [6, 10, 0], chest: [8, 8, 0], head: [-6, 4, 0], rArm: [-96, -16, -4], rFore: [-4, 0, 0], rHand: [-30, 0, 0], lArm: [-10, 20, 30], lFore: [-90, 0, 0], ikL: [0.1, 0, 0.3] } },
+  raise: { w: { root: [0, -0.2, 0], hips: [16, -20, 0], chest: [20, 0, 0], head: [-10, 20, 0], lArm: [-30, 10, 20], lFore: [-20, 0, 0], lHand: [60, 0, 0], rArm: [10, 0, -20], rFore: [-90, 0, 0] },   // palm down to the floor, then up: the pillar follows the hand
+    s: { root: [0, 0.02, 0.04], hips: [-6, -24, 0], chest: [-12, -4, 0], head: [-24, 22, 0], lArm: [-150, 10, 10], lFore: [-20, 0, 0], lHand: [-60, 0, 0], rArm: [4, 0, -24], rFore: [-90, 0, 0] } },
+  wrecking: { s: { root: [0, -0.06, 0], hips: [4, 0, 0], chest: [6, 0, 0], head: [-8, 0, 0], lArm: [-20, 0, 70], lFore: [-100, 0, 0], rArm: [-6, 0, -86], rFore: [-2, 0, 0] },   // one arm out stiff like the chain of a wrecking ball
+    proc(P, f) { Pose.add(P, 'hips', 0, -f * 22, 0); } },
   throwGrab: { s: { root: [0, -0.08, 0.06], hips: [8, -10, 0], chest: [8, 0, 0], head: [-10, 10, 0], lArm: [-80, 30, 20], lFore: [-50, 0, 0], rArm: [-80, -20, -20], rFore: [-50, 0, 0] } },
   throwToss: { s: { root: [0, -0.1, 0.06], hips: [4, 70, 0], chest: [-10, 30, 0], head: [-10, -20, 0], lArm: [-150, -10, 30], lFore: [-20, 0, 0], rArm: [-150, 10, -30], rFore: [-20, 0, 0] } },
   throwSlam: { s: { root: [0, -0.24, 0.1], hips: [30, 0, 0], chest: [30, 0, 0], head: [10, 0, 0], lArm: [-60, 20, 20], lFore: [-20, 0, 0], rArm: [-60, -20, -20], rFore: [-20, 0, 0] } },

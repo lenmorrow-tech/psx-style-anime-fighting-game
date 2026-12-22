@@ -4,6 +4,7 @@
    style + stats + moveset. Create-a-Fighter produces the same structure.
    ========================================================================== */
 
+const BOSS_STYLES = ['boss', 'architect'];   // the bosses' own styles: not offered in Create-a-Fighter
 const DEFAULT_CHAINS = { LP: ['LP', 'MP', 'LK', 'MK'], LK: ['LP', 'MP', 'LK', 'MK'], MP: ['HP', 'HK'], MK: ['HP', 'HK'], HP: [], HK: [] };
 const DEFAULT_SC = { LP: true, MP: true, HP: true, LK: true, MK: true, HK: false };
 const STYLE_STATS = {
@@ -27,6 +28,7 @@ const STYLE_STATS = {
   savate: { hp: 990, walkF: 0.047, walkB: 0.039, dashF: 15, dashFv: 0.112, dashB: 17, dashBv: 0.082, jvy: 0.178, jvx: 0.055, grav: 0.0091, def: 1.01, pw: 1 },
   escrima: { hp: 960, walkF: 0.046, walkB: 0.039, dashF: 15, dashFv: 0.115, dashB: 16, dashBv: 0.084, jvy: 0.176, jvx: 0.054, grav: 0.0092, def: 1.03, pw: 0.99 },
   boss: { hp: 1400, walkF: 0.04, walkB: 0.034, dashF: 18, dashFv: 0.1, dashB: 18, dashBv: 0.08, jvy: 0.17, jvx: 0.05, grav: 0.0086, def: 0.85, pw: 1.12 },
+  architect: { hp: 1320, walkF: 0.041, walkB: 0.034, dashF: 18, dashFv: 0.1, dashB: 18, dashBv: 0.08, jvy: 0.17, jvx: 0.05, grav: 0.0088, def: 0.87, pw: 1.1 },
 };
 
 const ROSTER = [
@@ -368,33 +370,50 @@ const ROSTER = [
     specials: [{ id: 'voidPalm', input: '236P', modern: 'F' }, { id: 'hexOrb', input: '214P', modern: 'N' }, { id: 'dragonRise', input: '623P', modern: 'D' }, { id: 'shadowStep', input: '214K', modern: 'B' }],
     super: 'megaBlast', ultimate: 'voidEclipse', theme: 'boss', stage: 'eclipse', aura: '#ff2a4a',
   },
+  {
+    id: 'magna', name: 'MAGNA', full: 'Magna, the Architect', title: 'True Boss', style: 'architect', origin: 'Magna Tower, Floor 88', color: '#ffc400', boss: true, trueBoss: true,
+    bio: 'Property tycoon. She owns every building the underground has ever fought in, and every one it ever will. The Black Sun only rents his throne from her. Tonight she came up to inspect the tenant.',
+    quotes: ['Everything here is built on my foundation. Including you.', 'Your lease on this city has expired.', 'I do not lose. I renegotiate.'],
+    spec: { body: { build: 'athletic', bust: 1, height: 1.12, shoulders: 1.0, legs: 1.08, waist: 0.95 }, face: 'sharp', eyes: 'cold', brows: 'arched', mouth: 'smirk', scar: 'none', hair: 'sidepart', headwear: 'none',
+      top: 'turtleneck', outer: 'coat', bottom: 'leatherpants', belt: 'leather', hands: 'gauntlets', feet: 'boots', acc1: 'earrings', facePaint: 'none' },
+    colors: { skin: '#a06640', hair: '#f0f0f0', eye: '#ffc400', primary: '#16141a', secondary: '#16141a', accent: '#c89a0a', outer: '#f2efe6', metal: '#c89a0a', glow: '#ffb800', wrap: '#2a2a32' },
+    costumes: [{ name: 'Executive' }, { name: 'Site Visit', spec: { headwear: 'hardhat', outer: 'vest', bottom: 'cargo', acc1: 'none' }, colors: { outer: '#ff6a00', primary: '#e8e8e8', secondary: '#4a4a52', accent: '#ffd23a' } }],
+    palettes: [{}, { outer: '#16141a', primary: '#e8e8e8', accent: '#d8d8e0', metal: '#d8d8e0', glow: '#5affff', eye: '#5affff', hair: '#16141a' }, { outer: '#a80c1e', accent: '#ffc400', glow: '#ff3a1a', eye: '#ff3a1a' },
+      { outer: '#0047ab', primary: '#0a1640', accent: '#c8c8d0', metal: '#c8c8d0', glow: '#00c8ff', eye: '#00c8ff' }, { outer: '#2a2a32', primary: '#c89a0a', accent: '#16141a', metal: '#16141a', glow: '#ffd23a' },
+      { outer: '#0e4a22', primary: '#16141a', accent: '#d8a400', glow: '#3aff7a', eye: '#3aff7a' }, { outer: '#e0008a', primary: '#16141a', accent: '#f2efe6', metal: '#f2efe6', glow: '#ff3fa4', hair: '#16141a' },
+      { outer: '#7a4730', primary: '#e8e0a0', accent: '#4a2410', metal: '#c8a040', glow: '#ffa800', hair: '#4a2410' }],
+    normals: {}, cmd: [{ input: '6HP', id: 'gavel' }, { input: '6HK', id: 'axeKick' }],
+    specials: [{ id: 'rebarLance', input: '236P', modern: 'N' }, { id: 'pillarRise', input: '623P', modern: 'D' }, { id: 'wreckingSwing', input: '214K', modern: 'B' }, { id: 'hostileTakeover', input: '63214P', modern: 'F' }],
+    super: 'wreckingBall', ultimate: 'demolitionOrder', theme: 'magna', stage: 'tower', aura: '#ffc400',
+  },
 ];
 const ROSTER_BY_ID = {}; ROSTER.forEach(r => (ROSTER_BY_ID[r.id] = r));
 
-/* taunt lines (shown in a speech bubble; HP+HK or the taunt key) */
+/* taunt lines (shown in a speech bubble; HP+HK or the taunt key, plus a direction for the other three taunts) */
 const TAUNT_LINES = {
-  hayato: ['Come on. Show me.', 'Is that all you brought?', 'I have not even warmed up.'],
-  volt: ['Catch me if you can!', 'Too slow! Zap!', 'Fully charged. You?'],
-  grimm: ['Come here. Hug time!', 'Ha! Hit harder!', 'Closer. I do not bite. Much.'],
-  pim: ['Your guard is open.', 'Try that knee again.', 'Bow first. Then lose.'],
-  shiki: ['Your fear is loud.', 'Look behind you.', 'The shadows are laughing.'],
-  deuce: ['Hands down. Still faster.', 'Ding ding, champ.', 'Round two? Round ten?'],
-  nova: ['Watch this freeze!', 'Too stiff. Try dancing.', 'Floor is mine.'],
-  bao: ['The crane is bored.', 'Breathe. Then try again.', 'Slower. Now you see it.'],
-  rook: ['The crowd loves me!', 'Fly with me, amigo!', 'Mask on. Game on.'],
-  tora: ['Oi! Who taught you that?', 'Bring your whole gang.', 'Wrong riverbank, punk.'],
-  iara: ['Feel the rhythm!', 'Dance with me!', 'The ginga never stops!'],
-  moth: ['Hold still. You are my canvas.', 'I am gonna tag your face.', 'Nice wall. Shame about you.'],
-  sora: ['Too slow! Again!', 'Five, six, seven, eight!', 'Catch the beat!'],
-  dozer: ['Push me. I dare you.', 'Mountains do not move.', 'Eat more rice.'],
-  echo: ['Drop the beat!', 'You are off tempo.', 'Turn it up!'],
-  braxton: ['Tap now. Save time.', 'Hit me. I need the cardio.', 'That all you got?'],
-  lin: ['The centreline is open.', 'One inch is all I need.', 'Go practise. Ten years.'],
-  remy: ['Pardon. Too slow.', 'Shall we dance, mon ami?', 'Keep up, keep up.'],
-  tala: ['Two sticks. Two eyes.', 'Para po! Next stop: you.', 'Lola hits harder.'],
-  vanta: ['Kneel.', 'Insect.', 'The sun has set on you.'],
+  hayato: ['Come on. Show me.', 'Is that all you brought?', 'I have not even warmed up.', 'Hit me. I dare you.', 'You fight like a tourist.', 'Go home. Sleep it off.'],
+  volt: ['Catch me if you can!', 'Too slow! Zap!', 'Fully charged. You?', 'Chat says you are lagging.', 'Like and subscribe. Or lose.', 'That was a highlight. For me.'],
+  grimm: ['Come here. Hug time!', 'Ha! Hit harder!', 'Closer. I do not bite. Much.', 'Bears do this for fun.', 'Again! I barely felt it!', 'You are small. I like small.'],
+  pim: ['Your guard is open.', 'Try that knee again.', 'Bow first. Then lose.', 'My grandmother kicks harder.', 'Wai first. Then cry.', 'Eight limbs. You have zero.'],
+  shiki: ['Your fear is loud.', 'Look behind you.', 'The shadows are laughing.', 'You are already in the dark.', 'Blink. I dare you.', 'Pray quietly.'],
+  deuce: ['Hands down. Still faster.', 'Ding ding, champ.', 'Round two? Round ten?', 'Float. Sting. Yawn.', 'Your chin is writing checks.', 'Keep your hands up. Oh wait.'],
+  nova: ['Watch this freeze!', 'Too stiff. Try dancing.', 'Floor is mine.', 'Watch the footwork, rookie.', 'Battle me, not the floor.', 'Too stiff! Loosen up!'],
+  bao: ['The crane is bored.', 'Breathe. Then try again.', 'Slower. Now you see it.', 'The crane waits. You rush.', 'Water does not hurry.', 'Your stance is sad.'],
+  rook: ['The crowd loves me!', 'Fly with me, amigo!', 'Mask on. Game on.', 'From the top rope, amigo!', 'The mask never loses.', 'Give me a chant!'],
+  tora: ['Oi! Who taught you that?', 'Bring your whole gang.', 'Wrong riverbank, punk.', 'Oi. Eyes up here.', 'Bancho rules: you lose.', 'Want a nosebleed?'],
+  iara: ['Feel the rhythm!', 'Dance with me!', 'The ginga never stops!', 'Ginga! Ginga!', 'Too square. Too slow.', 'Play with me!'],
+  moth: ['Hold still. You are my canvas.', 'I am gonna tag your face.', 'Nice wall. Shame about you.', 'Sign here. On the floor.', 'I have more colour than you.', 'Throw up. Then throw down.'],
+  sora: ['Too slow! Again!', 'Five, six, seven, eight!', 'Catch the beat!', 'Encore? Encore!', 'One more time, with feeling!', 'The spotlight is mine.'],
+  dozer: ['Push me. I dare you.', 'Mountains do not move.', 'Eat more rice.', 'Lunch break soon.', 'Push harder. I am napping.', 'The dohyo is my house.'],
+  echo: ['Drop the beat!', 'You are off tempo.', 'Turn it up!', 'Rewind! Selecta!', 'Bass too heavy for you?', 'Wheel it up!'],
+  braxton: ['Tap now. Save time.', 'Hit me. I need the cardio.', 'That all you got?', 'Body shot. Body shot.', 'Round one was a warm-up.', 'I eat jabs for breakfast.'],
+  lin: ['The centreline is open.', 'One inch is all I need.', 'Go practise. Ten years.', 'Chain punch. Chain loss.', 'The dummy hits back harder.', 'Small hands. Big lesson.'],
+  remy: ['Pardon. Too slow.', 'Shall we dance, mon ami?', 'Keep up, keep up.', 'Your guard is so last century.', 'A kick, a cane, a bow.', 'Croissant break, oui?'],
+  tala: ['Two sticks. Two eyes.', 'Para po! Next stop: you.', 'Lola hits harder.', 'Sticks up. Ego down.', 'Sinawali, baby!', 'Rattan does not lie.'],
+  vanta: ['Kneel.', 'Insect.', 'The sun has set on you.', 'Your sun is setting.', 'Crawl to me.', 'I am the end of the road.'],
+  magna: ['Your time is billable.', 'This floor is condemned.', 'I own the ground you stand on.', 'Sign the eviction notice.', 'Tick tock. Rent is due.', 'Applause for the effort.'],
 };
-const TAUNT_GENERIC = ['Come on!', 'Is that it?', 'Bring it!', 'You hit like a pillow.', 'Too easy.'];
+const TAUNT_GENERIC = ['Come on!', 'Is that it?', 'Bring it!', 'You hit like a pillow.', 'Too easy.', 'Next!', 'Yawn.', 'Wake me up when it hurts.'];
 function tauntLines(def) { return (def && (def.taunts || TAUNT_LINES[def.id])) || TAUNT_GENERIC; }
 
 /** Build the concrete appearance (spec + colors) for a costume/palette selection. */
@@ -425,7 +444,7 @@ function customToDef(c, i) {
   const style = c.style || 'shoto';
   const buildHp = { slim: -60, athletic: 0, toned: 20, muscular: 40, heavy: 120, giant: 160 }[c.spec.body.build] || 0;
   const buildSpd = { slim: 1.08, athletic: 1, toned: 0.985, muscular: 0.97, heavy: 0.86, giant: 0.82 }[c.spec.body.build] || 1;
-  const st = Object.assign({}, STYLE_STATS[style === 'boss' ? 'shoto' : style]);
+  const st = Object.assign({}, STYLE_STATS[BOSS_STYLES.includes(style) ? 'shoto' : style]);
   st.hp += buildHp; st.walkF *= buildSpd; st.walkB *= buildSpd;
   return {
     id: 'custom' + i, custom: true, customIndex: i, name: (c.name || 'ROOKIE').toUpperCase().slice(0, 12), full: c.name || 'Rookie', title: 'Custom Fighter', style,

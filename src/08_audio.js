@@ -313,6 +313,11 @@ const THEMES = {
     drums: { k: 'x..x..x...x.x...|x.x...x..xx...x.', s: '....x.......x...|....x..x.x..x.xx', h: 'xxxxxxxxxxxxxxxx', gs: '.x.....x.x....x.' },
     bass: 'cccc.cc.cc.c.c1c', bassKind: 'dist', comp: 'x---------------', compInst: 'choir', stab: 'x.....x.....x...', stabLow: true,
     lead: null, eerie: 'c-------1-------', arr: ['dbcsE', 'dbcsE', 'dbcspE', 'dbcsE'] },
+  magna: { bpm: 144, swing: 0, root: 41, prog: [[0, 'm'], [-4, 'M'], [1, 'M'], [-1, 'dim'], [0, 'm'], [-4, 'M'], [-2, 'M'], [-1, '7']],   // the true boss: industrial four-on-the-floor, a harmonic-minor brass line and a tower bell on the one
+    drums: { k: 'x...x...x...x.x.|x...x...x..xx...', s: '....x.......x...|....x.......x.xx', h: '..x...x...x...x.', gs: '.......x......x.', p: 'x..x..x...x..x..' },
+    bass: 'c.c.cc.cc.c.cc7c', bassKind: 'dist', comp: 'x-------x-------', compInst: 'choir', stab: 'x.....x...x.....', stabLow: true, pad: true,
+    lead: ['o...n.o.r...o...', 'k...j...h...f...', 'e.f.h.j.k...j.h.', 'n.......o.......', 'o...n.o.r.t.r...', 'o...m.k.j...h...', 'f.h.j.k.n.k.j.h.', 'n...k...n...o...'], leadKind: 'square',
+    bells: 'x.......x.......', arr: ['dbcsB', 'dbclsB', 'dbclspB', 'dbclB'] },
   vs: { bpm: 120, swing: 0, root: 45, prog: [[0, 'm'], [1, 'M']],
     drums: { k: 'x...x...x...x...', s: '', h: '..x...x...x...x.', gs: '' }, bass: 'c...c...c...c...', bassKind: 'dist', comp: '', stab: 'x...............', arr: ['dbs'] },
 };
@@ -359,7 +364,7 @@ const Music = {
     // drums
     if (has('d')) {
       const k = this.pat(d.drums.k, bar), sn = this.pat(d.drums.s, bar), h = this.pat(d.drums.h, bar), gs = this.pat(d.drums.gs, bar), p = this.pat(d.drums.p, bar);
-      if (k[s] === 'x') Inst.kick(out, t, d.id === 'boss' ? 1.1 : 1);
+      if (k[s] === 'x') Inst.kick(out, t, d.id === 'boss' || d.id === 'magna' ? 1.1 : 1);
       const fill = lastBar && s >= 12 && (phraseIdx % 2 === 1);
       if (sn[s] === 'x' || (fill && (s % 1 === 0) && (s % 2 === 0 || d.bpm > 120))) Inst.snare(out, t, fill ? 0.6 + (s - 12) * 0.1 : 0.9);
       else if (gs[s] === 'x') Inst.snare(out, t, 0.25, 0.6, 0);
@@ -394,6 +399,7 @@ const Music = {
     }
     if (has('s') && d.stab && d.stab[s] === 'x') Inst.stab(out, t, d.stabLow ? voicing.map(n => n - 12) : voicing.map(n => n + 12), sd * 1.3, d.stabLow ? 1.2 : 0.8, d.stabLow ? 0.7 : 1);
     if (has('p') && d.pad && s === 0) Inst.pad(out, t, voicing, sd * 16, 0.7, d.id === 'boss');
+    if (has('B') && d.bells && d.bells[s] === 'x' && bar % 2 === 0) Inst.bell(out, t, cRoot + 24, 0.55);   // a tower bell on the downbeat
     if (has('E') && d.eerie) { const ch = d.eerie[s]; if (ch && ch !== '.' && ch !== '-') { let len = 1; while (d.eerie[s + len] === '-') len++; Inst.lead(out, t, d.root + 24 + B36(ch) - 12, sd * len, 0.9, 'eerie'); } }
     // lead melody (relative to key root)
     if (has('l') && d.lead) {
@@ -406,7 +412,7 @@ const Music = {
     if (lastBar && s === 8 && phraseIdx % 2 === 1 && d.bpm > 100) Inst.riser(out, t, sd * 8, 0.35);
   },
 };
-THEMES.boss.id = 'boss';
+THEMES.boss.id = 'boss'; THEMES.magna.id = 'magna';
 
 /* ============================================================ SFX */
 const SFX = {

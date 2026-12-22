@@ -93,7 +93,7 @@ class AIController {
     if (o.state !== 'down' && o.state !== 'getup') this.tauntRoll = null;
     else if (this.tauntRoll == null && STATES_ACTIONABLE[myState] && dist > 1.9 && !o.ko) {
       this.tauntRoll = r();
-      if (this.tauntRoll < (this.boss ? 0.45 : 0.12 + this.p.aggro * 0.18) && f.taunts < 3) { cmd({ type: 'taunt' }); this.hx = 0; this.hy = 0; return inp; }
+      if (this.tauntRoll < (this.boss ? 0.45 : 0.12 + this.p.aggro * 0.18) && f.taunts < 3) { cmd({ type: 'taunt', v: (r() * 4) | 0 }); this.hx = 0; this.hy = 0; return inp; }
     }
     // ---------------------------------------------------- defense
     const threat = per.state === 'attack' && per.move && per.mf <= per.move.startup + per.move.active + 2 && dist < 2.8;

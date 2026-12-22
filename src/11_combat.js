@@ -7,6 +7,24 @@ const PAINT_COLS = ['#9ae000', '#e0008a', '#00c8ff', '#ffc400'];
 
 const COMIC_WORDS = ['WHAM!', 'POW!', 'KRAK!', 'BAM!', 'THUD!', 'SMAK!', 'KA-POW!', 'CRUNCH!'];
 
+/** a rough concrete column with rebar sticking out of the top; its base sits at y = 0 */
+function concretePillar(w, h) {
+  const g = new THREE.Group(), rebar = psxMat({ tint: '#7a4a2a', toon: 0.4 });
+  const col = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, h, w * 0.9, 1, 3, 1), psxMat({ tint: '#a89c88', toon: 0.35 })); col.position.y = h / 2; g.add(col);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(w * 1.05, 0.1, w * 1.05), psxMat({ tint: '#c8bca8', toon: 0.35 })); cap.position.y = h; g.add(cap);
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(w * 1.3, 0.12, w * 1.3), psxMat({ tint: '#6a6050', toon: 0.35 })); foot.position.y = 0.04; g.add(foot);
+  for (const [dx, dz] of [[-0.18, -0.18], [0.18, 0.18], [0.18, -0.18]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.3, 4), rebar); r.position.set(dx * w, h + 0.15, dz * w); g.add(r); }
+  return g;
+}
+/** a rust-red steel I-beam lying along x, centred on the origin */
+function steelGirder(len, col = '#8a2a1a') {
+  const g = new THREE.Group(), m = psxMat({ tint: col, toon: 0.45 }), d = psxMat({ tint: shade(col, -0.35), toon: 0.45 });
+  const top = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, 0.22), m); top.position.y = 0.13; g.add(top);
+  const bot = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, 0.22), m); bot.position.y = -0.13; g.add(bot);
+  const web = new THREE.Mesh(new THREE.BoxGeometry(len, 0.24, 0.04), d); g.add(web);
+  for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), psxMat({ tint: '#c8b890' })); b.position.set(-len / 2 + 0.1 + i * 0.05, 0.16, (i % 2 ? 1 : -1) * 0.07); g.add(b); }   // rivets near one end
+  return g;
+}
 Object.assign(Battle.prototype, {
   /* ------------------------------------------------------------ pushboxes */
   resolvePush() {
@@ -247,9 +265,9 @@ Object.assign(Battle.prototype, {
   /* ------------------------------------------------------------ projectiles */
   spawnProjectile(f, P, m) {
     const S = f.S;
-    const p = { owner: f, x: f.x + f.facing * 0.8 * S, y: f.y + P.y * S, vx: P.speed * f.facing, vy: 0, hitsLeft: P.hits || 1, dmg: P.dmg,
+    const p = { owner: f, x: f.x + f.facing * (P.dx || 0.8) * S, y: f.y + P.y * S, vx: P.speed * f.facing, vy: 0, hitsLeft: P.hits || 1, dmg: P.dmg,
       w: P.size[0] * S, h: P.size[1] * S, life: P.life || 120, type: P.type, color: P.color === 'glow' ? f.auraCol : P.color === 'accent' ? (f.look && f.look.colors.accent) || '#c8d2ff' : P.color || '#4ad8ff', interval: P.interval || 0, cool: 0,
-      hitstun: P.hitstun || 18, blockstun: P.blockstun || 14, lvl: P.lvl || 'mid', move: m, t: 0, token: moveToken(f), serial: f.moveSerial, beam: !!P.beam, wobble: !!P.wobble, fx: P.fx || null, y0: f.y + P.y * S, sprites: [] };
+      hitstun: P.hitstun || 18, blockstun: P.blockstun || 14, lvl: P.lvl || 'mid', move: m, t: 0, token: moveToken(f), serial: f.moveSerial, beam: !!P.beam, wobble: !!P.wobble, fx: P.fx || null, y0: f.y + P.y * S, sprites: [], launch: P.launch || null };
     if (p.beam) { p.x = f.x + f.facing * (0.6 + P.size[0] / 2) * S; p.vx = 0; }
     const n = p.beam ? 1 : 3;
     for (let i = 0; i < n; i++) {
@@ -257,6 +275,25 @@ Object.assign(Battle.prototype, {
       sp.renderOrder = 9; this.scene.add(sp); p.sprites.push(sp);
     }
     const core = makeStripSprite(FXTex.ball, 4, { color: '#ffffff', additive: true, depthTest: false }); core.renderOrder = 10; this.scene.add(core); p.core = core;
+    if (p.type === 'pillar') { // a concrete column punched up out of the floor: grows from the ground, hitbox with it
+      p.x = clamp(p.x, -STAGE_HALF + 0.2, STAGE_HALF - 0.2); p.y = 0; p.y0 = 0; p.fullH = p.h; p.h = 0.01;
+      const g = concretePillar(p.w, p.fullH);
+      this.scene.add(g); p.mesh = g; p.pillar = true;
+      this.fx.dust(p.x, 0, 0, 2.2); this.shake(5);
+    }
+    if (p.type === 'rebar') { // a length of rebar, thrown point first and spinning on its long axis
+      const g = new THREE.Group(), m = psxMat({ tint: '#8a5a34', toon: 0.4 });
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 5), m); rod.rotation.z = Math.PI / 2; g.add(rod);
+      for (let i = -4; i <= 4; i++) { const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 5), m); rib.rotation.z = Math.PI / 2; rib.position.x = i * 0.12; g.add(rib); }
+      g.scale.setScalar(S); this.scene.add(g); p.mesh = g; p.rod = true;
+    }
+    if (p.type === 'wreck') { // a wrecking ball on a stub of chain, rolling through the air
+      const g = new THREE.Group(), iron = psxMat({ tint: '#2a2a30', toon: 0.5 });
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), iron); g.add(ball);
+      const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.14, 6), iron); lug.position.y = 0.45; g.add(lug);
+      for (let i = 0; i < 3; i++) { const link = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.022, 4, 8), psxMat({ tint: '#6a6a72', toon: 0.5 })); link.position.y = 0.58 + i * 0.12; link.rotation.y = i % 2 ? Math.PI / 2 : 0; g.add(link); }
+      g.scale.setScalar(S); this.scene.add(g); p.mesh = g; p.ball = true;
+    }
     if (p.type === 'cap') { // a real flat cap spinning like a frisbee, in the thrower's hat colour
       const col = p.color, m = psxMat({ tint: col, toon: 0.4 }), g = new THREE.Group();
       const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.07, 9), m); crown.position.y = 0.035; g.add(crown);
@@ -264,7 +301,7 @@ Object.assign(Battle.prototype, {
       g.scale.setScalar(1.5 * S); this.scene.add(g); p.mesh = g;
     }
     this.projectiles.push(p);
-    SFX.play('fireball', { dark: p.type === 'orb' });
+    SFX.play(p.pillar ? 'fall' : 'fireball', { dark: p.type === 'orb' || p.type === 'wreck' });
     return p;
   },
   spawnRain(f, P, m) {
@@ -284,6 +321,7 @@ Object.assign(Battle.prototype, {
       p.t++; p.life--;
       if (p.cool > 0) p.cool--;
       if (p.beam) { const f = p.owner; p.x = f.x + f.facing * (0.6 * f.S + p.w / 2); }
+      else if (p.pillar) { const k = Math.min(1, p.t / 5); p.h = p.fullH * k; p.y = p.h / 2; if (p.life < 6) { p.h = p.fullH * p.life / 6; p.y = p.h / 2; p.hitsLeft = Math.min(p.hitsLeft, p.life > 3 ? p.hitsLeft : 0); } }
       else { p.x += p.vx; p.y += p.vy; if (p.wobble) p.y = p.y0 + Math.sin(p.t * 0.2) * 0.12; }
       if (p.rain && p.y < 0.2) { p.life = 0; this.fx.dust(p.x, 0, 0, 1); }
       if (p.type === 'wave' && p.t % 5 === 0) this.fx.dust(p.x - Math.sign(p.vx) * 0.2, 0, -Math.sign(p.vx), 0.6);
@@ -311,7 +349,7 @@ Object.assign(Battle.prototype, {
       for (const hu of d.hurtboxes()) if (boxHit(box, hu)) {
         const last = p.hitsLeft === 1;
         const h = { dmg: p.dmg, lvl: p.lvl, hitstun: p.hitstun, blockstun: p.blockstun, hs: last ? 11 : 6, push: last ? 0.22 : 0.04, spark: 'hitH', box: [0, p.y], fx: p.fx,
-          launch: last && (p.move.kind === 'super' || p.move.kind === 'ultimate') ? [0.05, 0.13] : null, kd: last && p.move.kind !== 'special' ? 'hard' : null };
+          launch: last && (p.move.kind === 'super' || p.move.kind === 'ultimate') ? [0.05, 0.13] : last && p.launch ? p.launch : null, kd: last && (p.move.kind !== 'special' || p.launch) ? 'hard' : null };
         const res = this.applyHit(p.owner, d, h, p.move, -1, p, [p.x - Math.sign(p.vx || p.owner.facing) * p.w * 0.3, p.y]);
         if (res === 'hit' || res === 'block') { if (p.interval) p.cool = p.interval; else p.hitsLeft = 0; if (res === 'hit') SFX.play('projHit'); }
         break;
@@ -342,6 +380,21 @@ Object.assign(Battle.prototype, {
         s.scale.set(k * (flat < 1 ? 1.5 : 1), k * (p.h / p.w) * flat, 1); s.setFrame((t * 18 + i) % 4); s.material.opacity = 0.85 - i * 0.3;
       });
       p.core.position.set(p.x, p.y, 0.56); p.core.scale.setScalar(p.w * 0.6 * big); p.core.setFrame((t * 24) % 4);
+      if (p.pillar) { // the column rises out of the floor, no glow
+        p.mesh.position.set(p.x, p.h - p.fullH, 0); p.mesh.rotation.y = 0.35;
+        for (const s of p.sprites) s.visible = false; p.core.visible = false;
+        continue;
+      }
+      if (p.rod) { // rebar: a faint orange streak behind a spinning rod
+        p.mesh.position.set(p.x, p.y, 0.5); p.mesh.rotation.set(t * 18, 0, 0); p.mesh.scale.x = Math.sign(p.vx || 1) * p.owner.S;
+        p.sprites.forEach(s => { s.scale.set(s.scale.x * 0.8, s.scale.y * 0.35, 1); s.material.opacity *= 0.5; }); p.core.scale.setScalar(p.w * 0.15);
+        continue;
+      }
+      if (p.ball) { // wrecking ball: rolls the way it travels, with a dull ember glow
+        p.mesh.position.set(p.x, p.y, 0.5); p.mesh.rotation.set(0, 0, -t * 6 * Math.sign(p.vx || 1));
+        p.sprites.forEach(s => { s.material.opacity *= 0.45; }); p.core.scale.setScalar(p.w * 0.2);
+        continue;
+      }
       if (p.mesh) { // cap: trail stays faint, the hat itself spins and wobbles
         p.mesh.position.set(p.x, p.y, 0.5); p.mesh.rotation.set(0.35 * Math.sin(t * 0.3), t * 0.55, 0.25 * Math.sign(p.vx || 1));
         p.sprites.forEach((s, i) => { s.scale.multiplyScalar(0.55); s.material.opacity *= 0.6; }); p.core.scale.setScalar(p.w * 0.25);

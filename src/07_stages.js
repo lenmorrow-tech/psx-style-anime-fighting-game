@@ -1299,8 +1299,54 @@ const STAGES = {
       S.crowd(8, -7, 7, -4.2, -4.8, ['#2a0a1a', '#3a1a2a', '#1a0a10'], { tint: 0x804050 });
     }
   },
+  tower: {
+    id: 'tower', name: 'MAGNA TOWER', sub: 'Floor 88 • Topping-out Night', music: 'magna',
+    light: { dir: [0.3, 0.8, 0.5], col: '#ffe6c0', amb: '#30304a', rim: '#ffc400', fog: '#141626', near: 14, far: 72 },
+    build(S) {
+      S.sky({ sky: ['#05060e', '#0e1430', '#2a2a5a', '#7a4a5a'], bld: '#0a0c18', win: '#ffd27a', stars: true });
+      // poured slab with hazard tape round the edge of the pour
+      S.floor(cachedTex('slab88', 128, 128, (x, w, h, r) => { Paint.concrete(x, w, h, r, { base: '#6e6c70' }); x.fillStyle = 'rgba(30,30,36,0.35)'; for (let i = 0; i < 4; i++) x.fillRect(0, i * 32, w, 1); for (let i = 0; i < 4; i++) x.fillRect(i * 32, 0, 1, h); }), [10, 4]);
+      const tape = cachedTex('hazard', 64, 16, (x, w, h) => { x.fillStyle = '#ffc400'; x.fillRect(0, 0, w, h); x.fillStyle = '#16141a'; for (let i = -16; i < w; i += 16) { x.beginPath(); x.moveTo(i, h); x.lineTo(i + 8, 0); x.lineTo(i + 16, 0); x.lineTo(i + 8, h); x.fill(); } }, { repeat: true });
+      S.plane(30, 0.25, tape, 0, 0.012, -4.9, { rotX: -Math.PI / 2, rep: [30, 1], segs: 1 });
+      // the steel frame of the floor above: rust-red columns and beams
+      const steel = cachedTex('steel', 32, 64, (x, w, h, r) => { x.fillStyle = '#8a2a1a'; x.fillRect(0, 0, w, h); x.fillStyle = '#6a1a10'; x.fillRect(w / 2 - 2, 0, 4, h); for (let i = 0; i < 30; i++) { x.fillStyle = rgba('#3a1a10', 0.5); x.fillRect(r() * w, r() * h, 2, 3); } x.fillStyle = '#c8b890'; for (let y = 6; y < h; y += 14) { x.fillRect(4, y, 2, 2); x.fillRect(w - 6, y, 2, 2); } });
+      for (const cx of [-9, -4.5, 4.5, 9]) { S.box(0.34, 6.2, 0.34, steel, cx, 3.1, -6, { uvScale: [1, 3] }); S.box(0.34, 6.2, 0.34, steel, cx, 3.1, -12, { uvScale: [1, 3] }); }
+      S.box(19, 0.32, 0.3, steel, 0, 6.1, -6, { uvScale: [10, 1] }); S.box(19, 0.32, 0.3, steel, 0, 6.1, -12, { uvScale: [10, 1] });
+      for (const cx of [-9, -4.5, 4.5, 9]) S.box(0.3, 0.32, 6, steel, cx, 6.1, -9, { uvScale: [3, 1] });
+      S.box(9, 0.26, 0.26, steel, -6.75, 3.0, -12, { uvScale: [5, 1] });
+      // a stack of girders waiting for the crane, and a pallet of rebar
+      for (let i = 0; i < 4; i++) { const g = steelGirder(3.6); g.position.set(-6.6 + (i % 2) * 0.1, 0.15 + i * 0.3, -4.2 - (i % 2) * 0.35); g.rotation.y = 0.05 * (i % 2 ? 1 : -1); S.group.add(g); }
+      S.box(1.6, 0.18, 1.0, null, 6.6, 0.09, -4.4, { tint: '#7a5a3a' });
+      for (let i = 0; i < 7; i++) S.cyl(0.03, 0.03, 2.4, null, 6.0 + i * 0.18, 0.24 + (i % 2) * 0.06, -4.4, { tint: '#8a5a34', segs: 4 }).rotation.z = Math.PI / 2;
+      // tower crane: mast behind the frame, jib across the sky, a wrecking ball swinging on the hook
+      const lattice = cachedTex('lattice', 32, 32, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = '#ffc400'; x.lineWidth = 3; x.strokeRect(1, 1, w - 2, h - 2); x.beginPath(); x.moveTo(0, 0); x.lineTo(w, h); x.moveTo(w, 0); x.lineTo(0, h); x.stroke(); }, { repeat: true });
+      S.box(1.0, 22, 1.0, lattice, 11, 11, -18, { uvScale: [1, 22], alphaTest: 0.5, double: true });
+      S.box(30, 0.9, 0.9, lattice, 2, 21.5, -18, { uvScale: [30, 1], alphaTest: 0.5, double: true });
+      S.box(1.6, 1.4, 1.4, null, 11, 20.6, -17.4, { tint: '#ffc400' });
+      S.box(3.0, 1.2, 1.2, null, 15.2, 21.0, -18, { tint: '#3a3a40' });
+      const pivot = new THREE.Group(); pivot.position.set(-4, 21.2, -18); S.group.add(pivot);
+      const cable = new THREE.Mesh(new THREE.BoxGeometry(0.05, 12, 0.05), psxMat({ tint: '#2a2a30' })); cable.position.y = -6; pivot.add(cable);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), psxMat({ tint: '#2a2a30', toon: 0.5 })); ball.position.y = -12.6; pivot.add(ball);
+      S.updaters.push(t => { pivot.rotation.z = Math.sin(t * 0.6) * 0.18; pivot.rotation.x = Math.sin(t * 0.43) * 0.05; });
+      // aviation lights blinking on the crane and the frame
+      const reds = [S.glowSprite('#ff2a2a', 11, 22.4, -17.4, 1.4), S.glowSprite('#ff2a2a', -12.5, 22, -17.4, 1.2), S.glowSprite('#ff2a2a', -9, 6.5, -5.8, 0.9), S.glowSprite('#ff2a2a', 9, 6.5, -5.8, 0.9)];
+      S.updaters.push(t => { const on = (t * 1.2) % 1 < 0.5; reds.forEach((g, i) => { g.material.opacity = (on !== (i % 2 === 1)) ? 0.9 : 0.08; }); });
+      // banner on the frame
+      const bb = cachedTex('bbMagna', 256, 96, (x, w, h, r) => Paint.billboard(x, w, h, r, { bg: '#16141a', text: 'MAGNA DEVELOPMENTS', sub: 'BUILDING THE CITY YOU FIGHT IN', size: 22, fill: ['#ffffff', '#ffc400'] }), { repeat: false });
+      S.plane(4.8, 1.8, bb, 0, 2.85, -6.2, { segs: 4 });
+      // work lights and a safety rail at the edge of the slab
+      S.lamp(-8, -5.2, 3.2, '#fff2d0'); S.lamp(7.5, -5.2, 3.2, '#fff2d0');
+      S.fence(-10, 10, -5.4, 1.1);
+      // the investors came to watch
+      S.crowd(7, -6, 6, -4.6, -5.1, ['#16141a', '#2a2a32', '#e8e8e8', '#c89a0a', '#4a4a56'], { tint: 0x9a96a8 });
+      // wind-blown dust drifting past the edge
+      const dust = [];
+      for (let i = 0; i < 24; i++) { const sp = makeStripSprite(FXTex.ball, 4, { color: '#c8b890', additive: true, depthTest: true }); sp.scale.set(0.05, 0.05, 1); sp.material.opacity = 0.35; sp.position.set(-10 + Math.random() * 20, Math.random() * 5, -2 - Math.random() * 6); S.group.add(sp); dust.push(sp); }
+      S.updaters.push(t => { for (const d of dust) { d.position.x += 0.03; d.position.y += Math.sin(t * 3 + d.position.z) * 0.004; if (d.position.x > 10) d.position.x = -10; } });
+    }
+  },
 };
-const STAGE_LIST = ['alley', 'subway', 'docks', 'market', 'underpass', 'rooftop', 'court', 'kowloon', 'arena', 'riverbank', 'ladeira', 'railyard', 'shrine', 'garage', 'junkyard', 'noraebang', 'tracks', 'soundclash', 'pit', 'chinatown', 'toits', 'jeepney', 'eclipse'];
+const STAGE_LIST = ['alley', 'subway', 'docks', 'market', 'underpass', 'rooftop', 'court', 'kowloon', 'arena', 'riverbank', 'ladeira', 'railyard', 'shrine', 'garage', 'junkyard', 'noraebang', 'tracks', 'soundclash', 'pit', 'chinatown', 'toits', 'jeepney', 'eclipse', 'tower'];
 
 function buildStage(id) {
   const def = STAGES[id] || STAGES.alley;

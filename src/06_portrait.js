@@ -754,6 +754,12 @@ function drawHeadwear(ctx, spec, C, curve, fillStroke) {
     for (const k of [0.4, 0.75]) { ctx.beginPath(); ctx.moveTo(lerp(24, 14, k), lerp(32, 44, k)); ctx.quadraticCurveTo(50, lerp(29, 40, k) - 4, lerp(76, 86, k), lerp(32, 42, k)); ctx.stroke(); }
     ctx.restore();
   }
+  if (hw === 'hardhat') {
+    curve([[27, 36], [28, 15], [50, 5], [72, 15], [73, 34], [50, 30]], C.accent);
+    fillStroke([[16, 39], [27, 33], [50, 30], [73, 33], [84, 39], [74, 42], [50, 38], [26, 42]], shade(C.accent, -0.15), 1.8);   // the rim
+    ctx.save(); ctx.strokeStyle = shade(C.accent, -0.35); ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(50, 6); ctx.quadraticCurveTo(52, 18, 50, 30); ctx.stroke();   // centre ridge
+    ctx.fillStyle = shade(C.accent, 0.35); ctx.fillRect(36, 14, 6, 2); ctx.restore();   // shine
+  }
   if (hw === 'flatcap') {
     curve([[26, 38], [27, 25], [42, 16], [62, 16], [79, 26], [82, 33], [50, 31]], C.accent);
     fillStroke([[64, 32], [80, 30], [92, 35], [88, 40], [74, 38], [62, 36]], shade(C.accent, -0.32));

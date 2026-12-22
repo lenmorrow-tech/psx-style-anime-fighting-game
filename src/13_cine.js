@@ -4,7 +4,7 @@
    orbiting camera angles, multi-hit choreography and a big finisher.
    ========================================================================== */
 
-const CINE_DMG = { flurry: 470, titan: 520, wheel: 460, eclipse: 500, knockout: 480, riot: 470, cypher: 470, crane: 480, lucha: 520, bancho: 510, roda: 480, tag: 480, skyline: 480, dohyo: 520, mixtape: 480, octagon: 490, dummy: 480, paris: 490, rattan: 490 };
+const CINE_DMG = { flurry: 470, titan: 520, wheel: 460, eclipse: 500, knockout: 480, riot: 470, cypher: 470, crane: 480, lucha: 520, bancho: 510, roda: 480, tag: 480, skyline: 480, dohyo: 520, mixtape: 480, octagon: 490, dummy: 480, paris: 490, rattan: 490, demolition: 500 };
 /** DOZER's overhead press: both arms locked straight up, wide base */
 const SUMO_LIFT = { root: [0, -0.1, 0], hips: [6, -40, 0], chest: [-12, 14, 0], head: [-26, 20, 0], lArm: [-172, 0, 22], lFore: [-26, 0, 0], lHand: [-30, 0, 0], rArm: [-172, 0, -22], rFore: [-26, 0, 0], rHand: [-30, 0, 0], ikL: [0.23, 0, 0.2], ikR: [-0.23, 0, -0.18] };
 const _atkPoseCache = new Map();
@@ -33,7 +33,7 @@ class Cine {
     const room = this.dir > 0 ? STAGE_HALF - 2.4 : -STAGE_HALF + 2.4;
     if ((this.dir > 0 && att.x > room) || (this.dir < 0 && att.x < room)) this.x0 = room;
     for (const p of B.projectiles) B.removeProj(p); B.projectiles.length = 0;
-    this.len = { flurry: 250, titan: 230, wheel: 230, eclipse: 260, knockout: 240, riot: 230, cypher: 235, crane: 240, lucha: 225, bancho: 235, roda: 240, tag: 245, skyline: 240, dohyo: 232, mixtape: 240, octagon: 245, dummy: 240, paris: 240, rattan: 240 }[this.type] || 240;
+    this.len = { flurry: 250, titan: 230, wheel: 230, eclipse: 260, knockout: 240, riot: 230, cypher: 235, crane: 240, lucha: 225, bancho: 235, roda: 240, tag: 245, skyline: 240, dohyo: 232, mixtape: 240, octagon: 245, dummy: 240, paris: 240, rattan: 240, demolition: 250 }[this.type] || 240;
     SFX.play('ultimate');
     B.stage.hype(1.5);
   }
@@ -689,8 +689,70 @@ class Cine {
       this.setCam(a.x - d * 1.6, 1.3, 4.4, (a.x + v.x) / 2, 0.9, 0, 38, 0.1);
     }
   }
+  /** a scenery piece that only lives for this cinematic */
+  prop(obj) { (this.props || (this.props = [])).push(obj); this.B.scene.add(obj); return obj; }
+  run_demolition(t, a, v, d, S) { // MAGNA: Demolition Order. The inspection, the hoist, the foundation, the girders
+    const x0 = this.x0, GOLD = '#ffc400', RUST = '#ff6a2a', N = 30;
+    if (t < 20) {
+      a.x = lerp(a.x, x0, 0.2); v.x = a.x + d * this.gap;
+      atkPose(a, 'palm', clamp(t / 8, 0, 1), a.cinePose); v.cinePose.set(genPose('hitHigh', v.style, v.D));
+      if (t === 8) { this.hit(N, { col: GOLD }); this.B.fx.ring(v.x, 1.3, GOLD, 1.4); }
+      this.setCam(a.x - d * 1.4, 1.5, 3.4, (a.x + v.x) / 2, 1.3, 0, 32);
+    } else if (t < 96) { // the inspection: girder swings and palm strikes, one every six frames
+      const ph = (t - 20) % 12, k = (ph % 6) / 6;
+      a.x = lerp(a.x, x0 + d * (t - 20) / 76 * 1.1 * S, 0.2); v.x = lerp(v.x, a.x + d * this.gap * 1.05, 0.3);
+      atkPose(a, ph < 6 ? 'girder' : 'palm', 0.45 + k * 0.55, a.cinePose);
+      v.cinePose.set(genPose(ph < 6 ? 'hitHigh' : 'hitMid', v.style, v.D)); Pose.add(v.cinePose, 'head', 0, Math.sin(t * 0.45) * 9, 0);
+      if (ph % 6 === 3) this.hit(N, { col: ph < 6 ? GOLD : RUST, dy: ph < 6 ? 0.25 : 0, shake: 3 });
+      if (t === 34) this.B.fx.pop('DEMOLITION ORDER!', v.x, 2.4 * S, { color: GOLD, len: 54, big: true });
+      const ang = (t - 20) * 0.022 * d;
+      this.setCam(a.x + d * 0.5 + Math.sin(ang) * 3, 1.25, Math.cos(ang) * 3 + 0.4, (a.x + v.x) / 2, 1.2, 0, 38, 0.12);
+      a.auraT = 10;
+    } else if (t < 132) { // the hoist: up over her head like a beam on a crane hook
+      const k = easeInOut(clamp((t - 96) / 22, 0, 1));
+      atkPose(a, 'raise', 1, a.cinePose);
+      v.x = lerp(v.x, a.x + d * 0.2 * S, 0.25); v.y = 2.0 * S * k;
+      v.cinePose.set(genPose('thrown', v.style, v.D)); v.cineRot = k * 180;
+      if (t === 104) this.hit(N, { col: GOLD, dy: 0.5 });
+      this.setCam(a.x + d * 2.4, 0.55, 4.4, a.x + d * 0.3, 1.7, 0, 44, 0.15);
+    } else if (t < 186) { // the foundation: slammed down, and the floor comes up to meet them
+      if (t < 142) { const k = (t - 132) / 10; atkPose(a, 'gavel', k, a.cinePose); v.x = lerp(v.x, a.x + d * 1.0 * S, 0.3); v.y = 2.0 * S * (1 - k * k); v.cineRot = 180 + k * 90; v.cinePose.set(genPose('airHit', v.style, v.D)); }
+      if (t === 142) { this.hit(N, { col: RUST, dy: -0.6, shake: 10 }); this.B.fx.dust(v.x, 0, d, 2.6); v.y = 0; }
+      if (t >= 142) atkPose(a, 'raise', clamp((t - 142) / 10, 0, 1), a.cinePose);
+      // four columns punch up out of the floor one after another, the last one under the victim
+      for (let i = 0; i < 4; i++) {
+        const t0 = 146 + i * 8, px = a.x + d * (0.7 + i * 0.45) * S;
+        if (t === t0) { const g = this.prop(concretePillar(0.5 * S, 2.4 * S)); g.position.set(px, -2.4 * S, i === 3 ? 0 : -0.55 - (i % 2) * 0.35); g.rotation.y = 0.3 * i; this.B.fx.dust(px, 0, 0, 1.6); this.B.shake(6); this.hit(N, { col: GOLD, dy: 0.2 }); }
+        const g = this.props && this.props[i]; if (g && t >= t0) g.position.y = -2.4 * S * (1 - easeOut(clamp((t - t0) / 6, 0, 1))) + (i === 3 ? 0 : -0.6 * S);
+      }
+      if (t >= 170) { const k = clamp((t - 170) / 14, 0, 1); v.x = lerp(v.x, a.x + d * 2.05 * S, 0.2); v.y = Math.sin(k * Math.PI / 2) * 2.6 * S; v.cineRot = 270 + k * 200; v.cinePose.set(genPose('airHit', v.style, v.D)); }
+      else if (t >= 142) { v.cinePose.set(genPose('lie', v.style, v.D)); v.cineRot = 0; v.y = 0; v.x = lerp(v.x, a.x + d * 1.6 * S, 0.1); }
+      this.setCam(a.x + d * 1.4, 0.9, 5.4, a.x + d * 1.3 * S, 1.1, 0, 46, 0.12);
+    } else if (t < 226) { // the girders: three beams dropped off the top floor onto them; they drive the column back into the ground
+      a.cinePose.set(Pose.from(INTRO_POSES.architect[0], stanceBase(a.style)));
+      const vx = a.x + d * 2.05 * S, fall = 0.16 * S;
+      v.x = vx; v.cineRot = 0; v.cinePose.set(genPose('lie', v.style, v.D));
+      v.y = t < 196 ? 2.6 * S : Math.max(0, 2.6 * S - (t - 196) * fall);
+      const col = this.props && this.props[3]; if (col) col.position.y = t < 196 ? 0 : Math.max(-2.6 * S, -(t - 196) * fall);
+      if (!this.beams) this.beams = [0, 1, 2].map(i => { const g = this.prop(steelGirder(2.4 * S)); g.position.set(vx, 9, (i - 1) * 0.12); g.rotation.set(0, 0.4 - i * 0.4, 0.1 * (i - 1)); return g; });
+      this.beams.forEach((g, i) => {
+        const t0 = 188 + i * 9, k = clamp((t - t0) / 10, 0, 1), rest = v.y + 0.3 * S + i * 0.27 * S;   // stacked on the victim
+        g.position.y = lerp(9, rest, easeIn(k));
+        if (t === t0 + 10) { if (i < 2) { this.hit(N, { col: RUST, dy: 0.3 }); this.B.fx.burst(vx, v.y + 0.5 * S, RUST, 8, 0.05); } this.B.shake(i === 2 ? 16 : 7); SFX.play('fall'); }
+      });
+      if (t === 196) this.B.fx.dust(vx, 0, d, 2.4);
+      if (t === 216) { this.hit(N, { final: true, col: GOLD, dy: -0.7 }); this.B.fx.ring(vx, 0.3, GOLD, 6); this.B.fx.dust(vx, 0, d, 3); this.B.fx.pop('CONDEMNED!', vx, 2.4 * S, { color: GOLD, len: 60, big: true }); }
+      this.setCam(a.x - d * 0.6, 1.0, 5.2, (a.x + vx) / 2, 1.4, 0, 42, 0.12);
+    } else { // arms folded, the victim pinned under the last beam
+      v.y = 0; v.cineRot = 0; v.cinePose.set(genPose('lie', v.style, v.D));
+      a.cinePose.set(Pose.from(WIN_POSES.architect[0], stanceBase(a.style)));
+      this.setCam(a.x - d * 1.8, 1.4, 4.4, a.x + d * 0.9, 1.1, 0, 38, 0.1);
+    }
+  }
   finish() {
     const B = this.B, a = this.att, v = this.vic;
+    if (this.props) for (const o of this.props) { B.scene.remove(o); o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); }
+    this.props = null;
     for (const f of [a, v]) { f.cine = false; f.visible = true; f.cineRot = 0; f.fm.mat.uniforms.uDarkenMul.value = 1; }
     v.cineVictim = false;
     a.faceOpp();

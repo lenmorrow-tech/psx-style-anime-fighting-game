@@ -60,6 +60,8 @@ const NORMALS = {
   axeKick: N('Axe Kick', 'axeKick', 'H', 18, 3, 18, 84, [0.68, 1.1, 0.5, 0.6], { lvl: 'overhead', cmd: true }),
   stepKick: N('Step Sidekick', 'sideKick', 'M', 12, 3, 16, 74, [0.9, 1.0, 0.6, 0.26], { cmd: true, mv: [[1, 0.06, 0], [10, 0, 0]] }),
   hammerOH: N('Hammer Smash', 'hammer', 'H', 19, 3, 18, 92, [0.6, 1.2, 0.56, 0.5], { lvl: 'overhead', cmd: true }),
+  girder: N('Girder Swing', 'girder', 'H', 10, 4, 20, 92, [0.86, 1.32, 0.78, 0.3], { push: 0.36 }),
+  gavel: N('Gavel Drop', 'gavel', 'H', 20, 3, 18, 96, [0.62, 1.15, 0.6, 0.6], { lvl: 'overhead', cmd: true, kd: 'soft' }),
   swayBlow: N('Sway Hook', 'hook', 'M', 13, 3, 14, 76, [0.56, 1.3, 0.55, 0.3], { cmd: true, inv: [1, 8, 'upper'] }),
   stomp: N('Low Stomp', 'cForward', 'M', 10, 3, 16, 70, [0.6, 0.12, 0.5, 0.22], { lvl: 'low', cmd: true, posture: 'stand' }),
   shoulder: N('Shoulder Check', 'bash', 'M', 12, 4, 16, 78, [0.5, 1.15, 0.5, 0.5], { cmd: true, mv: [[1, 0.07, 0], [14, 0, 0]] }),
@@ -166,9 +168,12 @@ const NORMAL_SETS = {
   boss: { LP: 'backfist', MP: 'palm', HP: 'lariatArm', LK: 'frontKick', MK: 'sideKick', HK: 'spinKick',
     cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
     jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jDive' },
+  architect: { LP: 'backfist', MP: 'palm', HP: 'girder', LK: 'lowKick', MK: 'roundhouse', HK: 'sideKick',
+    cLP: 'cJab', cMP: 'cPunch', cHP: 'cUpper', cLK: 'cShort', cMK: 'cForward', cHK: 'sweep',
+    jLP: 'jJab', jMP: 'jPunch', jHP: 'jHammer', jLK: 'jKnee', jMK: 'jKick', jHK: 'jRound' },
 };
 /* Command normals: [input, normalId] */
-const CMD_NORMALS = ['overhead', 'axeKick', 'stepKick', 'hammerOH', 'swayBlow', 'stomp', 'shoulder', 'spinBack', 'kneeH', 'handKick', 'cranePeck', 'flyingCross', 'banchoButt', 'chapa', 'dripDrop', 'overhand', 'tanDa', 'stickOH'];
+const CMD_NORMALS = ['overhead', 'axeKick', 'stepKick', 'hammerOH', 'swayBlow', 'stomp', 'shoulder', 'spinBack', 'kneeH', 'handKick', 'cranePeck', 'flyingCross', 'banchoButt', 'chapa', 'dripDrop', 'overhand', 'tanDa', 'stickOH', 'gavel'];
 
 /* ------------------------------------------------------------- SPECIALS
    Each special: base fields + vary {L,M,H,EX} overrides. beh selects the runtime behavior.
@@ -446,6 +451,19 @@ const SPECIALS = {
   lightningDrop: { name: 'Lightning Drop', anim: 'stickDive', beh: 'dive', startup: 6, active: 40, recovery: 10, posture: 'air', airOnly: true, kd: 'none',
     dive: { vx: 0.09, vy: -0.19 }, hits: [{ s: 6, e: 46, dmg: 80, box: [0.6, -0.3, 0.62, 0.6], lvl: 'overhead' }],
     vary: { L: { dive: { vx: 0.05, vy: -0.21 } }, H: { dive: { vx: 0.13, vy: -0.16 } }, EX: { dive: { vx: 0.11, vy: -0.19 }, hits: [{ s: 6, e: 46, dmg: 102, box: [0.62, -0.3, 0.66, 0.6], lvl: 'overhead', kd: 'hard', launch: [0.03, 0.12] }] } } },
+  // MAGNA, the Architect
+  rebarLance: { name: 'Rebar Lance', anim: 'lance', beh: 'projectile', startup: 13, active: 1, recovery: 30, posture: 'stand',
+    proj: { f: 13, type: 'rebar', dmg: 74, speed: 0.13, hits: 1, size: [0.7, 0.16], y: 1.3, life: 110, color: '#ff8a2a', hitstun: 20, blockstun: 16 },
+    vary: { L: { proj: { speed: 0.1 } }, H: { proj: { speed: 0.16 } }, EX: { proj: { speed: 0.15, hits: 2, dmg: 52, color: '#ffd23a' }, recovery: 22 } } },
+  pillarRise: { name: 'Foundation Pillar', anim: 'raise', beh: 'pillar', startup: 14, active: 1, recovery: 26, posture: 'stand', antiAir: true,
+    proj: { f: 14, type: 'pillar', dmg: 96, speed: 0, hits: 1, size: [0.56, 2.5], y: 1.25, dx: 1.5, life: 32, color: '#c8b890', hitstun: 26, blockstun: 16, launch: [0.02, 0.15] },
+    vary: { L: { proj: { dx: 1.0 } }, H: { proj: { dx: 2.2 } }, EX: { inv: [1, 12], proj: { dx: 1.6, hits: 2, dmg: 64, interval: 8, color: '#ffd23a' } } } },
+  wreckingSwing: { name: 'Wrecking Swing', anim: 'wrecking', beh: 'spin', startup: 10, active: 24, recovery: 16, posture: 'stand', kd: 'hard',
+    spin: { vx: 0.05, y: 0 }, hits: [{ s: 10, e: 15, dmg: 58, box: [0.7, 1.25, 1.0, 0.5], kd: 'none' }, { s: 22, e: 27, dmg: 72, box: [0.7, 1.25, 1.0, 0.5], launch: [0.06, 0.12] }],
+    vary: { L: { active: 14, hits: [{ s: 10, e: 16, dmg: 84, box: [0.7, 1.25, 1.0, 0.5], launch: [0.05, 0.11] }] }, H: { spin: { vx: 0.065, y: 0 } },
+      EX: { armor: [1, 12, 2], spin: { vx: 0.065, y: 0 }, hits: [{ s: 10, e: 13, dmg: 44, kd: 'none' }, { s: 16, e: 19, dmg: 44, kd: 'none' }, { s: 22, e: 27, dmg: 70, launch: [0.06, 0.14] }].map(h => Object.assign({ box: [0.7, 1.25, 1.05, 0.5] }, h)) } } },
+  hostileTakeover: { name: 'Hostile Takeover', anim: 'grab', beh: 'cmdgrab', startup: 6, active: 3, recovery: 32, posture: 'stand',
+    grab: { range: 1.0, dmg: 200, script: 'takeover' }, vary: { L: { grab: { range: 0.85, dmg: 180 } }, H: { startup: 8, grab: { range: 1.15, dmg: 215 } }, EX: { inv: [1, 7], grab: { range: 1.15, dmg: 250 } } } },
 };
 
 /* ---------------------------------------------------------- SUPER ARTS (1 bar) */
@@ -495,6 +513,8 @@ const SUPERS = {
     hits: Array.from({ length: 10 }, (_, i) => ({ s: 6 + i * 3.6 | 0, e: (7 + i * 3.6) | 0, dmg: i === 9 ? 70 : 28, box: [0.8, 0.5 + (i % 3) * 0.45, 0.62, 0.36], lvl: i % 3 === 0 && i < 9 ? 'low' : 'mid', push: 0.02, kd: i === 9 ? 'hard' : 'none', launch: i === 9 ? [0.07, 0.17] : null })) },
   bagyoStorm: { name: 'Bagyo Storm', anim: 'sinawali', beh: 'rush', startup: 7, active: 32, recovery: 20, inv: [1, 7], kd: 'hard',
     rush: { vx: 0.17, from: 1, to: 12, stopOnHit: true }, hits: [7, 10, 13, 16, 19, 22, 25, 28, 31, 36].map((s, i) => ({ s, e: s + 1, dmg: i === 9 ? 84 : 29, box: [0.82, 1.25, 0.76, 0.62], push: 0.015, kd: i === 9 ? 'hard' : 'none', launch: i === 9 ? [0.08, 0.16] : null, fx: i === 9 ? 'rumble' : null })) },
+  wreckingBall: { name: 'Wrecking Ball', anim: 'twinPalm', beh: 'projectile', startup: 12, active: 1, recovery: 38, inv: [1, 12],
+    proj: { f: 12, type: 'wreck', dmg: 62, speed: 0.075, hits: 5, size: [1.0, 1.0], y: 1.2, life: 150, color: '#ff8a2a', hitstun: 26, blockstun: 18, interval: 6 } },
 };
 for (const k in SUPERS) Object.assign(SUPERS[k], { id: k, kind: 'super', posture: 'stand', cost: 100 });
 
@@ -536,6 +556,8 @@ const ULTIMATES = {
     rush: { vx: 0.22, from: 2, to: 14 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.75, 1.25, 0.8, 0.8] }], total: 480 },
   dummyRequiem: { name: 'Wooden Dummy Requiem', anim: 'chainPunch', cine: 'dummy', startup: 8, active: 6, recovery: 34, inv: [1, 15],
     rush: { vx: 0.21, from: 1, to: 12 }, hits: [{ s: 8, e: 13, dmg: 60, box: [0.7, 1.3, 0.72, 0.6] }], total: 480 },
+  demolitionOrder: { name: 'Demolition Order', anim: 'palm', cine: 'demolition', startup: 9, active: 6, recovery: 34, inv: [1, 15],
+    rush: { vx: 0.21, from: 2, to: 14 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.82, 1.25, 0.8, 0.8] }], total: 490 },
   parisFinale: { name: 'Grand Finale Parisien', anim: 'sideKick', cine: 'paris', startup: 9, active: 6, recovery: 34, inv: [1, 15],
     rush: { vx: 0.21, from: 2, to: 14 }, hits: [{ s: 9, e: 15, dmg: 60, box: [0.84, 1.05, 0.72, 0.6] }], total: 480 },
   rattanMonsoon: { name: 'Thousand Rattan Monsoon', anim: 'sinawali', cine: 'rattan', startup: 8, active: 6, recovery: 34, inv: [1, 15],
@@ -610,5 +632,6 @@ const THROW_SCRIPTS = {
   piledriver: { len: 70, hit: 56, keys: [[0, 0.5, 0, 0], [16, 0.25, 0.9, -180], [36, 0.25, 2.4, -180], [56, 0.3, 0.4, -180], [70, 0.6, 0, -270]], atk: ['throwGrab', 'throwSlam'], jump: true, dmg: 230, shake: 16 },
   none: { len: 2, hit: 1, keys: [[0, 0.5, 0, 0], [2, 0.5, 0, 0]], atk: ['throwGrab', 'throwGrab'], dmg: 0 },
   ddt: { len: 46, hit: 32, keys: [[0, 0.5, 0, 0], [12, 0.42, 0.45, -70], [24, 0.38, 1.0, -165], [32, 0.45, 0.08, -180], [46, 0.8, 0, -270]], atk: ['throwGrab', 'throwSlam'], dmg: 180, shake: 10 },
+  takeover: { len: 54, hit: 40, keys: [[0, 0.5, 0, 0], [14, 0.32, 1.25, -90], [28, 0.25, 2.15, -180], [40, 0.95, 0.12, -260], [54, 1.15, 0, -270]], atk: ['throwGrab', 'gavel'], dmg: 200, shake: 14 },   // hoisted overhead like a beam, then brought down in front
   powerbomb: { len: 60, hit: 44, keys: [[0, 0.5, 0, 0], [14, 0.3, 1.1, -110], [30, 0.32, 2.0, -170], [44, 0.62, 0.12, -255], [60, 0.78, 0, -270]], atk: ['throwGrab', 'throwSlam'], dmg: 220, shake: 14 },
 };

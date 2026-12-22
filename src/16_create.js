@@ -53,14 +53,14 @@ const SPECIAL_INPUTS = ['236P', '236K', '214P', '214K', '623P', '623K', '421P', 
 const CMD_INPUTS = ['6MP', '6HP', '6LK', '6MK', '6HK', '4MP', '4HP', '4MK', '4HK'];
 const MODERN_SLOTS = ['N', 'F', 'D', 'B'];
 const ROUTE_TOKENS = ['—', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'cLP', 'cMP', 'cHP', 'cLK', 'cMK', 'cHK', 'jMP', 'jHP', 'jMK', 'jHK', 'CMD', 'SP1', 'SP2', 'SP3', 'SP4', 'SUPER', 'ULT'];
-const THEME_IDS = ['custom', 'hayato', 'volt', 'grimm', 'pim', 'shiki', 'deuce', 'nova', 'bao', 'rook', 'tora', 'iara', 'moth', 'sora', 'dozer', 'echo', 'braxton', 'lin', 'remy', 'tala', 'boss'];
+const THEME_IDS = ['custom', 'hayato', 'volt', 'grimm', 'pim', 'shiki', 'deuce', 'nova', 'bao', 'rook', 'tora', 'iara', 'moth', 'sora', 'dozer', 'echo', 'braxton', 'lin', 'remy', 'tala', 'boss', 'magna'];
 const PART_NAMES = { gi: 'Karate gi', torngi: 'Torn gi', sleevelessgi: 'Sleeveless gi', rolledgi: 'Rolled gi', tshirt: 'T-shirt', sportsbra: 'Sports bra', gipants: 'Gi pants', kenpo: 'Baggy gi pants', tattered: 'Tattered shorts', fightshorts: 'Dragon fight shorts', shinwraps: 'Shin wraps', wild: 'Wild spikes', tousled: 'Tousled crop', warrior: 'Warrior', slash: 'Long slash', zori: 'Wrapped zori', capback: 'Backwards cap', blackbelt: 'Black belt', champ: 'Champion belt',
   snapback: 'Snapback cap', durag: 'Durag', luchamask: 'Lucha mask', buttonup: 'Open shirt', qipao: 'Tang jacket', mesh: 'Mesh top', jersey: 'Jersey', turtleneck: 'Turtleneck', kimono: 'Kimono',
   bomber: 'Bomber jacket', leather: 'Leather jacket', varsity: 'Varsity jacket', haori: 'Haori', puffer: 'Puffer jacket', track: 'Track jacket', baggy: 'Baggy jeans', camo: 'Camo pants', ripped: 'Ripped jeans',
   chainbelt: 'Chain belt', mawashi: 'Mawashi', utility: 'Utility belt', mma: 'MMA gloves', hightops: 'High-tops', combat: 'Combat boots', wrestling: 'Wrestling boots', geta: 'Geta sandals', tabi: 'Tabi',
   headphones: 'Headphones', dogtags: 'Dog tags', spikecollar: 'Spike collar', shoulderpad: 'Shoulder pad', eyeblack: 'Eye black', calavera: 'Calavera', kabuki: 'Kabuki lines', warpaint: 'War paint',
   flannel: 'Flannel shirt', sweater: 'Cable sweater', denim: 'Denim jacket', gakuran: 'Gakuran', parka: 'Fur parka', windbreaker: 'Windbreaker',
-  trackpants: 'Track pants', leatherpants: 'Leather pants', plaidskirt: 'Plaid skirt', slides: 'Slides + socks', skate: 'Skate shoes', bucket: 'Bucket hat', flatcap: 'Flat cap', sticks: 'Rattan sticks', cane: 'Walking cane', boxing: 'Boxing gloves', messy: 'Messy spikes', crop: 'Spiky crop', shaggy: 'Shaggy spikes', hightop: 'Hi-top fade', sidepart: 'Side part', sidetail: 'Side ponytail', twists: 'Sponge twists', fringe: 'Cropped fringe',
+  trackpants: 'Track pants', leatherpants: 'Leather pants', plaidskirt: 'Plaid skirt', slides: 'Slides + socks', skate: 'Skate shoes', bucket: 'Bucket hat', flatcap: 'Flat cap', hardhat: 'Hard hat', sticks: 'Rattan sticks', cane: 'Walking cane', boxing: 'Boxing gloves', messy: 'Messy spikes', crop: 'Spiky crop', shaggy: 'Shaggy spikes', hightop: 'Hi-top fade', sidepart: 'Side part', sidetail: 'Side ponytail', twists: 'Sponge twists', fringe: 'Cropped fringe',
   facialHair: 'Facial hair', spacebuns: 'Space buns', topknot: 'Topknot', fauxhawk: 'Faux-hawk', pompadour: 'Pompadour', cornrows: 'Cornrows', undercut: 'Undercut', hime: 'Hime cut', wolf: 'Wolf cut', curtains: 'Curtain bangs', bob: 'Bob',
   vline: 'V-line', droopy: 'Droopy (tareme)', hooded: 'Hooded', gritted: 'Gritted teeth', grin: 'Big grin', open: 'Battle yell', slit: 'Slit brow', bushy: 'Bushy' };
 /** picking a garment in the editor dresses it in its natural colour (still editable on the COLORS tab) */
@@ -225,7 +225,7 @@ function cafRows(scene) {
       col('WRAPS / TRIM', 'wrap'), col('METAL', 'metal'), col('KI / AURA', 'glow')];
     case 'MOVES': {
       const rows = [
-        choice('FIGHTING STYLE', STYLE_LIST.filter(s => s !== 'boss'), () => b.style, v => { b.style = v; }, { fmt: v => STYLE_NAMES[v] || v, anim: 'idle' }),
+        choice('FIGHTING STYLE', STYLE_LIST.filter(s => !BOSS_STYLES.includes(s)), () => b.style, v => { b.style = v; }, { fmt: v => STYLE_NAMES[v] || v, anim: 'idle' }),
         choice('COMMAND NORMAL', ['none'].concat(CMD_NORMALS), () => (b.cmd[0] || {}).id || 'none', v => { if (v === 'none') b.cmd = []; else b.cmd = [{ input: (b.cmd[0] || {}).input || '6MP', id: v }]; }, { fmt: v => v === 'none' ? '—' : NORMALS[v].name, noRebuild: true, anim: () => b.cmd[0] && { table: 'n', id: b.cmd[0].id } }),
         choice('  CMD INPUT', CMD_INPUTS, () => (b.cmd[0] || {}).input || '6MP', v => { if (b.cmd[0]) b.cmd[0].input = v; }, { fmt: v => inputLabel(v), noRebuild: true }),
       ];

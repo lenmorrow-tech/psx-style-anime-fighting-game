@@ -66,7 +66,7 @@ class Fighter {
     this.hist.length = 0; this.presses.length = 0;
     this.landLag = 0; this.knock = null; this.meterFlash = 0;
     this.stats_parries = 0;
-    this.taunts = 0; this.tauntLen = 0;
+    this.taunts = 0; this.tauntLen = 0; this.tauntV = 0;
   }
   get opp() { return this.B.fighters[1 - this.slot]; }
   get grounded() { return this.y <= 0.0001 && this.vy <= 0; }
@@ -170,7 +170,7 @@ class Fighter {
       }
     }
     // ---- taunt (HP+HK together, or the taunt key / pad SELECT which presses both)
-    if (!this.airborne && recent.HP && recent.HK && (now.HP || now.HK) && !recent.SP) return { type: 'taunt' };
+    if (!this.airborne && recent.HP && recent.HK && (now.HP || now.HK) && !recent.SP) return { type: 'taunt', v: d === 6 || d === 9 ? 1 : d === 4 || d === 7 ? 2 : d <= 3 ? 3 : 0 };
     // ---- throw (LP+LK)
     if (!this.airborne && recent.LP && recent.LK && (now.LP || now.LK)) return { type: 'throw', back: fx === -1 };
     // ---- command normals
@@ -247,7 +247,7 @@ class Fighter {
     }
     if (c.type === 'taunt') {
       if (this.airborne) return false;
-      this.startTaunt(); return true;
+      this.startTaunt(c.v | 0); return true;
     }
     return false;
   }
@@ -413,10 +413,11 @@ class Fighter {
   st_intro() { this.vx = 0; }
   /** Taunt: a style-specific animation and a line in a speech bubble. You can be hit out of it
    *  (as a counter hit); finishing it builds a little meter, less for each taunt in the round. */
-  startTaunt() {
+  startTaunt(v = 0) {
     this.move = null; this.vx = 0; this.taunts++;
-    this.tauntLen = tauntLen(this.style);
-    this.tauntIdx = (this.B.frame + this.slot * 7 + this.taunts * 3) | 0;   // deterministic: lockstep peers agree
+    this.tauntV = clamp(v | 0, 0, 3);   // neutral, forward, back or down: which of the style's four taunts
+    this.tauntLen = tauntLen(this.style, this.tauntV);
+    this.tauntIdx = (this.B.frame + this.slot * 7 + this.taunts * 3 + this.tauntV * 5) | 0;   // deterministic: lockstep peers agree
     this.setState('taunt');
     SFX.play('whoosh', { lvl: 0 });
   }
@@ -470,7 +471,7 @@ class Fighter {
         if (m.mv) for (const [fr, vx] of m.mv) if (f === fr) this.vx = vx * this.facing;
         if (m.kind === 'normal' && m.posture !== 'air' && !m.mv) this.vx = this.push, this.push *= 0.8;
     }
-    if (m.beh === 'projectile' && f === m.proj.f) this.B.spawnProjectile(this, m.proj, m);
+    if ((m.beh === 'projectile' || m.beh === 'pillar') && f === m.proj.f) this.B.spawnProjectile(this, m.proj, m);
     if (m.beh === 'rain' && f >= m.startup && f < m.startup + m.active && (f - m.startup) % Math.floor(m.active / m.proj.count) === 0) this.B.spawnRain(this, m.proj, m);
     if (m.beh === 'cmdgrab' && f >= m.startup && f < m.startup + m.active) this.B.tryCmdGrab(this, m);
     if (m.id === 'throw' && f >= m.startup && f < m.startup + m.active) this.B.tryThrow(this, this.moveInfo.back);
@@ -634,7 +635,7 @@ class Fighter {
       case 'win': P.set(Pose.from(WIN_POSES[S][0], stanceBase(S))); { const b = Math.sin(t * 2); Pose.add(P, 'chest', b * 2, 0, 0); } break;
       case 'lose': P.set(genPose('lie', S, D)); break;
       case 'intro': P.set(Pose.from(INTRO_POSES[S][0], stanceBase(S))); break;
-      case 'taunt': poseTaunt(P, S, this.sf, this.tauntLen || 60); break;
+      case 'taunt': poseTaunt(P, S, this.sf, this.tauntLen || 60, this.tauntV || 0); break;
       case 'cine': if (this.cinePose) P.set(this.cinePose); else P.set(stanceBase(S)); xRot = this.cineRot || 0; break;
       default: P.set(stanceBase(S));
     }

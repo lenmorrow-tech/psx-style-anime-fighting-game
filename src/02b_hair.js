@@ -31,7 +31,7 @@ const HAIR_INFO = {
   shaggy: { line: 'crop', gloss: 'zig' }, fringe: { line: 'crop', gloss: 'zig' }, wild: { line: 'crop', gloss: 'zig' }, tousled: { line: 'mop', gloss: 'soft' }, hightop: { line: 'high', tex: 'shave', shave: true, coil: true }, sidepart: { line: 'std' },
   pixie: { line: 'std' }, sidetail: { line: 'std' }, twists: { line: 'crop', tex: 'curl' },
 };
-const HAT_WEAR = ['capback', 'beanie', 'snapback', 'durag', 'bucket', 'flatcap'];
+const HAT_WEAR = ['capback', 'beanie', 'snapback', 'durag', 'bucket', 'flatcap', 'hardhat'];
 function hairInfo(style) { return HAIR_INFO[style] || { line: 'std' }; }
 /** hairline height (head t) at head angle a (0 = front, +-PI = back) */
 function hairlineFn(key) {
@@ -781,6 +781,23 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
     }
     for (let i = 0; i < 2; i++) for (let j = 0; j < segs; j++) b.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]);
     const bb = new GB(); bb.merge(b); for (let k2 = 1; k2 < bb.p.length; k2 += 3) bb.p[k2] -= 0.006; for (let k2 = 0; k2 < bb.i.length; k2 += 3) { const t = bb.i[k2]; bb.i[k2] = bb.i[k2 + 1]; bb.i[k2 + 1] = t; }
+    g.merge(b); g.merge(bb);
+  }
+  if (hw === 'hardhat') { // construction hard hat: a tall rounded shell with a ridge from front to back, a short rim all round and a deeper peak at the front
+    dome(0.68, 1.15, 1.25, REG.accent, { peak: 0.02, bump: (a, f) => f * 0.05 * Math.max(0, 1 - Math.abs(Math.sin(a)) * 6) });
+    band(0.655, 0.7, 1.16, REG.accent);
+    const segs = 18, b = new GB(), rows = [];
+    for (let i = 0; i <= 1; i++) {
+      const row = [];
+      for (let j = 0; j <= segs; j++) {
+        const a = -Math.PI + j / segs * TAU, p = S(dAT(a, 0.665), 1.16), out = (0.03 + 0.055 * Math.max(0, Math.cos(a)) ** 2) * i;
+        p.add(_HV(Math.sin(a) * out, -0.008 * i, Math.cos(a) * out));
+        row.push(b.v(p.x, p.y, p.z, uvOf(REG.accent, j / segs, 0.1)));
+      }
+      rows.push(row);
+    }
+    for (let j = 0; j < segs; j++) b.quad(rows[0][j], rows[0][j + 1], rows[1][j + 1], rows[1][j]);
+    const bb = new GB(); bb.merge(b); for (let k2 = 1; k2 < bb.p.length; k2 += 3) bb.p[k2] -= 0.008; for (let k2 = 0; k2 < bb.i.length; k2 += 3) { const t = bb.i[k2]; bb.i[k2] = bb.i[k2 + 1]; bb.i[k2 + 1] = t; }
     g.merge(b); g.merge(bb);
   }
   if (hw === 'durag') {
