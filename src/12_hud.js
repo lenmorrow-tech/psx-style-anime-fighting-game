@@ -123,7 +123,10 @@ class HUD {
       // name + rounds
       const nx = L ? bx + 4 : bx + bw - 4;
       inkText(ctx, f.def.name, nx, by + bh + 16, 13, '#ffffff', L ? 'left' : 'right');
-      if (f.isCPU && !B.training) inkText(ctx, 'CPU', L ? nx + ctx.measureText(f.def.name).width + 26 : nx - 70, by + bh + 16, 9, '#ff9a9a', L ? 'left' : 'right');
+      if (f.isCPU && !B.training) {
+        ctx.save(); ctx.font = 'italic 900 13px Impact, "Arial Black", sans-serif'; const nw = ctx.measureText(f.def.name).width; ctx.restore();
+        inkText(ctx, 'CPU', L ? nx + nw + 8 : nx - nw - 8, by + bh + 16, 9, '#ff9a9a', L ? 'left' : 'right');
+      }
       for (let i = 0; i < B.roundsToWin; i++) {
         const rx = L ? bx + bw - 10 - i * 16 : bx + 10 + i * 16, ry = by + bh + 17;
         ctx.save(); ctx.translate(rx, ry); ctx.rotate(B.t * 0.5);

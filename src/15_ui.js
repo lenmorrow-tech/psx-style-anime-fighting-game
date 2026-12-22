@@ -279,7 +279,7 @@ class TitleScene {
 
 /* ------------------------------------------------------------ main menu */
 const MAIN_ITEMS = [
-  { id: 'arcade', label: 'ARCADE', desc: 'Fight through the underground ladder and face the Black Sun.' },
+  { id: 'arcade', label: 'ARCADE', desc: '10 levels: rivals, a bonus round, your shadow, the Enforcer and the Black Sun. No continues = secret level.' },
   { id: 'survival', label: 'SURVIVAL', desc: 'Endless fights. Health carries over with a small heal. How long can you last?' },
   { id: 'timeattack', label: 'TIME ATTACK', desc: 'Six one-round fights against the clock. Losing costs a 10 second penalty.' },
   { id: 'team', label: 'TEAM BATTLE', desc: 'Pick three fighters. 3 vs 3 elimination: the winner stays in with their health.' },
@@ -922,42 +922,180 @@ const endingFor = d => ENDINGS[d.id] || { title: 'A NEW LEGEND', beats: [
   `${d.full || d.name} stands over the fallen Black Sun. Nobody built in a lab was supposed to make it this far.`,
   'By morning the word has spread through every alley, rooftop and rail yard in the city: the underground has a new king, and nobody had ever seen them fight before tonight.',
   '"Remember the name."'] };
+const RIVALS = {
+  hayato: 'shiki', shiki: 'hayato', volt: 'deuce', deuce: 'volt', grimm: 'dozer', dozer: 'grimm', pim: 'moth', moth: 'pim',
+  nova: 'sora', sora: 'nova', bao: 'lin', lin: 'bao', rook: 'braxton', braxton: 'rook', tora: 'tala', tala: 'tora',
+  iara: 'remy', remy: 'iara', echo: 'hayato',
+};
+const SHADOW_PAL = { skin: '#2a2238', hair: '#0b0710', eye: '#ff2a4a', primary: '#1a1424', secondary: '#120e1a', accent: '#7a3aff', outer: '#1a1424', metal: '#3a3050', glow: '#7a3aff', wrap: '#2a2238' };
+/** a variant of a fighter: an extra palette slot so its portrait and model cache keys never collide with the original */
+function variantDef(def, o) {
+  const d = Object.assign({}, def, o.def || {});
+  if (o.palette) d.palettes = def.palettes.concat([o.palette]);
+  return d;
+}
+const ARCADE_KINDS = {
+  fight: { tag: 'STREET FIGHT', col: '#ffffff', rule: 'Win the match to climb.' },
+  rival: { tag: 'RIVAL MATCH', col: '#ff3fa4', rule: 'Someone with history. They have been waiting for this one.' },
+  clock: { tag: 'BONUS: BEAT THE CLOCK', col: '#5affff', rule: 'One round, 30 seconds. K.O. them in time for a big bonus. Losing costs nothing.' },
+  shadow: { tag: 'SHADOW SELF', col: '#a07aff', rule: 'The Black Sun casts your shadow. It knows every move you know.' },
+  double: { tag: 'DOUBLE TROUBLE', col: '#ffd23a', rule: 'Two fighters back to back, one round each. Your health carries over.' },
+  enforcer: { tag: 'THE ENFORCER', col: '#ff7a1a', rule: "The Black Sun's right hand. Tougher, meaner, more health." },
+  boss: { tag: 'FINAL BOSS', col: '#ff2a4a', rule: 'Vanta, the Black Sun. Everything you have.' },
+  secret: { tag: 'SECRET: BLACK SUN UNBOUND', col: '#ff2a4a', rule: 'No continues used. The Black Sun rises again, stronger. End it for good.' },
+};
+/* ------------------------------------------------------------ arcade: ten levels and a secret one */
 class ArcadeRun {
   constructor(p1) {
-    this.p1 = p1; this.idx = 0; this.continues = 0;
-    const pool = ROSTER.filter(d => !d.boss && d.id !== p1.def.id);
-    for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    this.ladder = pool.slice(0, 5);
-    if (!p1.def.boss) this.ladder.push(ROSTER_BY_ID.vanta); else this.ladder.push(ROSTER_BY_ID.hayato);
-    // every other fight travels somewhere new, so the whole city shows up on a run
-    const away = STAGE_LIST.filter(s => s !== 'eclipse');
-    this.stages = this.ladder.map((d, i) => d.boss ? 'eclipse' : (i % 2 ? away[(Math.random() * away.length) | 0] : d.stage || 'alley'));
-    this.score = 0;
+    this.p1 = p1; this.idx = 0; this.continues = 0; this.score = 0; this.sub = 0; this.carryHp = null;
+    const me = p1.def, pickBoss = !!me.boss;
+    const free = shuffled(ROSTER.filter(d => !d.boss && d.id !== me.id));
+    const take = id => { const i = free.findIndex(d => d.id === id); return i >= 0 ? free.splice(i, 1)[0] : null; };
+    const rival = take(RIVALS[me.id]) || free.splice(hashStr(me.id || 'x') % free.length, 1)[0];
+    const enforcer = take('braxton') || take('dozer') || take('grimm') || free.pop();
+    const reg = () => free.pop();
+    const away = STAGE_LIST.filter(s => s !== 'eclipse'), rs = () => away[(Math.random() * away.length) | 0];
+    const boss = pickBoss ? ROSTER_BY_ID.hayato : ROSTER_BY_ID.vanta;
+    const shadow = variantDef(me, { def: { name: 'SHADOW ' + me.name, title: 'Your Shadow', aura: '#7a3aff', quotes: ['...', 'I am every bad habit you have.', 'Look closer.'] }, palette: SHADOW_PAL });
+    const L = (kind, opps, stage, extra) => Object.assign({ kind, opps, stage: stage || opps[0].stage || 'alley' }, extra || {});
+    const r1 = reg(), r2 = reg(), r3 = reg(), r4 = reg(), r5 = reg(), d1 = reg(), d2 = reg();
+    this.levels = [
+      L('fight', [r1], r1.stage), L('fight', [r2], rs()), L('fight', [r3], r3.stage),
+      L('rival', [rival], rival.stage),
+      L('clock', [r4], rs(), { rounds: 1, timer: 30, hpMul: 0.75 }),
+      L('fight', [r5], rs()),
+      L('shadow', [shadow], 'eclipse', { pal: shadow.palettes.length - 1 }),
+      L('double', [d1, d2], rs(), { rounds: 1 }),
+      L('enforcer', [variantDef(enforcer, { def: { title: 'The Enforcer', aura: '#ff7a1a' } })], enforcer.stage, { hpMul: 1.3, bump: 1 }),
+      L('boss', [boss], 'eclipse', { bossAI: true }),
+    ];
+    this.secret = L('secret', [variantDef(boss, { def: { name: boss.name, title: 'Black Sun Unbound' } })], 'eclipse', { bossAI: true, hpMul: 1.35, bump: 2 });
+    this.ladder = this.levels.map(l => l.opps[l.opps.length - 1]);   // the ending reads the last rung as the fallen boss
   }
+  level(i = this.idx) { return i < this.levels.length ? this.levels[i] : this.secret; }
+  get total() { return this.levels.length; }
   cfgFor(i) {
-    const opp = this.ladder[i], boss = !!opp.boss;
-    const stage = boss ? 'eclipse' : (this.stages && this.stages[i]) || opp.stage || 'alley';
-    const pal = opp.id === this.p1.def.id && this.p1.palette === 0 ? 1 : 0;
-    return {
-      mode: 'arcade', stage,
-      p1: { def: this.p1.def, costume: this.p1.costume, palette: this.p1.palette, modern: this.p1.modern, cpu: false },
-      p2: { def: opp, costume: 0, palette: pal, cpu: true, level: clamp(Options.difficulty - 1 + Math.floor(i / 2), 1, 8), bossAI: boss },
-      music: STAGES[stage].music,
+    const lv = this.level(i), opp = lv.opps[this.sub], boss = !!opp.boss || lv.bossAI;
+    const stage = lv.stage;
+    const pal = lv.pal != null ? lv.pal : opp.id === this.p1.def.id && this.p1.palette === 0 ? 1 : 0;
+    const lvl = clamp(Options.difficulty - 1 + Math.floor(Math.min(i, 9) * 0.4) + (lv.bump || 0), 1, 8);
+    const cfg = {
+      mode: 'arcade', stage, rounds: lv.rounds, timer: lv.timer,
+      p1: p1Cfg(this.p1, lv.kind === 'double' && this.sub > 0 && this.carryHp != null ? { startHp: this.carryHp } : {}),
+      p2: { def: opp, costume: 0, palette: pal, cpu: true, level: lv.kind === 'clock' ? clamp(Options.difficulty - 1, 1, 8) : lvl, bossAI: boss, hpMul: lv.hpMul },
+      music: boss ? 'boss' : STAGES[stage].music,
     };
+    if (lv.kind === 'clock') cfg.hudExtra = ctx => hudBadge(ctx, 'BONUS', 'BEAT THE CLOCK', '#5affff');
+    if (lv.kind === 'double') { const n = this.sub + 1; cfg.hudExtra = ctx => hudBadge(ctx, 'DOUBLE TROUBLE', n + ' / 2', '#ffd23a'); }
+    if (lv.kind === 'secret') cfg.hudExtra = ctx => hudBadge(ctx, 'SECRET', 'UNBOUND', '#ff2a4a');
+    return cfg;
   }
+  /** the ladder map, then the VS screen (and the warning for bosses), then the fight */
   next() {
-    const i = this.idx, cfg = this.cfgFor(i), boss = !!this.ladder[i].boss;
+    const i = this.idx, lv = this.level(i), cfg = this.cfgFor(i), boss = lv.kind === 'boss' || lv.kind === 'secret';
     const fight = () => new BattleScene(cfg, res => this.onResult(res));
-    const vs = () => new VSScene(cfg, { label: 'MATCH ' + (i + 1) + ' / ' + this.ladder.length, next: fight });
-    return boss ? new WarningScene(this.ladder[i], vs) : vs();
+    const label = (i < this.total ? 'LEVEL ' + (i + 1) + ' / ' + this.total : 'SECRET LEVEL') + ' • ' + ARCADE_KINDS[lv.kind].tag + (lv.kind === 'double' ? ' ' + (this.sub + 1) + '/2' : '');
+    const vs = () => new VSScene(cfg, { label, next: fight });
+    const go = () => boss ? new WarningScene(lv.opps[0], vs, lv.kind === 'secret') : vs();
+    return this.sub > 0 ? go() : new ArcadeMapScene(this, go);
   }
   onResult(res) {
-    if (res.winner === 0) {
-      this.score += 10000 + (res.perfect ? 5000 : 0) + res.stats.maxCombo[0] * 500;
-      this.idx++;
-      if (this.idx >= this.ladder.length) Game.go(new EndingScene(this));
-      else Game.go(this.next());
-    } else Game.go(new ContinueScene(this));
+    const lv = this.level(), won = res.winner === 0;
+    if (lv.kind === 'clock') {   // bonus level: a K.O. in time pays out, anything else just moves on
+      const ko = won && res.hp[1] <= 0;
+      if (ko) this.score += 20000 + Math.max(0, 1800 - res.fightFrames) * 10;
+      this.lastBonus = ko ? 'BONUS CLEAR' : 'BONUS MISSED';
+      return this.advance();
+    }
+    if (!won) { this.sub = 0; this.carryHp = null; Game.go(new ContinueScene(this)); return; }
+    this.score += 10000 + (res.perfect ? 5000 : 0) + res.stats.maxCombo[0] * 500 + (lv.kind === 'secret' ? 50000 : lv.kind === 'boss' ? 20000 : 0);
+    if (lv.kind === 'double' && this.sub === 0) { this.sub = 1; this.carryHp = Math.min(res.maxHp[0], res.hp[0] + 120); Game.go(this.next()); return; }
+    this.advance();
+  }
+  advance() {
+    this.sub = 0; this.carryHp = null; this.idx++;
+    if (this.idx === this.total && this.continues === 0) { this.secretOpen = true; Game.go(this.next()); return; }
+    if (this.idx >= this.total) { Game.go(new EndingScene(this)); return; }
+    Game.go(this.next());
+  }
+}
+/** Between fights: the climb so far as a subway-style line of rungs, and a card for the next one. */
+class ArcadeMapScene {
+  constructor(run, next) { this.run = run; this.nextFn = next; this.t = 0; }
+  enter() { Music.play('select'); if (this.run.idx > 0) SFX.play('select'); }
+  nodes() {
+    // rows wind upward: 1-4 left to right, 5-8 right to left, 9, 10 and the secret rung on top
+    return [[58, 300], [138, 300], [218, 300], [298, 300], [318, 216], [238, 216], [158, 216], [78, 216], [118, 130], [228, 124], [338, 124]];
+  }
+  update(ev) {
+    this.t++;
+    if (this.t > 20 && (ev.any.confirm || ev.any.start || ev.mouse.click) || this.t > 420) { SFX.play('confirm'); Game.go(this.nextFn()); }
+  }
+  portrait(ctx, def, pal, x, y, s, o = {}) {
+    const key = def.id + ':0:' + pal;
+    const por = getPortrait(key, fighterLook(def, 0, pal), 64, o.expr || 'neutral', 0, def.color);
+    ctx.fillStyle = '#0b0710'; ctx.fillRect(x - s / 2 - 2, y - s / 2 - 2, s + 4, s + 4);
+    ctx.drawImage(por, x - s / 2, y - s / 2, s, s);
+  }
+  render(time) {
+    const ctx = R.fgCtx, run = this.run, t = this.t, N = this.nodes(), cur = run.idx;
+    ctx.clearRect(0, 0, UI_W, UI_H);
+    drawWallBG(R.bgCtx, t / 60, 'rgba(10,6,16,0.62)');
+    drawGraffiti(ctx, 'THE CLIMB', 120, 32, 30, { fill: ['#ffffff', '#ffe14a', '#ff7a1a'], drips: true });
+    inkText(ctx, 'SCORE ' + run.score + '   CONTINUES ' + run.continues, 236, 60, 9, '#ffd23a', 'left', { lw: 2 });
+    if (run.lastBonus) inkText(ctx, run.lastBonus, 236, 46, 9, run.lastBonus === 'BONUS CLEAR' ? '#5affff' : '#9a9ab0', 'left', { lw: 2 });
+    // the line
+    const shown = run.secretOpen ? N.length : N.length - 1;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [w, col] of [[11, '#0b0710'], [6, '#3a3050']]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+      N.slice(0, N.length).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+    }
+    ctx.strokeStyle = '#ff3fa4'; ctx.lineWidth = 6; ctx.beginPath();   // the part already climbed
+    N.slice(0, cur + 1).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+    // rungs
+    for (let i = 0; i < N.length; i++) {
+      const [x, y] = N[i], lv = run.level(i), K = ARCADE_KINDS[lv.kind], big = lv.kind === 'boss' || lv.kind === 'secret';
+      const s = big ? 46 : 36, done = i < cur, here = i === cur;
+      if (i >= shown) {   // the secret rung stays locked until earned
+        ctx.fillStyle = '#0b0710'; ctx.fillRect(x - 22, y - 22, 44, 44); ctx.fillStyle = '#1a1424'; ctx.fillRect(x - 20, y - 20, 40, 40);
+        drawGraffiti(ctx, '?', x, y, 26, { fill: ['#5a5468', '#3a3050'], drips: false });
+        inkText(ctx, 'NO CONTINUES', x, y - 29, 6, '#7a7490', 'center', { lw: 2, italic: false });
+        continue;
+      }
+      if (lv.kind === 'double') { this.portrait(ctx, lv.opps[0], 0, x - 7, y - 5, 28); this.portrait(ctx, lv.opps[1], 0, x + 7, y + 5, 28); }
+      else this.portrait(ctx, lv.opps[0], lv.pal || 0, x, y, s, { expr: here ? 'shout' : 'neutral' });
+      if (lv.kind === 'clock') { ctx.fillStyle = '#0b0710'; ctx.beginPath(); ctx.arc(x + 15, y - 15, 9, 0, TAU); ctx.fill(); inkText(ctx, '30', x + 15, y - 15, 8, '#5affff', 'center', { lw: 0 }); }
+      if (done) {
+        ctx.fillStyle = 'rgba(11,7,16,0.6)'; ctx.fillRect(x - s / 2, y - s / 2, s, s);
+        ctx.strokeStyle = '#ff2a4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - s / 2 + 5, y - s / 2 + 5); ctx.lineTo(x + s / 2 - 5, y + s / 2 - 5); ctx.moveTo(x + s / 2 - 5, y - s / 2 + 5); ctx.lineTo(x - s / 2 + 5, y + s / 2 - 5); ctx.stroke();
+      }
+      if (here) { const p = (Math.sin(t * 0.15) + 1) / 2; ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = 2 + p * 2; ctx.strokeRect(x - s / 2 - 4, y - s / 2 - 4, s + 8, s + 8); }
+      inkText(ctx, i < 10 ? String(i + 1) : 'S', x - s / 2 - 1, y - s / 2 - 1, 8, here ? '#ffd23a' : '#ffffff', 'center', { lw: 2 });
+      if (lv.kind !== 'fight') inkText(ctx, K.tag.replace('BONUS: ', '').replace('SECRET: ', ''), x, y + s / 2 + 9, 6, K.col, 'center', { lw: 2, italic: false });
+    }
+    // you are here
+    // you are here: riding the line just before the current stop (rows 5-8 run right to left)
+    const ci = Math.min(cur, N.length - 1), [nx, hy] = N[ci], cs = ci >= 9 ? 46 : 36, side = ci >= 4 && ci <= 7 ? 1 : -1;
+    const hx = nx + side * (cs / 2 + 19), bob = Math.sin(t * 0.12) * 2;
+    const p = run.p1; this.portrait(ctx, p.def, p.palette, hx, hy + 4 + bob, 22);
+    UI.plate(ctx, hx - 13, hy - 16 + bob, 26, 9, '#ff3a3a', { slant: 3 }); inkText(ctx, 'YOU', hx, hy - 12 + bob, 6, '#ffffff', 'center', { lw: 0 });
+    // next fight card
+    const lv = run.level(), K = ARCADE_KINDS[lv.kind], opp = lv.opps[0];
+    UI.plate(ctx, 388, 80, 240, 220, 'rgba(11,7,16,0.9)', { slant: 10 });
+    inkText(ctx, cur < run.total ? 'LEVEL ' + (cur + 1) + ' / ' + run.total : 'SECRET LEVEL', 508, 96, 10, '#9a9ab0', 'center', { lw: 2 });
+    drawGraffiti(ctx, K.tag.replace('BONUS: ', '').replace('SECRET: ', ''), 508, 118, K.tag.length > 16 ? 15 : 19, { fill: ['#ffffff', K.col], drips: false });
+    if (lv.kind === 'double') { this.portrait(ctx, lv.opps[0], 0, 468, 176, 62); this.portrait(ctx, lv.opps[1], 0, 548, 176, 62); }
+    else this.portrait(ctx, opp, lv.pal || 0, 508, 176, 72, { expr: 'shout' });
+    const names = lv.opps.map(d => d.name).join(' + ');
+    inkText(ctx, names, 508, 224, names.length > 16 ? 11 : 14, opp.color || '#ffffff', 'center', { lw: 3 });
+    inkText(ctx, STAGES[lv.stage].name, 508, 240, 8, '#ffd23a', 'center', { lw: 2 });
+    ctx.font = '700 8px Verdana, sans-serif'; ctx.fillStyle = '#d0d0e0'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    wrapText(ctx, K.rule, 404, 256, 210, 10);
+    if (lv.kind === 'rival' && opp.quotes && opp.quotes.length) inkText(ctx, '"' + opp.quotes[0] + '"', 508, 290, 7, '#ff9adf', 'center', { lw: 2 });
+    const pulse = (Math.sin(t * 0.2) + 1) / 2;
+    inkText(ctx, 'CONFIRM ▶ FIGHT', 508, 316, 11, pulse > 0.5 ? '#ffffff' : '#ffd23a', 'center', { lw: 3 });
+    R.frame(null, null, time);
   }
 }
 /* ------------------------------------------------------------ run modes: survival, time attack, team battle */
@@ -1147,11 +1285,11 @@ class RunResultScene {
   }
 }
 class WarningScene {
-  constructor(boss, next) { this.boss = boss; this.nextFn = next; this.t = 0; }
+  constructor(boss, next, again) { this.boss = boss; this.nextFn = next; this.t = 0; this.again = !!again; }
   enter() { Music.stop(0.3); SFX.play('aura'); }
   update(ev) {
     this.t++;
-    if (this.t === 30) Announcer.say('Warning. The Black Sun approaches.', { pitch: 0.3 });
+    if (this.t === 30) Announcer.say(this.again ? 'Warning. The Black Sun rises again.' : 'Warning. The Black Sun approaches.', { pitch: 0.3 });
     if (this.t % 40 === 1) SFX.play('aura');
     if (this.t > 240 || (this.t > 60 && (ev.any.confirm || ev.mouse.click))) Game.go(this.nextFn());
   }
@@ -1172,7 +1310,7 @@ class WarningScene {
     ctx.globalAlpha = clamp((t - 20) / 30, 0, 1);
     ctx.drawImage(por, 230, 84, 180, 180);
     ctx.globalAlpha = 1;
-    drawGraffiti(ctx, 'HERE COMES', 320, 120, 26, { fill: ['#ffffff', '#ff2a4a'], drips: false }, 1, clamp((t - 40) / 20, 0, 1));
+    drawGraffiti(ctx, this.again ? 'IT RISES AGAIN' : 'HERE COMES', 320, 120, 26, { fill: ['#ffffff', '#ff2a4a'], drips: false }, 1, clamp((t - 40) / 20, 0, 1));
     drawGraffiti(ctx, 'THE BLACK SUN', 320, 250, 40, { fill: ['#ffffff', '#ff2a4a', '#5a0010'], glow: '#ff2a4a', drips: true }, 1, clamp((t - 60) / 20, 0, 1));
     R.frame(null, null, time);
   }
