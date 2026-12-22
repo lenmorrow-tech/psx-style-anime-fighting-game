@@ -56,7 +56,7 @@ Object.assign(Battle.prototype, {
     if (d.ko) return false;
     if (d.parryAir > 0 && d.state === 'jump') return true;
     if (d.airborne) return false;
-    const okState = STATES_ACTIONABLE[d.state] || d.state === 'block' || d.state === 'parry' || (d.state === 'attack' && d.mf < 2) || d.state === 'land';
+    const okState = STATES_ACTIONABLE[d.state] || d.state === 'block' || d.state === 'parry' || (d.state === 'attack' && d.mf < 2) || d.state === 'land' || d.state === 'taunt';
     if (!okState) return false;
     if (lvl === 'low') return d.parryLo > 0;
     return d.parryHi > 0;
@@ -137,7 +137,8 @@ Object.assign(Battle.prototype, {
       return 'block';
     }
     // ---- HIT
-    const counter = d.state === 'attack' && d.move && d.mf <= d.move.startup + d.move.active && d.move.kind !== 'throw';
+    // hitting someone mid-taunt always counts as a counter hit
+    const counter = (d.state === 'attack' && d.move && d.mf <= d.move.startup + d.move.active && d.move.kind !== 'throw') || d.state === 'taunt';
     const inCombo = d.state === 'hit' || d.state === 'air' || d.state === 'dizzy';
     if (inCombo) d.combo++; else { d.combo = 1; d.comboDmg = 0; d.juggle = 0; }
     this.logCombo(att, inCombo, proj);

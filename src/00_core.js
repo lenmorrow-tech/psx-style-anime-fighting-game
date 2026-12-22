@@ -87,12 +87,12 @@ const Store = {
 /* -------------------------------------------------------------- options */
 const DEFAULT_KEYS = {
   p1: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', LP: 'KeyU', MP: 'KeyI', HP: 'KeyO',
-        LK: 'KeyJ', MK: 'KeyK', HK: 'KeyL', SP: 'Space', START: 'Enter' },
+        LK: 'KeyJ', MK: 'KeyK', HK: 'KeyL', SP: 'Space', START: 'Enter', TAUNT: 'KeyT' },
   p2: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', LP: 'Numpad7', MP: 'Numpad8',
-        HP: 'Numpad9', LK: 'Numpad4', MK: 'Numpad5', HK: 'Numpad6', SP: 'Numpad0', START: 'NumpadEnter' }
+        HP: 'Numpad9', LK: 'Numpad4', MK: 'Numpad5', HK: 'Numpad6', SP: 'Numpad0', START: 'NumpadEnter', TAUNT: 'NumpadDecimal' }
 };
 /* laptop-friendly secondary bindings for player 2 (always active) */
-const ALT_KEYS_P2 = { LP: 'Insert', MP: 'Home', HP: 'PageUp', LK: 'Delete', MK: 'End', HK: 'PageDown', SP: 'ShiftRight' };
+const ALT_KEYS_P2 = { LP: 'Insert', MP: 'Home', HP: 'PageUp', LK: 'Delete', MK: 'End', HK: 'PageDown', SP: 'ShiftRight', TAUNT: 'Backslash' };
 
 const Options = Object.assign({
   difficulty: 4,          // 1..8
@@ -111,6 +111,8 @@ const Options = Object.assign({
   showInputs: false,
 }, Store.get('options', {}));
 if (!Options.keys || !Options.keys.p1) Options.keys = JSON.parse(JSON.stringify(DEFAULT_KEYS));
+// bindings added in later versions (e.g. TAUNT) fill in for players with older saved keys
+for (const p of ['p1', 'p2']) { Options.keys[p] = Options.keys[p] || {}; for (const k in DEFAULT_KEYS[p]) if (!Options.keys[p][k]) Options.keys[p][k] = DEFAULT_KEYS[p][k]; }
 function saveOptions() { Store.set('options', Options); }
 
 /* ================================================================ INPUT */
@@ -144,7 +146,7 @@ const Keys = {
 };
 
 /* Gamepads: standard mapping. Face/shoulder layout mirrors a 6-button arcade stick. */
-const PAD_MAP = { LP: 2, MP: 3, HP: 5, LK: 0, MK: 1, HK: 7, SP: 4, START: 9, SELECT: 8 };
+const PAD_MAP = { LP: 2, MP: 3, HP: 5, LK: 0, MK: 1, HK: 7, SP: 4, START: 9, SELECT: 8 };   // SELECT / View = taunt
 const Pads = {
   state: [],
   poll() {
@@ -164,7 +166,8 @@ function sampleDevice(slot, opts = {}) {
   const btn = {};
   for (const b of BUTTONS) btn[b] = Keys.held(km[b]);
   btn.START = Keys.held(km.START);
-  if (slot === 1) for (const b in ALT_KEYS_P2) if (Keys.held(ALT_KEYS_P2[b])) btn[b] = true;
+  let taunt = Keys.held(km.TAUNT);
+  if (slot === 1) { for (const b of BUTTONS) if (Keys.held(ALT_KEYS_P2[b])) btn[b] = true; taunt = taunt || Keys.held(ALT_KEYS_P2.TAUNT); }
   if (opts.merged) { // single human: let arrows also drive player 1
     const k2 = Options.keys.p2;
     l = l || Keys.held(k2.left); r = r || Keys.held(k2.right); u = u || Keys.held(k2.up); d = d || Keys.held(k2.down);
@@ -176,7 +179,10 @@ function sampleDevice(slot, opts = {}) {
     u = u || ay < -0.5 || Pads.btn(gp, 12); d = d || ay > 0.5 || Pads.btn(gp, 13);
     for (const b of BUTTONS) btn[b] = btn[b] || Pads.btn(gp, PAD_MAP[b]);
     btn.START = btn.START || Pads.btn(gp, PAD_MAP.START);
+    taunt = taunt || Pads.btn(gp, PAD_MAP.SELECT);
   }
+  // the taunt key is a shortcut for the HP+HK chord, so online inputs keep their 7-button encoding
+  if (taunt) { btn.HP = true; btn.HK = true; }
   const x = (r ? 1 : 0) - (l ? 1 : 0);
   const y = (u ? 1 : 0) - (d ? 1 : 0);
   return { x, y, btn };

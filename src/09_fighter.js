@@ -66,6 +66,7 @@ class Fighter {
     this.hist.length = 0; this.presses.length = 0;
     this.landLag = 0; this.knock = null; this.meterFlash = 0;
     this.stats_parries = 0;
+    this.taunts = 0; this.tauntLen = 0;
   }
   get opp() { return this.B.fighters[1 - this.slot]; }
   get grounded() { return this.y <= 0.0001 && this.vy <= 0; }
@@ -168,6 +169,8 @@ class Fighter {
         return { type: 'special', id: s.id, str };
       }
     }
+    // ---- taunt (HP+HK together, or the taunt key / pad SELECT which presses both)
+    if (!this.airborne && recent.HP && recent.HK && (now.HP || now.HK) && !recent.SP) return { type: 'taunt' };
     // ---- throw (LP+LK)
     if (!this.airborne && recent.LP && recent.LK && (now.LP || now.LK)) return { type: 'throw', back: fx === -1 };
     // ---- command normals
@@ -242,6 +245,10 @@ class Fighter {
     if (c.type === 'throw') {
       this.startMove(THROW_MOVE, { back: c.back }); return true;
     }
+    if (c.type === 'taunt') {
+      if (this.airborne) return false;
+      this.startTaunt(); return true;
+    }
     return false;
   }
   /** can the current attack be canceled into command c? */
@@ -296,7 +303,7 @@ class Fighter {
     const st = this.state;
     if (STATES_ACTIONABLE[st] || (st === 'land' && this.sf > 2 && this.landLag <= 0) || (st === 'dashF' && this.sf > 10) || (st === 'getup' && this.sf >= this.getupLen)) {
       if (c.type === 'normal' && this.airborne) return false;
-      if (c.type === 'throw' && !this.grounded) return false;
+      if ((c.type === 'throw' || c.type === 'taunt') && !this.grounded) return false;
       this.faceOpp();
       return this.doCommand(c);
     }
@@ -306,7 +313,7 @@ class Fighter {
       return false;
     }
     // 2-frame leniency: plinked buttons upgrade a just-started move into a throw / EX / special
-    if (st === 'attack' && this.mf <= 2 && this.move && !this.hitConfirm && (c.type === 'throw' && this.move.kind === 'normal' || c.type === 'special' && (this.move.kind === 'normal' || (c.str === 'EX' && this.move.id === c.id && this.move.strength !== 'EX')))) {
+    if (st === 'attack' && this.mf <= 2 && this.move && !this.hitConfirm && ((c.type === 'throw' || c.type === 'taunt') && this.move.kind === 'normal' || c.type === 'special' && (this.move.kind === 'normal' || (c.str === 'EX' && this.move.id === c.id && this.move.strength !== 'EX')))) {
       return this.doCommand(c);
     }
     if (st === 'attack' && this.canCancelInto(c)) {
@@ -404,7 +411,29 @@ class Fighter {
   st_win() { this.vx = 0; }
   st_lose() { this.vx = 0; }
   st_intro() { this.vx = 0; }
-  st_taunt() { this.vx = 0; if (this.sf > 60) this.setState('idle'); }
+  /** Taunt: a style-specific animation and a line in a speech bubble. You can be hit out of it
+   *  (as a counter hit); finishing it builds a little meter, less for each taunt in the round. */
+  startTaunt() {
+    this.move = null; this.vx = 0; this.taunts++;
+    this.tauntLen = tauntLen(this.style);
+    this.tauntIdx = (this.B.frame + this.slot * 7 + this.taunts * 3) | 0;   // deterministic: lockstep peers agree
+    this.setState('taunt');
+    SFX.play('whoosh', { lvl: 0 });
+  }
+  st_taunt() {
+    this.vx = 0;
+    const len = this.tauntLen || 60;
+    if (this.sf === 10) {
+      const lines = tauntLines(this.def), line = lines[this.tauntIdx % lines.length];
+      if (this.B.speech) this.B.speech(this, line, len + 30);
+      SFX.play('cheer', { v: 0.45 });
+    }
+    if (this.sf === Math.round(len * 0.75)) {
+      const gain = [24, 12, 6][this.taunts - 1] || 0;
+      if (gain) { this.meter = Math.min(METER_MAX, this.meter + gain); this.meterFlash = 10; }
+    }
+    if (this.sf >= len) this.setState('idle');
+  }
   st_attack(inp) {
     const m = this.move;
     this.mf++;
@@ -605,7 +634,7 @@ class Fighter {
       case 'win': P.set(Pose.from(WIN_POSES[S][0], stanceBase(S))); { const b = Math.sin(t * 2); Pose.add(P, 'chest', b * 2, 0, 0); } break;
       case 'lose': P.set(genPose('lie', S, D)); break;
       case 'intro': P.set(Pose.from(INTRO_POSES[S][0], stanceBase(S))); break;
-      case 'taunt': P.set(genPose('taunt', S, D)); Pose.add(P, 'lFore', Math.sin(t * 10) * 20, 0, 0); break;
+      case 'taunt': poseTaunt(P, S, this.sf, this.tauntLen || 60); break;
       case 'cine': if (this.cinePose) P.set(this.cinePose); else P.set(stanceBase(S)); xRot = this.cineRot || 0; break;
       default: P.set(stanceBase(S));
     }

@@ -79,6 +79,7 @@ class Battle {
     this.fx = new FX(this.scene);
     this.projectiles = [];
     this.frame = 0; this.t = 0;
+    this.bubbles = [null, null];   // taunt speech bubbles, one per fighter
     this.fighters = [];
     for (let i = 0; i < 2; i++) {
       const pc = cfg['p' + (i + 1)];
@@ -141,7 +142,17 @@ class Battle {
     this.round++;
     this.placeFighters();
     for (const f of this.fighters) { f.setState('idle'); f.updateDamageLevel(); }
+    this.bubbles = [null, null];
     this.phase = 'call'; this.pf = 0; this.inputLocked = true;
+  }
+  /** a fighter's speech bubble (taunt lines); cosmetic only */
+  speech(f, text, len = 90) { this.bubbles[f.slot] = { text, f: 0, len }; }
+  tickBubbles() {
+    for (let i = 0; i < 2; i++) {
+      const b = this.bubbles[i], fi = this.fighters[i]; if (!b) continue;
+      if (fi && (fi.state === 'hit' || fi.state === 'air' || fi.state === 'down' || fi.state === 'thrown' || fi.ko) && b.f < b.len - 8) b.f = b.len - 8;   // a hit cuts them off
+      if (++b.f >= b.len) this.bubbles[i] = null;
+    }
   }
   say(text, big = true, o = {}) {
     this.announce = Object.assign({ text, f: 0, len: o.len || 70, big, color: o.color }, o);
@@ -279,6 +290,7 @@ class Battle {
     if (this.cutin) { if (++this.cutin.f > this.cutin.len) this.cutin = null; }
     if (this.announce && ++this.announce.f > this.announce.len) this.announce = null;
     this.fx.update();
+    this.tickBubbles();
     this.stage.update(this.t);
     this.updateCamera();
     if (this.shakeAmt > 0) this.shakeAmt *= 0.86;

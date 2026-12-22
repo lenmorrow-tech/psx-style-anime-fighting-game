@@ -1,6 +1,8 @@
 # Builds the game and puts it on GitHub Pages, so anyone can play it (and play online) in any browser.
 # Needs Pages turned on once: repository Settings > Pages > Source: "GitHub Actions".
 # Until then this only builds, and says so in the run summary.
+# Every run also keeps a "concrete-kings-web" download (bottom of the run page): a zip with
+# index.html at its root, ready to upload to itch.io, Newgrounds, Game Jolt or Netlify Drop.
 name: Web version
 
 on:
@@ -30,6 +32,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: concrete-kings-web
+          path: dist/index.html
+          retention-days: 90
+      - run: echo "Download **concrete-kings-web** below and upload that zip to itch.io (Kind of project - HTML, 'This file will be played in the browser')." >> "$GITHUB_STEP_SUMMARY"
       - id: pages
         uses: actions/configure-pages@v5
         continue-on-error: true

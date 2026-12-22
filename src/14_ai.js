@@ -89,6 +89,12 @@ class AIController {
       return inp;
     }
     if (myState === 'dizzy') { inp.x = (B.frame >> 2) % 2 ? 1 : -1; if (B.frame % 4 === 0) press('LP'); return inp; }
+    // ---------------------------------------------------- taunt a knocked-down opponent from a safe distance
+    if (o.state !== 'down' && o.state !== 'getup') this.tauntRoll = null;
+    else if (this.tauntRoll == null && STATES_ACTIONABLE[myState] && dist > 1.9 && !o.ko) {
+      this.tauntRoll = r();
+      if (this.tauntRoll < (this.boss ? 0.45 : 0.12 + this.p.aggro * 0.18) && f.taunts < 3) { cmd({ type: 'taunt' }); this.hx = 0; this.hy = 0; return inp; }
+    }
     // ---------------------------------------------------- defense
     const threat = per.state === 'attack' && per.move && per.mf <= per.move.startup + per.move.active + 2 && dist < 2.8;
     const projNear = B.projectiles.find(p => p.owner === o && (p.rain ? Math.abs(p.x - f.x) < 1 : (Math.sign(f.x - p.x) === Math.sign(p.vx || o.facing) && Math.abs(p.x - f.x) < 2.6)));

@@ -371,6 +371,32 @@ const ROSTER = [
 ];
 const ROSTER_BY_ID = {}; ROSTER.forEach(r => (ROSTER_BY_ID[r.id] = r));
 
+/* taunt lines (shown in a speech bubble; HP+HK or the taunt key) */
+const TAUNT_LINES = {
+  hayato: ['Come on. Show me.', 'Is that all you brought?', 'I have not even warmed up.'],
+  volt: ['Catch me if you can!', 'Too slow! Zap!', 'Fully charged. You?'],
+  grimm: ['Come here. Hug time!', 'Ha! Hit harder!', 'Closer. I do not bite. Much.'],
+  pim: ['Your guard is open.', 'Try that knee again.', 'Bow first. Then lose.'],
+  shiki: ['Your fear is loud.', 'Look behind you.', 'The shadows are laughing.'],
+  deuce: ['Hands down. Still faster.', 'Ding ding, champ.', 'Round two? Round ten?'],
+  nova: ['Watch this freeze!', 'Too stiff. Try dancing.', 'Floor is mine.'],
+  bao: ['The crane is bored.', 'Breathe. Then try again.', 'Slower. Now you see it.'],
+  rook: ['The crowd loves me!', 'Fly with me, amigo!', 'Mask on. Game on.'],
+  tora: ['Oi! Who taught you that?', 'Bring your whole gang.', 'Wrong riverbank, punk.'],
+  iara: ['Feel the rhythm!', 'Dance with me!', 'The ginga never stops!'],
+  moth: ['Hold still. You are my canvas.', 'I am gonna tag your face.', 'Nice wall. Shame about you.'],
+  sora: ['Too slow! Again!', 'Five, six, seven, eight!', 'Catch the beat!'],
+  dozer: ['Push me. I dare you.', 'Mountains do not move.', 'Eat more rice.'],
+  echo: ['Drop the beat!', 'You are off tempo.', 'Turn it up!'],
+  braxton: ['Tap now. Save time.', 'Hit me. I need the cardio.', 'That all you got?'],
+  lin: ['The centreline is open.', 'One inch is all I need.', 'Go practise. Ten years.'],
+  remy: ['Pardon. Too slow.', 'Shall we dance, mon ami?', 'Keep up, keep up.'],
+  tala: ['Two sticks. Two eyes.', 'Para po! Next stop: you.', 'Lola hits harder.'],
+  vanta: ['Kneel.', 'Insect.', 'The sun has set on you.'],
+};
+const TAUNT_GENERIC = ['Come on!', 'Is that it?', 'Bring it!', 'You hit like a pillow.', 'Too easy.'];
+function tauntLines(def) { return (def && (def.taunts || TAUNT_LINES[def.id])) || TAUNT_GENERIC; }
+
 /** Build the concrete appearance (spec + colors) for a costume/palette selection. */
 function fighterLook(def, costume = 0, palette = 0) {
   const c = def.costumes[clamp(costume, 0, def.costumes.length - 1)] || {};

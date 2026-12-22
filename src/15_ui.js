@@ -1591,20 +1591,21 @@ class OptionsScene {
 }
 
 /* ------------------------------------------------------------ how to play + remap */
-const KEY_ACTIONS = ['up', 'down', 'left', 'right', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'SP', 'START'];
+const KEY_ACTIONS = ['up', 'down', 'left', 'right', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'SP', 'START', 'TAUNT'];
 const HOWTO_PAGES = [
   { title: 'CONTROLS', lines: [
     'P1 keyboard:  WASD move  •  U I O = Light / Medium / Heavy PUNCH  •  J K L = Light / Medium / Heavy KICK',
-    '              SPACE = SP (modern special button)  •  ENTER = start / pause',
-    'P2 keyboard:  ARROWS move  •  Numpad 7 8 9 punches  •  Numpad 4 5 6 kicks  •  Numpad 0 = SP',
-    '              (no numpad? Insert/Home/PageUp punches, Delete/End/PageDown kicks)',
-    'Gamepad:  X Y RB = punches  •  A B RT = kicks  •  LB = SP  •  START = pause',
+    '              SPACE = SP (modern special button)  •  T = TAUNT  •  ENTER = start / pause',
+    'P2 keyboard:  ARROWS move  •  Numpad 7 8 9 punches  •  Numpad 4 5 6 kicks  •  Numpad 0 = SP  •  Numpad . = TAUNT',
+    '              (no numpad? Insert/Home/PageUp punches, Delete/End/PageDown kicks, \\ = taunt)',
+    'Gamepad:  X Y RB = punches  •  A B RT = kicks  •  LB = SP  •  SELECT / VIEW = TAUNT  •  START = pause',
     'Menus: arrows/WASD + U/Enter to confirm, I/Esc to go back, or use the mouse.',
     'Press HP in this screen to REMAP keys for P1, HK for P2.' ] },
   { title: 'FUNDAMENTALS', lines: [
     'Hold BACK to block high and mid attacks. Hold DOWN-BACK to block lows. Overheads and jump-ins must be blocked standing.',
     'Double-tap forward / back to dash / backdash.  LP+LK together = throw (hold back for a back throw).',
     'Grabbed? Press LP+LK within 10 frames to TECH the throw.',
+    'TAUNT: HP+HK together (or the taunt key). Every fighter has their own taunt and lines. A taunting fighter takes COUNTER hits, but a finished taunt builds a little meter.',
     'Chains: Light attacks chain into Light or Medium, Mediums into Heavies (L > M > H).',
     'Cancel a connecting normal into a special, and a special into a Super Art.',
     'Big hits cause hitstop, screen shake and knockdowns. Too much damage at once fills the STUN bar.',
@@ -1671,7 +1672,7 @@ class HowToScene {
       ctx.font = '700 8px monospace'; ctx.fillStyle = '#9ff0ff';
       ctx.fillText('P1: ' + KEY_ACTIONS.map(a => a + '=' + (k1[a] || '').replace('Key', '').replace('Numpad', 'Num')).join(' '), 34, 278);
       ctx.fillStyle = '#ff9adf';
-      ctx.fillText('P2: ' + KEY_ACTIONS.map(a => a + '=' + (k2[a] || '').replace('Key', '').replace('Numpad', 'Num').replace('Arrow', '')).join(' '), 34, 292);
+      ctx.fillText('P2: ' + KEY_ACTIONS.map(a => a + '=' + (k2[a] || '').replace('Key', '').replace('Numpad', 'Num').replace('Arrow', '').replace('Decimal', '.')).join(' '), 34, 292);
     }
     if (this.remap) {
       ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillRect(140, 120, 360, 90);

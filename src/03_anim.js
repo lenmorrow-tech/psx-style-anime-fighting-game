@@ -339,6 +339,56 @@ const INTRO_POSES = {
 };
 
 /* ---------------------------------------------- per-frame pose functions */
+/* ------------------------------------------------------------- taunts
+   Six taunts, each two key poses over the style's stance: a loop between them
+   (or a one-way switch for 'point'), eased in from and out to the stance. */
+const TAUNT_TYPE = { shoto: 'beckon', brawler: 'flex', grappler: 'flex', kickbox: 'beckon', mystic: 'beckon', boxer: 'bounce', breaker: 'bounce', kungfu: 'beckon', lucha: 'point', bancho: 'point', capoeira: 'bounce', tagger: 'shrug', taekwondo: 'bounce', sumo: 'flex', dj: 'shrug', mma: 'point', wingchun: 'beckon', savate: 'shrug', escrima: 'point', boss: 'laugh' };
+const TAUNT_KEYS = {
+  // lead hand out, palm up, fingers curling "come on"; rear hand on the hip
+  beckon: { len: 70, rate: 0.36,
+    a: { hips: [0, -14, 0], chest: [-6, 8, 0], head: [-10, 14, -6], lArm: [-82, 18, 8], lFore: [-18, 0, 0], lHand: [14, 0, 0], rArm: [6, 0, -20], rFore: [-74, 0, 0], rHand: [-20, 0, 0] },
+    b: { hips: [0, -14, 0], chest: [-6, 8, 0], head: [-12, 14, -4], lArm: [-76, 18, 8], lFore: [-64, 0, 0], lHand: [-76, 0, 0], rArm: [6, 0, -20], rFore: [-74, 0, 0], rHand: [-20, 0, 0] } },
+  // double biceps, then a crunched "most muscular"
+  flex: { len: 80, rate: 0.13,
+    a: { root: [0, -0.03, 0], hips: [0, -6, 0], chest: [-10, 0, 0], head: [-16, 4, 0], lArm: [0, 0, 82], lFore: [-122, 0, 0], rArm: [0, 0, -82], rFore: [-122, 0, 0] },
+    b: { root: [0, -0.08, 0], hips: [10, -6, 0], spine: [6, 0, 0], chest: [14, 0, 0], head: [2, 4, 0], lArm: [-34, 34, 36], lFore: [-96, 0, 0], rArm: [-34, -34, -36], rFore: [-96, 0, 0] } },
+  // palms up, shoulders up, head tilting side to side: "that's it?"
+  shrug: { len: 64, rate: 0.2,
+    a: { hips: [0, -4, 0], chest: [-6, 22, 0], head: [-6, 10, 12], lArm: [-6, -56, 18], lFore: [-92, 0, 0], lHand: [0, 0, 50], rArm: [-6, 56, -18], rFore: [-92, 0, 0], rHand: [0, 0, -50] },
+    b: { root: [0, 0.025, 0], hips: [0, -4, 0], chest: [-10, 22, 0], head: [-8, 10, -12], lArm: [-10, -64, 30], lFore: [-86, 0, 0], lHand: [0, 0, 50], rArm: [-10, 64, -30], rFore: [-86, 0, 0], rHand: [0, 0, -50] } },
+  // hands down, chin out, bouncing on the toes with a foot shuffle
+  bounce: { len: 72, rate: 0.5, hop: 0.045, shuffle: 0.07,
+    a: { hips: [0, -16, 0], chest: [-8, 8, 0], head: [-16, 16, 8], lArm: [12, 0, 12], lFore: [-30, 0, 0], rArm: [12, 0, -12], rFore: [-30, 0, 0] },
+    b: { hips: [0, -16, 0], chest: [-8, 8, 0], head: [-16, 16, -8], lArm: [4, 0, 18], lFore: [-40, 0, 0], rArm: [4, 0, -18], rFore: [-40, 0, 0] } },
+  // points at the opponent, then thumbs at their own chest
+  point: { len: 70, once: 0.45,
+    a: { hips: [0, -26, 0], chest: [-6, -8, 0], head: [-10, 22, 0], lArm: [-90, -4, 4], lFore: [-4, 0, 0], lHand: [0, 0, 0], rArm: [8, 0, -16], rFore: [-60, 0, 0] },
+    b: { hips: [0, -10, 0], chest: [-12, 12, 0], head: [-18, 10, 0], lArm: [-36, 52, 22], lFore: [-124, 0, 0], lHand: [-20, 0, 0], rArm: [8, 0, -16], rFore: [-60, 0, 0] } },
+  // arms wide, head thrown back, shaking with laughter
+  laugh: { len: 80, rate: 0.9,
+    a: { root: [0, 0.02, 0], hips: [0, -6, 0], spine: [-8, 0, 0], chest: [-16, 0, 0], neck: [-10, 0, 0], head: [-26, 6, 0], lArm: [-30, 0, 70], lFore: [-30, 0, 0], rArm: [-30, 0, -70], rFore: [-30, 0, 0] },
+    b: { root: [0, 0.035, 0], hips: [0, -6, 0], spine: [-6, 0, 0], chest: [-12, 0, 0], neck: [-8, 0, 0], head: [-20, 6, 0], lArm: [-34, 0, 74], lFore: [-36, 0, 0], rArm: [-34, 0, -74], rFore: [-36, 0, 0] } },
+};
+const _tauntCache = new Map();
+function tauntDef(style) { return TAUNT_KEYS[TAUNT_TYPE[style]] || TAUNT_KEYS.beckon; }
+function tauntLen(style) { return tauntDef(style).len; }
+/** the taunt pose at frame f of a taunt that lasts len frames */
+function poseTaunt(out, style, f, len) {
+  const T = tauntDef(style), base = stanceBase(style);
+  let c = _tauntCache.get(style);
+  if (!c) { c = [Pose.from(T.a, base), Pose.from(T.b, base)]; _tauntCache.set(style, c); }
+  const k = T.once ? smooth(clamp((f / len - T.once) * 6, 0, 1)) : 0.5 - 0.5 * Math.cos(f * T.rate);
+  Pose.lerp(out, c[0], c[1], k);
+  if (T.hop) {
+    Pose.root(out, 0, Math.abs(Math.sin(f * T.rate * 0.5)) * T.hop, 0);
+    const sh = Math.sin(f * T.rate * 0.5) * T.shuffle;
+    out[P_IKL + 2] += sh; out[P_IKR + 2] -= sh;
+  }
+  const e = clamp(Math.min(f / 8, (len - f) / 10), 0, 1);   // ease in from / out to the stance
+  if (e < 1) Pose.lerp(out, base, out, smooth(e));
+  return out;
+}
+
 function poseIdle(out, style, t) {
   Pose.copy(out, stanceBase(style));
   STYLES[style].idle(out, t);

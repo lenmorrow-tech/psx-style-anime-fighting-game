@@ -427,15 +427,52 @@ const WebLink = {
   },
 };
 
+/** Copy text: the async clipboard API first, then the old execCommand route (works in more
+ *  embedded iframes, e.g. game portals that don't grant clipboard-write). Resolves true/false. */
+function copyText(text) {
+  const legacy = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy'); ta.remove(); return !!ok;
+    } catch (e) { return false; }
+  };
+  return new Promise(res => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(() => res(true), () => res(legacy())); return; }
+    } catch (e) { /* fall through */ }
+    res(legacy());
+  });
+}
+/** When copying is blocked, show the invite link in a selectable text box so it can be copied by hand. */
+const LinkBox = {
+  el: null,
+  show(text) {
+    if (!this.el) {
+      const d = document.createElement('div'), i = document.createElement('input'), l = document.createElement('div');
+      d.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:20;width:min(92vw,560px);padding:8px 10px;border-radius:6px;background:#0b0710;border:2px solid #ff3fa4;box-shadow:0 2px 0 #000';
+      l.textContent = 'Copy this invite link (Ctrl+C / long-press) and send it:';
+      l.style.cssText = 'color:#ffd23a;font:700 12px Verdana,sans-serif;margin-bottom:5px';
+      i.readOnly = true; i.style.cssText = 'width:100%;box-sizing:border-box;padding:6px;border:0;border-radius:4px;background:#fff;color:#0b0710;font:13px monospace';
+      i.addEventListener('focus', () => i.select()); i.addEventListener('click', () => i.select());
+      d.appendChild(l); d.appendChild(i); document.body.appendChild(d); this.el = d; this.input = i;
+    }
+    this.input.value = text;
+    try { this.input.focus({ preventScroll: true }); this.input.select(); } catch (e) { /* ignore */ }
+  },
+  hide() { if (this.el) { this.el.remove(); this.el = null; this.input = null; } },
+};
+
 class OnlineScene {
   constructor(o = {}) { this.t = 0; this.sel = 0; this.mode = 'menu'; this.text = ''; this.msg = ''; this.m = null; this.autoJoin = o.join || null; this.copied = null; }
   enter() { Music.play('select'); Net.init(); WebLink.show(Net.kind === 'claude'); }
   toMenu() { Net.setLobby({ st: 'away', code: null }); Net.sleep(); Game.go(new MainMenuScene(MAIN_ITEMS.findIndex(it => it.id === 'online'))); }
-  exit() { WebLink.show(false); if (this.m && this.mode !== 'paired') this.m.leave(); }
+  exit() { WebLink.show(false); LinkBox.hide(); if (this.m && this.mode !== 'paired') this.m.leave(); }
   copyInvite() {
     const link = this.m && Net.inviteLink(this.m.code); if (!link) return;
     const ok = () => { this.copied = { t: this.t, ok: true }; SFX.play('confirm'); }, bad = () => { this.copied = { t: this.t, ok: false }; SFX.play('cancel'); };
-    try { navigator.clipboard.writeText(link).then(ok, bad); } catch (e) { bad(); }
+    copyText(link).then(done => { if (done) { ok(); LinkBox.hide(); } else { bad(); LinkBox.show(link); } });
   }
   async host(quick = false) {
     this.mode = 'opening'; this.msg = ''; this.quick = quick;
@@ -469,6 +506,7 @@ class OnlineScene {
     this.t++;
     const e = ev.any, m = ev.mouse;
     Net.update();
+    if (this.mode !== 'hosting' && LinkBox.el) LinkBox.hide();
     if (Net.state === 'ready' && !this.announced) { this.announced = true; Net.setLobby({ st: 'idle', code: null }); }
     if (this.autoJoin && Net.state === 'ready' && this.mode === 'menu') { const c = this.autoJoin; this.autoJoin = null; this.join(c); }
     if (this.mode === 'name' || this.mode === 'code') {   // typing
@@ -584,7 +622,7 @@ class OnlineScene {
       if (ir) {
         const hov = UI.hit(MenuInput.mouse, ...ir), cp = this.copied && this.t - this.copied.t < 120 ? this.copied : null;
         UI.plate(ctx, ir[0], ir[1], ir[2], ir[3], hov ? '#ff3fa4' : '#2a2238', { slant: 8 });
-        inkText(ctx, cp ? (cp.ok ? 'LINK COPIED - SEND IT!' : 'COPY FAILED - SHARE THE CODE') : 'COPY INVITE LINK (C)', UI_W / 2, ir[1] + ir[3] / 2, 11, '#ffffff', 'center', { lw: 2 });
+        inkText(ctx, cp ? (cp.ok ? 'LINK COPIED - SEND IT!' : 'COPY IT FROM THE BOX BELOW') : 'COPY INVITE LINK (C)', UI_W / 2, ir[1] + ir[3] / 2, 11, '#ffffff', 'center', { lw: 2 });
       }
     }
     if (this.mode === 'joining') box('JOINING ' + this.joinCode, [['LOOKING FOR THE HOST' + dots, 12, '#ffffff']], true);

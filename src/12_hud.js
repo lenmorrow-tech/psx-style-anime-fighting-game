@@ -47,6 +47,7 @@ class HUD {
   portraitExpr(f) {
     const B = this.B;
     if (f.ko || f.state === 'lose') return 'ko';
+    if (f.state === 'taunt') return 'win';
     if (f.state === 'win' || (B.phase === 'matchEnd' && B.matchWinner === f.slot)) return 'win';
     if (B.cutin && B.cutin.fighter === f) return 'shout';
     if (f.state === 'attack' && f.move && (f.move.kind === 'super' || f.move.kind === 'ultimate')) return 'shout';
@@ -59,6 +60,7 @@ class HUD {
     ctx.clearRect(0, 0, UI_W, UI_H);
     if (B.training && B.trainCfg.hitboxes === 'on') this.drawBoxes(ctx);
     this.drawPops(ctx);
+    if (!B.cine) this.drawBubbles(ctx);
     const showBars = B.phase !== 'intro' || B.training;
     if (showBars && !B.cine) { this.drawBars(ctx); this.drawGauges(ctx); if (B.cfg.hudExtra) B.cfg.hudExtra(ctx, B); }
     if (B.cine) this.drawCineBars(ctx);
@@ -214,6 +216,42 @@ class HUD {
       const [sx, sy] = B.toScreen(p.x, p.y);
       const t = p.f / p.len, k = p.f < 5 ? 1.6 - p.f * 0.12 : 1, a = clamp((1 - t) * 2, 0, 1);
       drawGraffiti(ctx, p.text, sx, sy - t * 14, p.big ? 20 : 15, { fill: ['#ffffff', p.color || '#ffe14a'], drips: false, skew: -0.3 }, k, a);
+    }
+  }
+  /** taunt speech bubbles: a comic balloon over the fighter's head, tail pointing down at them */
+  drawBubbles(ctx) {
+    const B = this.B;
+    for (let i = 0; i < 2; i++) {
+      const b = B.bubbles && B.bubbles[i], f = B.fighters[i]; if (!b || !f) continue;
+      const [hx, hy] = B.toScreen(f.x, f.y + f.S * 2.08);   // just above the head
+      const pop = b.f < 6 ? 0.6 + b.f * 0.07 : 1, a = clamp((b.len - b.f) / 8, 0, 1);
+      ctx.save(); ctx.globalAlpha = a;
+      ctx.font = 'italic 900 13px Impact, "Arial Black", sans-serif';
+      // wrap to at most ~150px per line
+      const words = b.text.split(' '), lines = []; let line = '';
+      for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > 150 && line) { lines.push(line); line = w; } else line = t; }
+      if (line) lines.push(line);
+      const tw = Math.max(...lines.map(l => ctx.measureText(l).width)), lh = 15;
+      const w = tw + 20, h = lines.length * lh + 12;
+      // keep the balloon on screen; the tail still points at the fighter
+      const bx = clamp(hx + (i === 0 ? -w * 0.3 : -w * 0.7), 6, UI_W - w - 6), by = clamp(hy - h - 26, 34, UI_H - h - 40);
+      ctx.translate(bx + w / 2, by + h); ctx.scale(pop, pop); ctx.translate(-(bx + w / 2), -(by + h));
+      const tx = clamp(hx, bx + 12, bx + w - 12);
+      const shape = () => {
+        const r = 8; ctx.beginPath();
+        ctx.moveTo(bx + r, by); ctx.lineTo(bx + w - r, by); ctx.quadraticCurveTo(bx + w, by, bx + w, by + r);
+        ctx.lineTo(bx + w, by + h - r); ctx.quadraticCurveTo(bx + w, by + h, bx + w - r, by + h);
+        ctx.lineTo(tx + 7, by + h); ctx.lineTo(clamp(hx, bx - 10, bx + w + 10), Math.min(hy - 4, by + h + 22)); ctx.lineTo(tx - 7, by + h);
+        ctx.lineTo(bx + r, by + h); ctx.quadraticCurveTo(bx, by + h, bx, by + h - r);
+        ctx.lineTo(bx, by + r); ctx.quadraticCurveTo(bx, by, bx + r, by); ctx.closePath();
+      };
+      ctx.lineJoin = 'round';
+      shape(); ctx.lineWidth = 5; ctx.strokeStyle = '#0b0710'; ctx.stroke();
+      ctx.fillStyle = '#fffaf0'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = f.def.color || '#ff3fa4'; ctx.stroke();
+      ctx.fillStyle = '#0b0710'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      lines.forEach((l, k) => ctx.fillText(l, bx + w / 2, by + 6 + lh / 2 + k * lh));
+      ctx.restore();
     }
   }
   drawCutin(ctx) {
