@@ -16,5 +16,6 @@ game = '\n'.join(f'/* ==== {os.path.basename(p)} ==== */\n' + open(p).read() for
 tpl = open(os.path.join(ROOT, 'src/template.html')).read()
 html = tpl.replace('/*__THREE__*/', three).replace('/*__GAME__*/', game)
 out = os.path.join(ROOT, 'dist', 'index.html' if not extra else 'debug.html')
+os.makedirs(os.path.dirname(out), exist_ok=True)  # dist/ is not in a fresh clone
 open(out, 'w').write(html)
 print(out, len(html)//1024, 'KB')
