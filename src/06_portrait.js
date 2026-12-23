@@ -34,7 +34,7 @@ function drawPortrait(ctx, x, y, size, look, o = {}) {
   // whole-head tilt per expression
   const tilt = expr === 'hurt' ? -0.12 : expr === 'ko' ? 0.22 : expr === 'win' ? 0.05 : 0;
   const skin = C.skin, skinSh = celShadow(skin, 0.32), skinHi = shade(skin, 0.18);
-  const hair = spec.hair === 'demonmane' ? shade(C.hair, -0.3) : C.hair, hairSh = celShadow(hair, 0.45), hairHi = shade(hair, 0.45);   // the demon mane is a darker navy, like its sprite
+  const hair = spec.hair === 'demonmane' || spec.hair === 'risingmane' ? shade(C.hair, -0.3) : C.hair, hairSh = celShadow(hair, 0.45), hairHi = shade(hair, 0.45);   // the demon mane is a darker navy, like its sprite
   const face = faceOutline(spec.face, spec.body.build);
   const lw = 2.2;
 
@@ -591,6 +591,24 @@ function drawHairBack(ctx, style, hair, sh, hi, curve, fillStroke, rng) {
       fillStroke([[14, 23], [18, 22], [21, 35], [17, 37]].map(sc), '#7a7e8a', 1.2);
       break;
     }
+    case 'risingmane': { // a towering flame of spikes: straight up off the head and off the top of the frame, fanning out at the sides past the ears,
+      // the lowest flames licking out and down beside the jaw; near-black navy with a bright cyan-blue line up each spike, like the 3D mane
+      const sc = ([x, y]) => [50 + (x - 50) * 0.92, 40 + (y - 40) * 0.95];
+      const pts = [[33, 70], [10, 86], [24, 64], [-3, 64], [18, 53], [-7, 43], [16, 41], [-5, 26], [17, 30], [1, 8], [23, 18], [12, -10], [32, 9], [28, -20], [42, 3], [44, -26],
+        [52, 1], [58, -26], [64, 3], [73, -20], [73, 9], [89, -10], [82, 18], [101, 6], [87, 30], [107, 25], [89, 42], [109, 44], [89, 54], [105, 65], [85, 66], [93, 84], [73, 72]];
+      fillStroke(pts.map(([x, y], i) => sc(i % 2 ? [x + rng.range(-0.8, 0.8), y + rng.range(-0.8, 0.8)] : [x, y])), hair);
+      const cyan = hueTone(hair, -16, 20, 1, 36), mid = hueTone(hair, 0, 5, 1.12, 2);
+      for (let i = 1; i < pts.length - 1; i += 2) { // each spike: a lit stripe of mid blue, a bright line up it, a dark gap on its shadow side
+        const tip = sc(pts[i]), a = sc(pts[i - 1]), b = sc(pts[i + 1]), base = [(a[0] + b[0]) / 2 * 0.6 + 50 * 0.4, (a[1] + b[1]) / 2 * 0.6 + 40 * 0.4];
+        fillStroke([a, tip, [base[0] * 0.5 + a[0] * 0.5, base[1] * 0.5 + a[1] * 0.5]], mid, 0);
+        ctx.strokeStyle = cyan; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(base[0] * 0.4 + a[0] * 0.6, base[1] * 0.4 + a[1] * 0.6); ctx.lineTo(tip[0] * 0.9 + base[0] * 0.1, tip[1] * 0.9 + base[1] * 0.1); ctx.stroke();
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] * 0.55 + base[0] * 0.45, b[1] * 0.55 + base[1] * 0.45); ctx.stroke();
+      }
+      // the knot at the nape, tucked behind the head
+      fillStroke([[22, 58], [13, 60], [17, 64], [11, 70], [19, 70], [18, 77], [25, 68]].map(sc), hair, 1.4);
+      fillStroke([[20, 60], [24, 59], [26, 68], [22, 69]].map(sc), '#7a7e8a', 1.1);
+      break;
+    }
     case 'tousled': { // messy mop: one full, rounded mass with a ragged edge of small clumps, flicking out on the far side, down over the nape
       const pts = [], n = 34;
       for (let i = 0; i <= n; i++) {
@@ -689,6 +707,20 @@ function drawHairFront(ctx, style, hair, sh, hi, curve, fillStroke, rng, spec) {
       strands([[52, 9, 40, 12, 28, 24], [52, 15, 40, 20, 31, 36], [53, 21, 44, 28, 36, 44], [52, 9, 63, 11, 74, 22], [53, 15, 63, 19, 74, 32], [54, 21, 61, 28, 68, 42]], INK, 1);
       strands([[50, 11, 40, 14, 31, 21], [51, 17, 41, 22, 33, 32], [54, 11, 63, 14, 71, 20], [54, 17, 63, 21, 71, 30]], hi, 1.4);
       strands([[48, 24, 44, 30, 42, 42], [58, 24, 61, 32, 63, 42]], rgba(hi, 0.6), 1);
+      break;
+    }
+    case 'risingmane': { // the hair rises straight up off a hairline that sweeps down into a peak in the middle of the forehead
+      const cyan = hueTone(hair, -16, 20, 1, 36), mid = hueTone(hair, 0, 5, 1.12, 2);
+      const pts = [[27, 36], [31, 27], [38, 24], [45, 27], [52, 34], [58, 26], [66, 23], [74, 26], [79, 33],
+        [84, 20], [88, 4], [78, 12], [80, -8], [70, 6], [66, -16], [60, 4], [53, -18], [48, 4], [40, -14], [37, 7], [27, -6], [29, 14], [20, 8], [25, 24]];
+      fillStroke(pts.map(([x, y], i) => [x + (i > 9 && i % 2 ? rng.range(-0.6, 0.6) : 0), y]), hair);
+      for (const [x0, y0, tx, ty] of [[33, 25, 27, -6], [40, 24, 40, -14], [48, 28, 53, -18], [57, 25, 66, -16], [65, 23, 80, -8], [73, 25, 88, 4]]) {   // up each spike
+        fillStroke([[x0 - 3, y0 + 1], [tx, ty], [x0 + 1, y0 - 1]], mid, 0);
+        ctx.strokeStyle = cyan; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x0 - 1, y0 - 2); ctx.quadraticCurveTo((x0 + tx) / 2 - 1.5, (y0 + ty) / 2, tx * 0.85 + x0 * 0.15, ty * 0.85 + y0 * 0.15); ctx.stroke();
+      }
+      for (const [x0, y0, tx, ty] of [[37, 25, 37, 7], [45, 27, 48, 4], [53, 30, 60, 4], [61, 24, 70, 6], [69, 23, 78, 12]]) {   // the dark gaps between them
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(tx, ty); ctx.stroke();
+      }
       break;
     }
     case 'tousled': { // messy mop over the skull, choppy bangs to the brows with a couple of points dipping lower, dull dark sheen

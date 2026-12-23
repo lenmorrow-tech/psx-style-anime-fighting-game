@@ -429,7 +429,7 @@ const ROSTER = [
     id: 'zoraku', name: 'ZORAKU', full: 'Zoraku, the Abyss', title: 'Hidden Boss', style: 'abyss', origin: 'The Abyss beneath the city', color: '#3a7aff', boss: true, hiddenBoss: true,
     bio: 'Magna\u2019s crews drilled her deepest foundation straight through the floor of a drowned shrine. The divers who came back up never spoke again. Something else came up after them, and it has been walking the bottom of the city ever since, pulling down anyone who ever stood on top of it.',
     quotes: ['Down. Everyone goes down.', 'The water remembers your name.', 'I was here before your city. I will be here after it.'],
-    spec: { body: { build: 'muscular', height: 1.14, shoulders: 1.12 }, face: 'gaunt', eyes: 'demon', brows: 'angry', mouth: 'ragefangs', scar: 'none', facePaint: 'cracks', hair: 'demonmane', headwear: 'horns',
+    spec: { body: { build: 'muscular', height: 1.14, shoulders: 1.12 }, face: 'gaunt', eyes: 'demon', brows: 'angry', mouth: 'ragefangs', scar: 'none', facePaint: 'cracks', hair: 'risingmane', headwear: 'horns',
       top: 'none', outer: 'none', bottom: 'hakama', belt: 'chainbelt', hands: 'shackles', feet: 'barefoot', acc1: 'veins', acc2: 'kanji' },
     colors: { skin: '#262c40', hair: '#0e3296', eye: '#9ae8ff', primary: '#0b0d16', secondary: '#0b0d16', accent: '#1e4fd0', outer: '#0e1226', metal: '#4a4e5a', glow: '#3a9aff', wrap: '#1a1d26' },
     costumes: [{ name: 'Risen' }, { name: 'Drowned Shroud', spec: { outer: 'cape' }, colors: { outer: '#0a0c14', accent: '#1e4fd0' } }],

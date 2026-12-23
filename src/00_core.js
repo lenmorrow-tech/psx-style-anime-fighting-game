@@ -72,6 +72,15 @@ function hsl(h, s, l) {
   const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
   return rgbToHex(f(0) * 255, f(8) * 255, f(4) * 255);
 }
+/** hex -> [hue 0..360, saturation 0..100, lightness 0..100] */
+function hslOf(hex) {
+  const [r, g, b] = hexToRgb(hex).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (d < 1e-6) return [0, 0, l * 100];
+  const s = d / (1 - Math.abs(2 * l - 1)), h = mx === r ? 60 * (((g - b) / d) % 6) : mx === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+  return [(h + 360) % 360, s * 100, l * 100];
+}
+/** a tone of a colour: hue nudged by dh, saturation by ds, lightness scaled by lm and raised by la */
+function hueTone(hex, dh, ds, lm, la = 0) { const [h, s, l] = hslOf(hex); return hsl(h + dh, clamp(s + ds, 0, 100), clamp(l * lm + la, 0, 100)); }
 function luminance(hex) { const [r, g, b] = hexToRgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
 
 /* ---------------------------------------------------------- persistence */

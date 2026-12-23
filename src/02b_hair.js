@@ -30,7 +30,7 @@ const HAIR_INFO = {
   curtains: { line: 'std' }, messy: { line: 'crop' }, crop: { line: 'crop' },
   shaggy: { line: 'crop', gloss: 'zig' }, fringe: { line: 'crop', gloss: 'zig' }, wild: { line: 'crop', gloss: 'zig' }, tousled: { line: 'mop', gloss: 'soft' }, hightop: { line: 'high', tex: 'shave', shave: true, coil: true }, sidepart: { line: 'std' },
   pixie: { line: 'std' }, sidetail: { line: 'std' }, twists: { line: 'crop', tex: 'curl' },
-  demonmane: { line: 'cover', gloss: 'abyss' },
+  demonmane: { line: 'cover', gloss: 'abyss' }, risingmane: { line: 'high', gloss: 'blaze' },
 };
 const HAT_WEAR = ['capback', 'beanie', 'snapback', 'durag', 'bucket', 'flatcap', 'hardhat'];
 function hairInfo(style) { return HAIR_INFO[style] || { line: 'std' }; }
@@ -265,6 +265,60 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
       pts.push(p); ups.push(_HV(p.x / HD.rx, (p.y - HD.cy) / HD.ry, (p.z - HD.z) / HD.rzB).normalize()); ws.push(i === n ? 0 : w * prof(u, { bulge: 0.3, taper: 0.85 }));
     }
     sweepLock(g, pts, ups, ws, { sides: 4, flat: 0.32, across: stand ? _HV(0, 1, 0) : null });
+  };
+
+  /** a big mass (a superellipsoid round MC with per-direction semi-axes ax3(d)) to build a mane over: its surface, its normals, a shell over it, feathers laid on it */
+  const massKit = (MC, NX, ax3) => {
+    const surfK = d => { const [a, b, c] = ax3(d); return 1 / Math.pow(Math.pow(Math.abs(d.x) / a, NX) + Math.pow(Math.abs(d.y) / b, NX) + Math.pow(Math.abs(d.z) / c, NX), 1 / NX); };
+    const MS = (d, k = 1) => MC.clone().addScaledVector(d, surfK(d) * k);
+    const MN = d => { const p = d.clone().multiplyScalar(surfK(d)), [a, b, c] = ax3(d); return _HV(Math.sign(p.x) * Math.pow(Math.abs(p.x), NX - 1) / Math.pow(a, NX), Math.sign(p.y) * Math.pow(Math.abs(p.y), NX - 1) / Math.pow(b, NX), Math.sign(p.z) * Math.pow(Math.abs(p.z), NX - 1) / Math.pow(c, NX)).normalize(); };
+    const DIR = (x, y, z) => HP2(x, y, z).sub(MC).normalize();                     // direction from the mass's centre through a point given in head units
+    /** the mass's own surface as rows of elevations, skipping any quad whose middle skip(p) says is over the face */
+    const shell = (ELS, segs, skip, wob = 0.03) => {
+      const rows = [];
+      for (let i = 0; i < ELS.length; i++) {
+        const row = [];
+        for (let j = 0; j <= segs; j++) {
+          const az = -Math.PI + j / segs * TAU, el = ELS[i] - (i === 0 && j % 2 ? 0.12 : 0);
+          const d = _HV(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+          const p = MS(d, 1 + wob * Math.sin(az * 9 + el * 6 + seed) * Math.cos(el));
+          row.push({ i: g.v(p.x, p.y, p.z, uvOf(REG.hairS, j / segs, lerp(0.04, 0.96, i / (ELS.length - 1)))), p });
+        }
+        rows.push(row);
+      }
+      const top = MS(_HV(0, 1, 0)), tv = g.v(top.x, top.y, top.z, uvOf(REG.hairS, 0.5, 1));
+      for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < segs; j++) {
+        const q = [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]];
+        if (skip(q[0].p.clone().add(q[1].p).add(q[2].p).add(q[3].p).multiplyScalar(0.25))) continue;
+        g.quad(q[0].i, q[1].i, q[2].i, q[3].i);
+      }
+      for (let j = 0; j < segs; j++) g.tri(rows[rows.length - 1][j].i, rows[rows.length - 1][j + 1].i, tv);
+    };
+    /** a feather laid over the mass through points given in head units; it lifts off the mass in the middle and flares out past it into a point.
+        o.face turns its flat side toward the front (or the back, behind the head) so side feathers still read broad from the front */
+    const mlock = (P, o) => {
+      const pd = pathDirs(P.map(q => DIR(q[0], q[1], q[2]))), n = o.n || 10, f0 = o.from != null ? o.from : 0.55, pts = [], ups = [], ws = [];
+      for (let i = 0; i <= n; i++) {
+        const u = i / n, d = pd(u), k = 1.025 + (o.lift || 0.04) * Math.sin(Math.PI * u) + (o.flare || 0) * Math.pow(Math.max(0, (u - f0) / (1 - f0)), 1.4);
+        const pt = MS(d, k); if (o.drop) pt.y -= o.drop * Math.pow(u, 2.5);
+        if (o.out) { const e = Math.pow(Math.max(0, (u - f0) / (1 - f0)), 1.3); pt.x += o.out[0] * e; pt.y += o.out[1] * e; pt.z += (o.out[2] || 0) * e; }   // tips pushed out (sideways, up) past the mass
+        const nn = MN(d); if (o.face) nn.add(_HV(0, 0, (P[0][2] >= 0 ? 1 : -1) * o.face)).normalize();
+        pts.push(pt); ups.push(nn); ws.push(i === n ? 0 : o.w * prof(u, o) * (o.root != null ? lerp(o.root, 1, Math.min(1, u / 0.3)) : 1));   // o.root: a narrower root
+      }
+      sweepLock(g, pts, ups, ws, { sides: 4, flat: o.flat || 0.28 });
+    };
+    return { surfK, MS, MN, DIR, shell, mlock };
+  };
+  /** the knot at the back: hair gathered and tied off in a thick knot with a metal ring, a spiky tuft bursting out of it */
+  const backKnot = (kc, kn, sc = 1) => {
+    blobGeo(g, kc, 0.06 * sc, 0.054 * sc, 0.058 * sc, REG.hair, { segs: 9, rings: 6, amp: 0.14, f1: 3, f2: 3, ph: seed });
+    { const rs = ringStack([{ y: -0.018, rx: 0.046 * sc, rz: 0.046 * sc }, { y: 0.018, rx: 0.046 * sc, rz: 0.046 * sc }], 8, REG.metal), q = new THREE.Quaternion().setFromUnitVectors(_HV(0, 1, 0), kn);
+      g.merge(rs, new THREE.Matrix4().compose(kc.clone().addScaledVector(kn, 0.044 * sc), q, _HV(1, 1, 1))); }
+    const kt = kc.clone().addScaledVector(kn, 0.072 * sc);
+    for (const [dx, dy, len] of [[0, 0.75, 0.13], [0.75, 0.3, 0.12], [-0.75, 0.3, 0.12], [0.5, -0.55, 0.14], [-0.5, -0.55, 0.14], [0, -0.95, 0.16], [0.3, 0.2, 0.15], [-0.3, 0.2, 0.15]]) {
+      const d = kn.clone().multiplyScalar(0.9).add(_HV(dx, dy, 0)).normalize(), T = kt.clone().addScaledVector(d, len * sc);
+      qlockS(kt, kt.clone().addScaledVector(d, len * 0.5 * sc).add(_HV(0, -0.014, 0)), T, 0.048 * sc, true);
+    }
   };
 
   /* ======================================================= styles */
@@ -744,43 +798,9 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
       // the mass: a rounded box (a superellipsoid) centred above and behind the skull, so it towers over the head and spreads wide
       const MC = HP2(0, 0.62, -0.2), NX = 2.8;
       const AX = 1.62 * HD.rx, AYT = 1.12 * HD.ry, AYB = 1.05 * HD.ry, AZF = 0.92 * HD.rzF + 0.2 * HD.rzB, AZB = 1.45 * HD.rzB;
-      const ax3 = d => [AX, d.y > 0 ? AYT : AYB, d.z > 0 ? AZF * (1 - 0.3 * Math.max(0, d.y)) : AZB];   // the front slopes back as it rises
-      const surfK = d => { const [a, b, c] = ax3(d); return 1 / Math.pow(Math.pow(Math.abs(d.x) / a, NX) + Math.pow(Math.abs(d.y) / b, NX) + Math.pow(Math.abs(d.z) / c, NX), 1 / NX); };
-      const MS = (d, k = 1) => MC.clone().addScaledVector(d, surfK(d) * k);
-      const MN = d => { const p = d.clone().multiplyScalar(surfK(d)), [a, b, c] = ax3(d); return _HV(Math.sign(p.x) * Math.pow(Math.abs(p.x), NX - 1) / Math.pow(a, NX), Math.sign(p.y) * Math.pow(Math.abs(p.y), NX - 1) / Math.pow(b, NX), Math.sign(p.z) * Math.pow(Math.abs(p.z), NX - 1) / Math.pow(c, NX)).normalize(); };
-      const DIR = (x, y, z) => HP2(x, y, z).sub(MC).normalize();                     // direction from the mass's centre through a point given in head units
+      const { MS, MN, DIR, shell, mlock } = massKit(MC, NX, d => [AX, d.y > 0 ? AYT : AYB, d.z > 0 ? AZF * (1 - 0.3 * Math.max(0, d.y)) : AZB]);   // the front slopes back as it rises
       const inFace = p => { const hx = Math.abs(p.x) / HD.rx, hy = (p.y - HD.cy) / HD.ry, hz = (p.z - HD.z) / HD.rzF; return hz > 0.12 && hy < 0.66 && hx < 1.12; };
-      {
-        const ELS = [-1.25, -1.0, -0.78, -0.56, -0.36, -0.16, 0.04, 0.26, 0.5, 0.76, 1.02, 1.26, 1.45], segs = 32, rows = [];
-        for (let i = 0; i < ELS.length; i++) {
-          const row = [];
-          for (let j = 0; j <= segs; j++) {
-            const az = -Math.PI + j / segs * TAU, el = ELS[i] - (i === 0 && j % 2 ? 0.12 : 0);
-            const d = _HV(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-            const p = MS(d, 1 + 0.03 * Math.sin(az * 9 + el * 6 + seed) * Math.cos(el));
-            row.push({ i: g.v(p.x, p.y, p.z, uvOf(REG.hairS, j / segs, lerp(0.04, 0.96, i / (ELS.length - 1)))), p });
-          }
-          rows.push(row);
-        }
-        const top = MS(_HV(0, 1, 0)), tv = g.v(top.x, top.y, top.z, uvOf(REG.hairS, 0.5, 1));
-        for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < segs; j++) {
-          const q = [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]];
-          if (inFace(q[0].p.clone().add(q[1].p).add(q[2].p).add(q[3].p).multiplyScalar(0.25))) continue;
-          g.quad(q[0].i, q[1].i, q[2].i, q[3].i);
-        }
-        for (let j = 0; j < segs; j++) g.tri(rows[rows.length - 1][j].i, rows[rows.length - 1][j + 1].i, tv);
-      }
-      /** a feather laid over the mass through points given in head units; it lifts off the mass in the middle and flares out past it into a point */
-      const mlock = (P, o) => {
-        const pd = pathDirs(P.map(q => DIR(q[0], q[1], q[2]))), n = o.n || 10, f0 = o.from != null ? o.from : 0.55, pts = [], ups = [], ws = [];
-        for (let i = 0; i <= n; i++) {
-          const u = i / n, d = pd(u), k = 1.025 + (o.lift || 0.04) * Math.sin(Math.PI * u) + (o.flare || 0) * Math.pow(Math.max(0, (u - f0) / (1 - f0)), 1.4);
-          const pt = MS(d, k); if (o.drop) pt.y -= o.drop * Math.pow(u, 2.5);
-          if (o.out) { const e = Math.pow(Math.max(0, (u - f0) / (1 - f0)), 1.3); pt.x += o.out[0] * e; pt.y += o.out[1] * e; pt.z += (o.out[2] || 0) * e; }   // tips pushed out (sideways, up) past the mass
-          pts.push(pt); ups.push(MN(d)); ws.push(i === n ? 0 : o.w * prof(u, o));
-        }
-        sweepLock(g, pts, ups, ws, { sides: 4, flat: o.flat || 0.28 });
-      };
+      shell([-1.25, -1.0, -0.78, -0.56, -0.36, -0.16, 0.04, 0.26, 0.5, 0.76, 1.02, 1.26, 1.45], 32, inFace);
       const jit = () => rng.range(-0.03, 0.03);
       for (const s of [-1, 1]) {
         // nested V's: from the part, down and out across the front of the mass, finishing as points past the sides
@@ -820,15 +840,58 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
       for (let j = 0; j < 9; j++) { const x = (j - 4) / 4; mlock([[x * 0.3, 1.6, -1.2], [x * 1.0, 0.7, -2.0], [x * 1.25, -0.5, -1.6]], { w: 0.04, flare: 0.3, from: 0.6, lift: 0.04, drop: 0.03, bulge: 0.25, taper: 0.7 }); }
       napeLocks(6, 0.075, 0.042);
       // the knot: the hair at the back gathered and tied off in a thick knot with a metal ring, a spiky tuft bursting out of it
-      const kd = DIR(0, 0.8, -2), kc = MS(kd, 1.05), kn = MN(kd);
-      blobGeo(g, kc, 0.06, 0.054, 0.058, REG.hair, { segs: 9, rings: 6, amp: 0.14, f1: 3, f2: 3, ph: seed });
-      { const rs = ringStack([{ y: -0.018, rx: 0.046, rz: 0.046 }, { y: 0.018, rx: 0.046, rz: 0.046 }], 8, REG.metal), q = new THREE.Quaternion().setFromUnitVectors(_HV(0, 1, 0), kn);
-        g.merge(rs, new THREE.Matrix4().compose(kc.clone().addScaledVector(kn, 0.044), q, _HV(1, 1, 1))); }
-      const kt = kc.clone().addScaledVector(kn, 0.072);
-      for (const [dx, dy, len] of [[0, 0.75, 0.13], [0.75, 0.3, 0.12], [-0.75, 0.3, 0.12], [0.5, -0.55, 0.14], [-0.5, -0.55, 0.14], [0, -0.95, 0.16], [0.3, 0.2, 0.15], [-0.3, 0.2, 0.15]]) {
-        const d = kn.clone().multiplyScalar(0.9).add(_HV(dx, dy, 0)).normalize(), T = kt.clone().addScaledVector(d, len);
-        qlockS(kt, kt.clone().addScaledVector(d, len * 0.5).add(_HV(0, -0.014, 0)), T, 0.048, true);
+      { const kd = DIR(0, 0.8, -2); backKnot(MS(kd, 1.05), MN(kd)); }
+      break;
+    }
+    case 'risingmane': { // a towering mane of thick spikes that rise off the hairline like a blue flame: straight up over the forehead, fanning
+      // out wider as they climb, the outer ones licking up and out at the sides, rows of them flaring out past the ears, the lowest sweeping
+      // back and down behind the jaw. The forehead stays bare; the back of it is gathered into a knot at the nape.
+      cap({ k: 1.06, jag: 0.006 });
+      if (lucha) break;
+      // the mass under the spikes: an egg standing on the skull, leaning back a little, wider at the top than where it sits on the head
+      const MC = HP2(0, 1.15, -0.3), NX = 2.4;
+      const { MS, MN, DIR, shell, mlock } = massKit(MC, NX, d => [HD.rx * 1.3 * (1 + 0.14 * d.y), (d.y > 0 ? 1.0 : 0.86) * HD.ry, d.z > 0 ? HD.rzF * 1.12 * (1 - 0.3 * Math.max(0, d.y)) : HD.rzB * 1.3]);
+      const inFace = p => { const hx = Math.abs(p.x) / HD.rx, hy = (p.y - HD.cy) / HD.ry, hz = (p.z - HD.z) / HD.rzF; return hz > 0.1 && hy < 0.72 && hx < 1.08; };
+      shell([-1.2, -0.95, -0.72, -0.5, -0.28, -0.06, 0.16, 0.4, 0.66, 0.92, 1.2, 1.42], 30, inFace, 0.04);
+      const jit = () => rng.range(-0.025, 0.025), SP = { flat: 0.4, bulge: 0.1, taper: 1.0, lift: 0.04, n: 10 };
+      const spike = (P, o) => mlock(P, Object.assign({}, SP, o));
+      /** a free flame spike swept from R through C to a point at T (head units), its broad side turned to the front */
+      const flame = (R, C, T, w, zf = 0) => {
+        const r = HP2(...R), c = HP2(...C), t = HP2(...T), D = t.clone().sub(r).normalize(), A = _HV(-D.y, D.x, zf).normalize(), n = 9, pts = [], ups = [], ws = [];
+        for (let i = 0; i <= n; i++) {
+          const u = i / n, a0 = (1 - u) * (1 - u), b0 = 2 * u * (1 - u), c0 = u * u;
+          pts.push(_HV(r.x * a0 + c.x * b0 + t.x * c0, r.y * a0 + c.y * b0 + t.y * c0, r.z * a0 + c.z * b0 + t.z * c0)); ups.push(_HV(0, 0, 1)); ws.push(i === n ? 0 : w * prof(u, { bulge: 0.12, taper: 1.15 }));
+        }
+        sweepLock(g, pts, ups, ws, { sides: 4, flat: 0.42, across: A });
+      };
+      // the back: a row of broad spikes up the back of the mass and over the top, leaning back (laid first, the front rows lie over them)
+      for (let j = 0; j < 7; j++) { const x = (j - 3) / 3; spike([[x * 0.85, 0.6, -1.4], [x * 1.05, 1.45, -1.2], [x * 1.3, 2.1 + jit(), -0.75]], { w: 0.07, flare: 0.44, from: 0.5, out: [x * 0.08, 0.12, -0.04], face: 0.4 }); }
+      // the crown: spikes standing straight up out of the top
+      for (const x of [-1, 0, 1]) spike([[x * 0.5, 1.85, 0.1], [x * 0.7, 2.15, -0.35]], { w: 0.066, flare: 0.4, from: 0.3, n: 8, out: [x * 0.03, 0.15] });
+      for (const s of [-1, 1]) {
+        // the sides: a ring of big flames round the face, from behind the ears, the upper ones licking up and out, the middle straight out past
+        // the ears (the widest part of the whole mane), the lower ones out and down to the jaw
+        flame([s * 0.95, 1.15, -0.2], [s * 1.5, 1.65, -0.35], [s * 1.9, 2.25 + jit(), -0.4], 0.07);
+        flame([s * 1.0, 0.9, -0.15], [s * 1.75, 1.25, -0.25], [s * 2.35, 1.6 + jit(), -0.3], 0.074);
+        flame([s * 1.0, 0.62, -0.15], [s * 1.85, 0.82, -0.25], [s * 2.65, 0.92 + jit(), -0.3], 0.076);
+        flame([s * 1.0, 0.35, -0.25], [s * 1.9, 0.4, -0.35], [s * 2.75, 0.26 + jit(), -0.4], 0.074);
+        flame([s * 0.98, 0.1, -0.35], [s * 1.8, 0.0, -0.45], [s * 2.55, -0.38 + jit(), -0.5], 0.07);
+        flame([s * 0.92, -0.08, -0.5], [s * 1.55, -0.32, -0.6], [s * 2.1, -0.88 + jit(), -0.65], 0.064);
+        flame([s * 0.8, -0.15, -0.8], [s * 1.2, -0.5, -0.95], [s * 1.5, -1.05, -1.0], 0.056);
+        // the front, second row (under the first): shorter spikes filling between the big ones
+        spike([[s * 0.32, 0.92, 1.3], [s * 0.42, 1.4, 1.05], [s * 0.52, 1.92, 0.6]], { w: 0.06, root: 0.5, flare: 0.32, from: 0.5, out: [s * 0.02, 0.08], face: 0.4 });
+        spike([[s * 0.78, 0.82, 1.05], [s * 1.02, 1.25, 0.75], [s * 1.3, 1.75, 0.35]], { w: 0.058, root: 0.5, flare: 0.38, from: 0.45, out: [s * 0.07, 0.06], face: 0.6 });
+        // the front: from the hairline straight up in a tall bundle, the middle pair the tallest, the outer ones leaning out
+        spike([[s * 0.12, 0.92, 1.3], [s * 0.15, 1.62, 0.9], [s * 0.18, 2.3, 0.2]], { w: 0.07, root: 0.42, flare: 0.4, from: 0.55, out: [s * 0.005, 0.16, -0.02], face: 0.4 });
+        spike([[s * 0.5, 0.92, 1.18], [s * 0.62, 1.58, 0.78], [s * (0.75 + jit()), 2.15, 0.1]], { w: 0.068, root: 0.45, flare: 0.44, from: 0.5, out: [s * 0.03, 0.13], face: 0.5 });
+        spike([[s * 0.88, 0.76, 0.9], [s * 1.15, 1.25, 0.5], [s * 1.45, 1.85 + jit(), 0.0]], { w: 0.064, root: 0.5, flare: 0.46, from: 0.45, out: [s * 0.1, 0.1], face: 0.65 });
+        // the hairline sweeps down from the temples into a peak in the middle of the forehead
+        lay(t => [dAT(s * lerp(0.6, 0.07, t), lerp(0.84, 0.75, t)), 1.05], { w: 0.03, flat: 0.25, n: 5, taper: 0.9, bulge: 0.2, keep: true });
       }
+      lay(t => [dAT(0, lerp(0.86, 0.715, t)), 1.055 - 0.01 * t], { w: 0.04, flat: 0.25, n: 5, taper: 0.9, bulge: 0.25, keep: true });   // the widow's peak
+      napeLocks(6, 0.06, 0.04);
+      // the knot at the nape, under the spikes
+      { const kd = DIR(0, 0.3, -2); backKnot(MS(kd, 1.04), MN(kd), 0.9); }
       break;
     }
     default: cap({ k: 1.05 }); break;
@@ -889,7 +952,8 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
     for (const sd of [-1, 1]) {
       const base = S(dAT(sd * 0.95, 0.73), 0.96);
       const offs = [[0, 0, 0], [0.034, 0.028, 0.004], [0.064, 0.066, -0.006], [0.08, 0.112, -0.028], [0.082, 0.152, -0.058], [0.072, 0.184, -0.094], [0.054, 0.2, -0.13]];
-      hornGeo(hg, offs.map(([x, y, z]) => _HV(base.x + sd * x * 1.3, base.y + y * 1.4, base.z + z * 1.3)), 0.038, REG.metal, 7);
+      const [sx, sy, sz] = style === 'risingmane' ? [1.75, 1.25, 0.25] : [1.3, 1.4, 1.3];   // a towering mane: the horns curve out through the side flames instead of back into the hair
+      hornGeo(hg, offs.map(([x, y, z]) => _HV(base.x + sd * x * sx, base.y + y * sy, base.z + z * sz)), 0.038, REG.metal, 7);
     }
     g.merge(hg);
   }
@@ -986,6 +1050,26 @@ function paintHairTextures(ctx, spec, C, seed, H) {
     }
     const g0 = o.gloss != null ? o.gloss : 0.62;
     const gl = hairInfo(spec.hair).gloss;
+    if (gl === 'blaze') { // like the sprite: near-black navy spikes, a mid-blue lit side, and thin bright cyan-blue highlight lines running up each one
+      const [Hue, S0, L0] = hslOf(hc), tone = (dh, ds, l) => hsl(Hue + dh, clamp(S0 + ds, 0, 100), clamp(l, 0, 100));
+      const dark = tone(0, 0, L0 * 0.36), mid = tone(0, 5, L0 * 0.78), hiC = tone(-16, 20, Math.min(92, L0 + 26)), hiS = tone(-10, 12, Math.min(80, L0 + 10));
+      const mass = R === REG.hairS;   // the body of the mane underneath the spikes
+      ctx.fillStyle = mass ? tone(0, 0, L0 * 0.28) : dark; ctx.fillRect(R[0], R[1], R[2], R[3]);
+      if (mass) {
+        for (let i = 0; i < 22; i++) { const u = hr(), v = 0.05 + hr() * 0.7; line(R, [[u, v], [u + hr.range(-0.02, 0.02), Math.min(0.97, v + 0.15 + hr() * 0.3)]], i % 4 ? tone(0, 0, L0 * 0.5) : hiS, 1); }
+      } else for (let k = 0; k < 2; k++) { // each face of a spike: the lit facet mid blue with a bright line up its edge and its ridge, the other facet dark with a dim streak
+        const u0 = k * 0.5;
+        rect(R, u0 + 0.03, 0.08, u0 + 0.245, 0.9, mid);
+        rect(R, u0 + 0.05, 0.22, u0 + 0.085, 0.82, hiS);
+        rect(R, u0 + 0.19, 0.12, u0 + 0.24, 0.86, hiC);
+        rect(R, u0 + 0.3, 0.2, u0 + 0.33, 0.78, tone(0, 0, L0 * 0.6));
+        rect(R, u0 + 0.4, 0.34, u0 + 0.42, 0.7, tone(0, 0, L0 * 0.55));
+        rect(R, u0, 0, u0 + 0.02, 1, tone(0, 0, L0 * 0.15)); rect(R, u0 + 0.48, 0, u0 + 0.5, 1, tone(0, 0, L0 * 0.15));
+      }
+      if (!mass) for (let i = 0; i < 12; i++) { const u = hr(), v = 0.15 + hr() * 0.5; line(R, [[u, v], [u + hr.range(-0.015, 0.015), v + 0.1 + hr() * 0.2]], i % 3 ? mid : hiC, 1); }
+      rect(R, 0, 0.9, 1, 1, tone(0, 0, L0 * 0.18));
+      return;
+    }
     if (gl === 'abyss') { // like the sprite: blue feathers with brighter streaks running down them over a mass of near-black navy
       const mass = R === REG.hairS;   // the mane's body underneath the feathers
       ctx.fillStyle = shade(hc, mass ? -0.78 : -0.45); ctx.fillRect(R[0], R[1], R[2], R[3]);
