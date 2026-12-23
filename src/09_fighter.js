@@ -735,6 +735,8 @@ class Fighter {
       s.position.set(hd.x + fx * 0.11 * S + fz * side * 0.035 * S, hd.y + 0.035 * S, hd.z + fz * 0.11 * S - fx * side * 0.035 * S + 0.02);
       s.scale.setScalar(0.11 * S * pulse); s.material.opacity = 0.9; s.setFrame((t * 20 + i) % 4); s.visible = vis && this.state !== 'down';
     });
+    if (this._kg === undefined) this._kg = this.fm.root.getObjectByName('kyoGlow') || null;   // the 狂 on his back breathes with the aura
+    if (this._kg) this._kg.material.uniforms.uOpacity.value = (0.62 + 0.22 * Math.sin(t * 2.4)) * hot;
     const g = this.groundGlow; g.position.set(this.x, 0.016, 0.05); g.scale.set(S * (1 + 0.08 * Math.sin(t * 2.2)), S, 1); g.visible = vis;
     g.material.uniforms.uOpacity.value = 0.55 * hot * clamp(1 - this.y / 2.5, 0.2, 1);
   }

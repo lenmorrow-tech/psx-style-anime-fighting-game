@@ -15,9 +15,9 @@ const POSE_LEN = JOINTS.length * 3 + 3;
 const PARTS = {
   build: ['slim', 'athletic', 'toned', 'muscular', 'heavy', 'giant'],
   face: ['oval', 'sharp', 'round', 'square', 'long', 'heart', 'diamond', 'vline', 'wide', 'chiseled', 'soft', 'gaunt', 'pear', 'boxy', 'warrior'],
-  eyes: ['fierce', 'round', 'narrow', 'sleepy', 'glowing', 'cold', 'sharp', 'droopy', 'wide', 'hooded', 'cat', 'sparkle', 'beady', 'tired', 'stern'],
+  eyes: ['fierce', 'round', 'narrow', 'sleepy', 'glowing', 'cold', 'sharp', 'droopy', 'wide', 'hooded', 'cat', 'sparkle', 'beady', 'tired', 'stern', 'demon'],
   brows: ['thick', 'thin', 'angry', 'none', 'arched', 'bushy', 'slit', 'straight', 'worried', 'heavy'],
-  mouth: ['neutral', 'smirk', 'frown', 'fangs', 'grin', 'gritted', 'pout', 'open', 'smile', 'snarl', 'tongue', 'stern'],
+  mouth: ['neutral', 'smirk', 'frown', 'fangs', 'grin', 'gritted', 'pout', 'open', 'smile', 'snarl', 'tongue', 'stern', 'ragefangs'],
   scar: ['none', 'eye', 'cheek', 'nose', 'cross', 'stitches', 'slash'],
   facialHair: ['none', 'stubble', 'goatee', 'beard', 'mustache'],
   facePaint: ['none', 'warpaint', 'tiger', 'tears', 'kabuki', 'eyeblack', 'calavera', 'cracks'],
@@ -32,7 +32,7 @@ const PARTS = {
   belt: ['none', 'blackbelt', 'sash', 'leather', 'champ', 'rope', 'utility', 'chainbelt', 'mawashi'],
   hands: ['none', 'wraps', 'gloves', 'fingerless', 'bracers', 'mma', 'tape', 'claws', 'gauntlets', 'boxing', 'shackles'],
   feet: ['barefoot', 'tape', 'sneakers', 'boots', 'sandals', 'tabi', 'hightops', 'combat', 'wrestling', 'geta', 'zori', 'shinwraps', 'slides', 'skate'],
-  acc: ['none', 'scarf', 'necklace', 'beads', 'shoulderpad', 'armband', 'chain', 'headphones', 'dogtags', 'earrings', 'tattoo', 'spikecollar', 'veins'],
+  acc: ['none', 'scarf', 'necklace', 'beads', 'shoulderpad', 'armband', 'chain', 'headphones', 'dogtags', 'earrings', 'tattoo', 'spikecollar', 'veins', 'kanji'],
 };
 const SKIN_TONES = [
   // natural, light -> dark
@@ -632,6 +632,11 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
     if (bare && spec.scar === 'slash' && !spec.body.bust) bodySlash(R, 'torso');
     if (has('tattoo')) { tattoo(R, 0.62, 0.55); tattoo(R, 0.05, 0.5, 0.8); }
     if (has('veins')) { veins(R, 0.32, 0.5, 1, 3); veins(R, 0.7, 0.45, 1, 3); veins(R, 0.5, 0.2, 0.8, 2); }
+    if (has('kanji') && bare) { // 狂 burned across the whole back, glowing; drawn twice so it carries across the seam at the spine
+      const gc = C.glow || '#3a9aff'; clipReg(R);
+      for (const off of [0, 1]) drawKyo(ctx, (x, y) => regPx(R, off + (x - 0.5) * KYO_U, 0.9 - y * 0.78), 2.4, [{ col: rgba(gc, 0.3), w: 2.4 }, { col: gc, w: 1.3 }, { col: mixHex(gc, '#ffffff', 0.7), w: 0.55 }]);
+      ctx.restore();
+    }
     if (top === 'sportsbra' || (bare && spec.body.bust && top !== 'mesh')) {
       rect(R, 0, 0.45, 1, 0.78, A); line(R, [[0, 0.45], [1, 0.45]], ink, 1);
       rect(R, 0.34, 0.78, 0.4, 1, A); rect(R, 0.6, 0.78, 0.66, 1, A);
@@ -1294,6 +1299,57 @@ function paintAtlas(ctx, spec, C, dmg, seed) {
   if (dmg > 0) paintBodyDamage(ctx, spec, C, dmg, seed, { rect, line, regPx });
 }
 
+/** 狂 (madness) as brush strokes: x/y in 0..1 with y down, each point [x, y, brush width] */
+const KYO_STROKES = [
+  [[0.37, 0.05, 1.05], [0.28, 0.14, 0.9], [0.13, 0.24, 0.5]],                                                         // 犭: the short falling stroke at the top
+  [[0.08, 0.13, 1], [0.24, 0.24, 1.1], [0.34, 0.4, 1.15], [0.37, 0.6, 1.15], [0.33, 0.8, 1.05], [0.24, 0.93, 1], [0.15, 0.84, 0.6]],   // the long bowed hook
+  [[0.38, 0.42, 1.15], [0.28, 0.58, 1], [0.15, 0.71, 0.7], [0.02, 0.8, 0.4]],                                         // the falling stroke across it
+  [[0.5, 0.15, 0.9], [0.73, 0.14, 0.85], [0.95, 0.13, 0.95]],                                                         // 王: top
+  [[0.73, 0.15, 1], [0.73, 0.5, 0.95], [0.73, 0.86, 1]],                                                              // the upright
+  [[0.54, 0.49, 0.85], [0.73, 0.48, 0.8], [0.91, 0.47, 0.9]],                                                         // middle
+  [[0.48, 0.87, 0.95], [0.73, 0.86, 0.9], [0.98, 0.85, 1]],                                                           // bottom
+];
+const KYO_U = 0.28;   // how much of the way round the chest the back kanji spans
+/** draw 狂 with round brush strokes; toPx maps kanji space to canvas pixels, sz is the brush size in pixels, passes go wide/faint to thin/bright */
+function drawKyo(ctx, toPx, sz, passes) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const ps of passes) {
+    ctx.strokeStyle = ps.col; if (ps.blur) { ctx.shadowColor = ps.col; ctx.shadowBlur = ps.blur; } else ctx.shadowBlur = 0;
+    for (const st of KYO_STROKES) for (let i = 0; i < st.length - 1; i++) {
+      const [x0, y0, w0] = st[i], [x1, y1, w1] = st[i + 1], a = toPx(x0, y0), b = toPx(x1, y1);
+      ctx.lineWidth = Math.max(0.6, sz * ps.w * (w0 + w1) / 2); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+const _kyoTex = {};
+/** a soft glowing 狂 on a transparent canvas, for the additive glow laid over the back */
+function kyoGlowTex(col) {
+  if (_kyoTex[col]) return _kyoTex[col];
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), M = 0.14, toPx = (u, v) => [(M + u * (1 - 2 * M)) * 128, (M + v * (1 - 2 * M)) * 128];
+  drawKyo(x, toPx, 6, [{ col: rgba(col, 0.5), w: 2.6, blur: 14 }, { col, w: 1.3, blur: 8 }, { col: mixHex(col, '#ffffff', 0.75), w: 0.5 }]);
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter;
+  return (_kyoTex[col] = t);
+}
+/** the glow over the back kanji: a curved sheet hugging the back of the chest (chest-joint space), laid out like the painted strokes */
+function kyoGlowMesh(D, col) {
+  const rings = chestRings(D), y0 = rings[0].y, y1 = rings[rings.length - 1].y, sc = D.chestSc, M = 0.14;
+  const at = y => { for (let i = 1; i < rings.length; i++) if (y <= rings[i].y || i === rings.length - 1) { const a = rings[i - 1], b = rings[i], t = clamp((y - a.y) / ((b.y - a.y) || 1), 0, 1); return [lerp(a.rx, b.rx, t), lerp(a.rzb ?? a.rz, b.rzb ?? b.rz, t)]; } };
+  const pos = [], uv = [], idx = [], NU = 10, NV = 10;
+  for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
+    const tu = i / NU, tv = j / NV, kx = (tu - M) / (1 - 2 * M), ky = (tv - M) / (1 - 2 * M);   // kanji space, with a margin for the glow
+    const u = (kx - 0.5) * KYO_U, v = 0.9 - ky * 0.78, a = -Math.PI + u * TAU, y = y0 + v * (y1 - y0), [rx, rz] = at(y);
+    let p = [Math.sin(a) * rx, y, Math.cos(a) * rz]; if (sc) p = sc(p[0], p[1], p[2]);
+    pos.push(p[0] * 1.07, p[1], p[2] * 1.07); uv.push(tu, 1 - tv);
+  }
+  for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + 1, c2 = a + NU + 1, d = c2 + 1; idx.push(a, c2, b, b, c2, d); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, k) => (k % 3 === 2 ? -1 : 0)), 3)); geo.setIndex(idx);
+  const m = new THREE.Mesh(geo, psxMat({ map: kyoGlowTex(col), transparent: true, unlit: true, additive: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+  m.renderOrder = 3; m.name = 'kyoGlow';
+  return m;
+}
 /** Face paint inside the head region (centered at u = 0.5). Shared language with the 2D portraits.
  *  Texels on the head are ~0.76x as wide as they are tall in world space, so shapes are drawn a little wide. */
 function faceTones(skin) {
@@ -1323,12 +1379,29 @@ const EYE_SHAPES = {
   beady: { w: 9, h: 5, iw: 2, tilt: 0, lash: 1, wing: 1, lower: 1 },
   tired: { w: 10, h: 4, iw: 5, tilt: -1, lash: 2, wing: 1, lower: 1, lid: 1, bags: 1 },
   stern: { w: 10, h: 3, iw: 4, tilt: 1, lash: 2, wing: 1, lower: 1, stern: 1 },   // narrowed, the brow pressing down on it
+  demon: { w: 10, h: 5, iw: 6, tilt: 3, lash: 2, wing: 3, lower: 1 },               // a burning wedge: the lid slams down toward the nose
 };
 /** one anime eye drawn texel by texel. s = -1 / +1 side, ex = eye center x, ey = eye bottom row */
 function paintEye(ctx, ex, ey, s, style, C, T, o = {}) {
   const ink = '#140c14', E = EYE_SHAPES[style] || EYE_SHAPES.fierce;
   const w = E.w, h = E.h, half = Math.floor(w / 2);
   const px = (dx, y, c, ww = 1, hh = 1) => { ctx.fillStyle = c; ctx.fillRect(s > 0 ? ex + dx : ex - dx - ww, y, ww, hh); };
+  if (style === 'demon') { // an angry wedge: the upper lid slopes hard down to the nose, dark whites, an iris burning white-hot in the middle
+    const g = C.glow || C.eye, top = ey - h + 1;
+    for (let dx = -half; dx <= half; dx++) {
+      const t = (dx + half) / w, cut = Math.round((1 - t) * 3.2), y0 = top + cut, y1 = ey - (t > 0.85 ? 1 : 0);
+      if (y1 < y0) continue;
+      px(dx, y0, mixHex(g, '#04050a', 0.8), 1, y1 - y0 + 1);                                         // whites, smouldering dark
+      if (dx >= -2 && dx <= 3) px(dx, y0, dx === 0 || dx === 1 ? '#ffffff' : shade(g, 0.25), 1, y1 - y0 + 1);   // the iris, white-hot at its core
+      px(dx, y0 - 2, ink, 1, 2);                                                                     // heavy lid line along the slope
+    }
+    for (let k = 1; k <= 3; k++) px(half + k, top - 2 - k + 1, ink, 1, 2);                          // the outer corner flicks up and out
+    px(-half - 1, top + 3, ink, 1, 2);                                                               // inner corner, pressed low
+    px(-half + 1, ey + 1, ink, w - 1);                                                               // a hard lower lid
+    px(-half + 2, ey + 2, rgba(T.sh2, 0.8), w - 3);                                                  // and the shadow under it
+    px(-half + 3, top - 4, rgba(T.sh2, 0.9), w - 3);                                                 // the lid crease, pulled down too
+    return;
+  }
   // dx runs from the inner corner (-half) to the outer corner (+half); the inner corner sits lower when tilt > 0
   const top = ey - h + 1;
   // sclera: almond (corners trimmed)
@@ -1481,7 +1554,7 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
       const heavy = spec.brows === 'heavy';   // a thick, low bar pressing down on the eye, angled hard toward the nose
       const thick = spec.brows === 'thick' || spec.brows === 'straight' ? 2 : spec.brows === 'bushy' || heavy ? 3 : 1;
       const worried = spec.brows === 'worried';
-      const angry = !worried && (heavy || spec.brows === 'angry' || eyeStyle === 'fierce' || eyeStyle === 'glowing' || eyeStyle === 'sharp' || eyeStyle === 'cat' || eyeStyle === 'stern');
+      const angry = !worried && (heavy || spec.brows === 'angry' || eyeStyle === 'fierce' || eyeStyle === 'glowing' || eyeStyle === 'demon' || eyeStyle === 'sharp' || eyeStyle === 'cat' || eyeStyle === 'stern');
       const archK = spec.brows === 'arched' ? 3.4 : spec.brows === 'straight' ? 0.4 : heavy ? 0.7 : eyeStyle === 'droopy' ? 1 : 2;
       const by0 = ey - E.h - E.lash - (heavy ? 1 : 3), n = heavy ? 12 : 11;
       ctx.fillStyle = shade(C.hair, -0.25);
@@ -1533,12 +1606,22 @@ function paintFace(ctx, R, spec, C, dmg, seed) {
     ctx.fillStyle = '#f4f0ec'; ctx.fillRect(cx + 2, my - 1, 3, 1); ctx.fillRect(cx + 4, my, 1, 1);
     ctx.fillStyle = T.sh2; ctx.fillRect(cx + 3, my - 3, 3, 1);
   }
+  else if (spec.mouth === 'ragefangs') { // a furious snarl: wide and low, corners dragged down, teeth bared top and bottom, long fangs crossing the gap
+    const T0 = '#f2eee8', F = '#ffffff', IN = '#2a0610';
+    ctx.fillStyle = ink; ctx.fillRect(cx - 6, my - 2, 12, 1); ctx.fillRect(cx - 7, my - 1, 1, 3); ctx.fillRect(cx + 6, my - 1, 1, 3);   // upper lip, the corners
+    ctx.fillRect(cx - 8, my + 1, 1, 2); ctx.fillRect(cx + 7, my + 1, 1, 2); ctx.fillRect(cx - 6, my + 3, 12, 1);                   // corners dragged down, lower lip
+    ctx.fillStyle = IN; ctx.fillRect(cx - 6, my - 1, 12, 4); ctx.fillRect(cx - 7, my + 1, 1, 2); ctx.fillRect(cx + 6, my + 1, 1, 2);
+    ctx.fillStyle = T0; ctx.fillRect(cx - 5, my - 1, 10, 1); ctx.fillRect(cx - 4, my + 2, 8, 1);                                    // the rows of teeth
+    ctx.fillStyle = F; ctx.fillRect(cx - 5, my, 1, 2); ctx.fillRect(cx + 4, my, 1, 2);                                              // upper fangs, hanging into the gap
+    ctx.fillRect(cx - 2, my + 1, 1, 1); ctx.fillRect(cx + 1, my + 1, 1, 1);                                                         // lower fangs, pointing up
+    ctx.fillStyle = T.sh2; for (const sd of [-1, 1]) { ctx.fillRect(cx + sd * 6 - (sd < 0 ? 1 : 0), my - 3, 1, 1); ctx.fillRect(cx + sd * 5 - (sd < 0 ? 1 : 0), my - 4, 1, 1); ctx.fillRect(cx + sd * 4 - (sd < 0 ? 1 : 0), my - 5, 1, 1); }   // the sneer creasing up to the nose
+  }
   else if (spec.mouth === 'tongue') { // cheeky tongue out of the corner
     lipLine(cx - 3, cx + 3, my); ctx.fillStyle = '#c83a4a'; ctx.fillRect(cx + 1, my + 1, 3, 2); ctx.fillStyle = '#e0606a'; ctx.fillRect(cx + 2, my + 1, 1, 1); ctx.fillStyle = ink; ctx.fillRect(cx + 1, my + 3, 3, 1);
   }
   else lipLine(cx - 3, cx + 3, my);
   if (!lucha) {
-    const lipDrop = spec.mouth === 'fangs' || spec.mouth === 'gritted' ? 2 : spec.mouth === 'grin' ? 1 : spec.mouth === 'open' ? 3 : spec.mouth === 'tongue' ? 2 : 0;
+    const lipDrop = spec.mouth === 'fangs' || spec.mouth === 'gritted' || spec.mouth === 'ragefangs' ? 2 : spec.mouth === 'grin' ? 1 : spec.mouth === 'open' ? 3 : spec.mouth === 'tongue' ? 2 : 0;
     ctx.fillStyle = spec.mouth === 'stern' ? rgba(T.sh, 0.7) : T.lip; ctx.fillRect(cx - 2, my + 1 + lipDrop, 4, spec.mouth === 'pout' ? 2 : 1);           // lower lip
     ctx.fillStyle = sh; ctx.fillRect(cx - 2, my + 3 + (lipDrop ? Math.min(2, lipDrop) - 1 : 0) + (spec.mouth === 'pout' ? 1 : 0), 4, 1);              // lip shadow
     ctx.fillStyle = rgba(T.hi, 0.7); ctx.fillRect(cx - 1, my - 2, 2, 1);                                    // philtrum light
@@ -1788,6 +1871,8 @@ function buildFighterModel(specIn, colors, seed = 1, opts = {}) {
   /* --- chest: pecs, lats, traps and shoulder blades are sculpted into the rings */
   D.chestSc = chestSculpt(D, D.torsoK);
   add(J.chest, ringStack(chestRings(D), 20, REG.torso, { capEnd: true, sculpt: D.chestSc }));
+  if ((spec.acc1 === 'kanji' || spec.acc2 === 'kanji') && ['none', 'rolledgi', 'bandage', 'harness', 'mesh'].includes(spec.top) && !['jacket', 'coat', 'track', 'leather', 'bomber', 'varsity', 'haori', 'puffer', 'denim', 'gakuran', 'parka', 'windbreaker', 'hoodie', 'cape', 'vest'].includes(spec.outer || 'none'))
+    J.chest.add(kyoGlowMesh(D, C.glow || '#3a9aff'));   // the back kanji glows for real, unless something covers the back
   /* --- neck */
   add(J.neck, ringStack([
     { y: -0.02, rx: D.neckR * 1.15, rz: D.neckR * 1.1 },

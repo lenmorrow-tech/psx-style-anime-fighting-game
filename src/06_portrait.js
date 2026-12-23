@@ -34,7 +34,7 @@ function drawPortrait(ctx, x, y, size, look, o = {}) {
   // whole-head tilt per expression
   const tilt = expr === 'hurt' ? -0.12 : expr === 'ko' ? 0.22 : expr === 'win' ? 0.05 : 0;
   const skin = C.skin, skinSh = celShadow(skin, 0.32), skinHi = shade(skin, 0.18);
-  const hair = C.hair, hairSh = celShadow(hair, 0.45), hairHi = shade(hair, 0.45);
+  const hair = spec.hair === 'demonmane' ? shade(C.hair, -0.3) : C.hair, hairSh = celShadow(hair, 0.45), hairHi = shade(hair, 0.45);   // the demon mane is a darker navy, like its sprite
   const face = faceOutline(spec.face, spec.body.build);
   const lw = 2.2;
 
@@ -390,39 +390,43 @@ function drawEyes(ctx, spec, C, expr, fillStroke, curve) {
       continue;
     }
     const sz = e.far ? 0.82 : 1;
-    const h = ({ round: 9, narrow: 4.6, cold: 6, sleepy: 5.4, sharp: 4.4, droopy: 6.6, wide: 10, hooded: 5, cat: 5.2, sparkle: 10, beady: 6.4, tired: 5, stern: 4.2 }[style] || 7) * sz;
+    const h = ({ round: 9, narrow: 4.6, cold: 6, sleepy: 5.4, sharp: 4.4, droopy: 6.6, wide: 10, hooded: 5, cat: 5.2, sparkle: 10, beady: 6.4, tired: 5, stern: 4.2, demon: 6.4 }[style] || 7) * sz;
     const lid = expr === 'win' ? 2 : 0, side = e.far ? 1 : -1;        // side: which way the outer corner points
-    const tilt = style === 'sharp' || style === 'cat' ? 2.8 : (style === 'fierce' || style === 'glowing' || style === 'cold' || style === 'stern' || expr === 'shout') ? 1.8 : style === 'droopy' ? -1.8 : style === 'sleepy' || style === 'tired' ? -0.6 : 0;
+    const tilt = style === 'demon' ? 3.6 : style === 'sharp' || style === 'cat' ? 2.8 : (style === 'fierce' || style === 'glowing' || style === 'cold' || style === 'stern' || expr === 'shout') ? 1.8 : style === 'droopy' ? -1.8 : style === 'sleepy' || style === 'tired' ? -0.6 : 0;
     // eye socket shading + lid crease
     // sclera (almond: inner corner lower when the eye is tilted)
     const pIn = [x - side * w, y + tilt * 0.4], pOut = [x + side * w, y - tilt * 0.3];
-    const scl = [pIn, [x - side * w * 0.35, y - h * 0.8 + lid + tilt * 0.3], [x + side * w * 0.55, y - h * 0.85 + lid - tilt * 0.3], pOut, [x + side * w * 0.4, y + h * 0.35], [x - side * w * 0.45, y + h * 0.38]];
+    const demon = style === 'demon', hot = demon || style === 'glowing';
+    const scl = demon // an angry wedge: the upper lid slopes hard down toward the nose
+      ? [pIn, [x - side * w * 0.3, y - h * 0.32], [x + side * w * 0.6, y - h * 0.95], pOut, [x + side * w * 0.4, y + h * 0.3], [x - side * w * 0.45, y + h * 0.25]]
+      : [pIn, [x - side * w * 0.35, y - h * 0.8 + lid + tilt * 0.3], [x + side * w * 0.55, y - h * 0.85 + lid - tilt * 0.3], pOut, [x + side * w * 0.4, y + h * 0.35], [x - side * w * 0.45, y + h * 0.38]];
     ctx.save();
     ctx.beginPath(); { const n = scl.length, mid = (a2, b2) => [(a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2]; let m = mid(scl[n - 1], scl[0]); ctx.moveTo(m[0], m[1]); for (let i = 0; i < n; i++) { const pp = scl[i], qq = scl[(i + 1) % n], mm = mid(pp, qq); ctx.quadraticCurveTo(pp[0], pp[1], mm[0], mm[1]); } ctx.closePath(); }
-    ctx.fillStyle = style === 'glowing' ? mixHex(C.glow, '#1a1020', 0.7) : '#f8f4ee'; ctx.fill(); ctx.clip();
+    ctx.fillStyle = demon ? mixHex(C.glow, '#04050a', 0.82) : style === 'glowing' ? mixHex(C.glow, '#1a1020', 0.7) : '#f8f4ee'; ctx.fill(); ctx.clip();
     ctx.fillStyle = rgba('#8a7a90', 0.35); ctx.fillRect(x - w - 2, y - h - 2, w * 2 + 4, h * 0.45 + 2);       // lash shadow on the white
     // iris: dark rim, top shadow, bright lower crescent, pupil, catch-lights
-    const ic = style === 'glowing' ? C.glow : C.eye;
+    const ic = hot ? C.glow : C.eye;
     const big = style === 'round' || style === 'wide' || style === 'sparkle';
-    const irx = (style === 'cold' || style === 'sharp' || style === 'stern' ? 0.36 : style === 'beady' ? 0.24 : big ? 0.58 : style === 'cat' ? 0.44 : 0.5) * w, iry = h * (big ? 0.62 : style === 'beady' ? 0.42 : style === 'stern' ? 0.95 : 0.78);
+    const irx = (demon ? 0.42 : style === 'cold' || style === 'sharp' || style === 'stern' ? 0.36 : style === 'beady' ? 0.24 : big ? 0.58 : style === 'cat' ? 0.44 : 0.5) * w, iry = h * (big ? 0.62 : style === 'beady' ? 0.42 : style === 'stern' ? 0.95 : 0.78);
     const ix = x + side * 0.6, iy = y - h * 0.18;
     ctx.fillStyle = shade(ic, -0.45); ctx.beginPath(); ctx.ellipse(ix, iy, irx, iry, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = ic; ctx.beginPath(); ctx.ellipse(ix, iy + 0.4, irx - 0.8, iry - 0.8, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = shade(ic, 0.45); ctx.beginPath(); ctx.ellipse(ix, iy + iry * 0.45, irx * 0.75, iry * 0.4, 0, 0, Math.PI); ctx.fill();
     ctx.fillStyle = rgba(shade(ic, -0.6), 0.8); ctx.beginPath(); ctx.ellipse(ix, iy - iry * 0.45, irx, iry * 0.5, 0, Math.PI, TAU); ctx.fill();
-    ctx.fillStyle = style === 'glowing' ? '#ffffff' : '#0c0810'; ctx.beginPath(); ctx.ellipse(ix, iy, irx * (style === 'cat' ? 0.13 : style === 'cold' || style === 'sharp' ? 0.25 : 0.38), iry * (style === 'cat' ? 0.95 : 0.5), 0, 0, TAU); ctx.fill();
+    if (demon) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(ix, iy + iry * 0.1, irx * 0.6, iry * 0.6, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#071030'; ctx.beginPath(); ctx.ellipse(ix, iy + iry * 0.05, irx * 0.11, iry * 0.8, 0, 0, TAU); ctx.fill(); }   // white-hot, split by a slit pupil
+    else { ctx.fillStyle = style === 'glowing' ? '#ffffff' : '#0c0810'; ctx.beginPath(); ctx.ellipse(ix, iy, irx * (style === 'cat' ? 0.13 : style === 'cold' || style === 'sharp' ? 0.25 : 0.38), iry * (style === 'cat' ? 0.95 : 0.5), 0, 0, TAU); ctx.fill(); }
     if (style === 'sparkle') { ctx.fillStyle = '#ffffff'; const sx = ix - side * irx * 0.25, sy = iy + iry * 0.1, r = 2.2 * sz; ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, rr = k % 2 ? r * 0.35 : r; ctx.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }
     if (style === 'wide' || style === 'sparkle') { ctx.fillStyle = rgba('#ffffff', 0.85); ctx.beginPath(); ctx.arc(ix - side * irx * 0.2, iy - iry * 0.05, 0.9 * sz, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(ix + side * irx * 0.45, iy + iry * 0.15, 0.6 * sz, 0, TAU); ctx.fill(); }
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ix + side * irx * 0.35, iy - iry * 0.4, (style === 'stern' ? 0.9 : 1.5) * sz, (style === 'stern' ? 1 : 1.9) * sz, 0, 0, TAU); ctx.fill();
     if (style !== 'stern') { ctx.beginPath(); ctx.arc(ix - side * irx * 0.4, iy + iry * 0.42, 0.8 * sz, 0, TAU); ctx.fill(); }
-    if (style === 'glowing') { ctx.fillStyle = rgba(C.glow, 0.5); ctx.beginPath(); ctx.arc(ix, iy, irx * 1.4, 0, TAU); ctx.fill(); }
+    if (hot) { ctx.fillStyle = rgba(C.glow, 0.5); ctx.beginPath(); ctx.arc(ix, iy, irx * 1.4, 0, TAU); ctx.fill(); }
     ctx.restore();
-    if (style === 'glowing') { ctx.fillStyle = rgba(C.glow, 0.25); ctx.beginPath(); ctx.ellipse(x, y - 1, w * 1.5, h, 0, 0, TAU); ctx.fill(); }
+    if (hot) { ctx.fillStyle = rgba(C.glow, demon ? 0.32 : 0.25); ctx.beginPath(); ctx.ellipse(x, y - 1, w * (demon ? 1.8 : 1.5), h * (demon ? 1.2 : 1), 0, 0, TAU); ctx.fill(); }
     // upper lash: a filled wedge thickening toward the outer corner, plus a wing flick
-    const L0 = [pIn[0] - side * 0.6, pIn[1] + 0.3], L1 = [x - side * w * 0.2, y - h * 0.95 + lid], L2 = [pOut[0] + side * 0.8, pOut[1] - 0.8];
+    const L0 = [pIn[0] - side * 0.6, pIn[1] + 0.3], L1 = demon ? [x + side * w * 0.15, y - h * 0.62] : [x - side * w * 0.2, y - h * 0.95 + lid], L2 = [pOut[0] + side * 0.8, pOut[1] - 0.8];
     ctx.fillStyle = INK; ctx.beginPath();
     ctx.moveTo(L0[0], L0[1]); ctx.quadraticCurveTo(L1[0], L1[1] - 2.6, L2[0], L2[1] - 1.6);
-    const wingY = style === 'droopy' ? 2.6 : style === 'sharp' || style === 'cat' ? -4.2 : -3.2;   // tareme wing flicks down, sharp eyes flick hard up
+    const wingY = style === 'droopy' ? 2.6 : demon ? -5 : style === 'sharp' || style === 'cat' ? -4.2 : -3.2;   // tareme wing flicks down, sharp eyes flick hard up
     ctx.lineTo(L2[0] + side * 3 * sz, L2[1] + wingY * sz); ctx.lineTo(L2[0] + side * 0.6, L2[1] + 1.4);
     ctx.quadraticCurveTo(L1[0], L1[1] + 0.6, L0[0] + side * 0.6, L0[1] + 0.8); ctx.closePath(); ctx.fill();
     if (style === 'round') { ctx.lineWidth = 1.2; ctx.strokeStyle = INK; ctx.beginPath(); ctx.moveTo(L2[0] - side * 1.5, L2[1]); ctx.lineTo(L2[0] + side * 1.6, L2[1] - 3.2); ctx.stroke(); }
@@ -440,6 +444,21 @@ function drawEyes(ctx, spec, C, expr, fillStroke, curve) {
 function drawMouth(ctx, spec, expr, fillStroke, curve, skinSh) {
   const mx = 52, my = 67;
   ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+  if (spec.mouth === 'ragefangs' && expr !== 'hurt' && expr !== 'ko') { // a furious snarl: wide, corners dragged down, clenched teeth and long fangs
+    const op = expr === 'shout' ? 3.4 : expr === 'win' ? 1.2 : 0;
+    const M = [[mx - 9, my + 2.4], [mx - 5, my - 1.6], [mx, my - 2.4], [mx + 5, my - 1.8], [mx + 9, my + 2], [mx + 6, my + 4.6 + op], [mx, my + 5.4 + op], [mx - 6, my + 4.8 + op]];
+    fillStroke(M, '#3a0810', 1.6);
+    ctx.save(); ctx.beginPath(); M.forEach(([x2, y2], i) => (i ? ctx.lineTo(x2, y2) : ctx.moveTo(x2, y2))); ctx.closePath(); ctx.clip();
+    ctx.fillStyle = '#f2eee8'; ctx.fillRect(mx - 8, my - 3, 16, 2.4); ctx.fillRect(mx - 7, my + 3.4 + op, 14, 2.4);                 // rows of teeth
+    ctx.strokeStyle = rgba(INK, 0.55); ctx.lineWidth = 0.5; ctx.beginPath(); for (let i = -3; i <= 3; i++) { ctx.moveTo(mx + i * 2, my - 3); ctx.lineTo(mx + i * 2, my - 0.8); } ctx.stroke();
+    ctx.restore();
+    for (const sd of [-1, 1]) {
+      fillStroke([[mx + sd * 5.6, my - 1.4], [mx + sd * 4.7, my + 4.4 + op * 0.6], [mx + sd * 3.6, my - 1.8]], '#ffffff', 0.8);       // upper fangs, past the lower teeth
+      fillStroke([[mx + sd * 2.8, my + 4.6 + op], [mx + sd * 2.2, my + 1.4 + op * 0.4], [mx + sd * 1.4, my + 4.8 + op]], '#ffffff', 0.7);   // lower fangs, pointing up
+      ctx.strokeStyle = rgba(INK, 0.8); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(mx + sd * 9.6, my + 3.4); ctx.quadraticCurveTo(mx + sd * 10.4, my - 2, mx + sd * 7, my - 6.4); ctx.stroke();   // the sneer, up to the nose
+    }
+    return;
+  }
   if (expr === 'hurt') {
     curve([[mx - 6, my - 1], [mx + 5, my - 2], [mx + 6, my + 3], [mx - 5, my + 4]], '#4a1018', 1.6);
     ctx.fillStyle = '#fff'; ctx.fillRect(mx - 5, my - 1, 10, 2); ctx.fillRect(mx - 4, my + 2, 8, 1.4);

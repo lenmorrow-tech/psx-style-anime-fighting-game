@@ -123,6 +123,7 @@ class IntroGate {
    the bosses: the Black Sun, the Architect, and what woke up under the city (4 bars) -> the logo slammed into concrete */
 const IBAR = 60 / 140 * 4;
 const INTRO_A = 4 * IBAR, INTRO_CUTS = 8, INTRO_C = INTRO_A + INTRO_CUTS * IBAR, INTRO_Z = INTRO_C + 2 * IBAR, INTRO_LOGO = INTRO_C + 4 * IBAR, INTRO_END = INTRO_LOGO + 6;
+const INTRO_SFX = ['WHAM!', 'CRACK!', 'BOOM!', 'SMASH!', 'KRAK!', 'THWACK!', 'BAM!', 'POW!'];
 const INTRO_CAPTIONS = [[0.4, 3.2, 'THE CITY HAS KINGS.'], [3.5, 6.7, 'AND EVERY KING HAS AN OWNER.'],
   [INTRO_C + 0.15, INTRO_C + IBAR - 0.08, 'THE BLACK SUN RULES THE UNDERGROUND.'], [INTRO_C + IBAR + 0.1, INTRO_Z - 0.08, 'THE ARCHITECT OWNS THE GROUND IT STANDS ON.'],
   [INTRO_Z + 0.25, INTRO_LOGO - 0.15, 'BUT SOMETHING WOKE UP UNDER THE CITY.']];
@@ -138,7 +139,10 @@ class IntroScene {
     this.bosses = ['vanta', 'magna', 'zoraku'].map(id => ROSTER_BY_ID[id]);
     this.models = new Map(); this.P = Pose.make(); this.A = Pose.make();
     this.drops = Array.from({ length: 70 }, (_, i) => ({ x: Math.random() * UI_W, y: Math.random() * UI_H, v: 0.6 + Math.random() * 2, c: PAINT_COLS[i % PAINT_COLS.length], r: 1 + Math.random() * 2.5 }));
-    this.shards = []; this.lines = 0;
+    this.shards = []; this.lines = 0; this.imp = null;
+    // the fight posters slapped up round the logo, drawn a few frames at a time during the cold open so the logo never stalls
+    const pd = ROSTER.filter(d => !d.hiddenBoss); for (let i = pd.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pd[i], pd[j]] = [pd[j], pd[i]]; }
+    this.posterQ = pd.slice(0, 20); this.posters = [];
     this.stage('tower'); this.prep(0);
     // the abyss aura for the last boss: blue flames, two eyes and the hole he climbs out of
     this.aura = [];
@@ -203,7 +207,9 @@ class IntroScene {
       if (b.kind === 'cut') this.prep(b.i + 1); else if (b.kind === 'boss') this.prep(this.cards.length + b.i + 1);
     }
     if (b.kind === 'cut' && a.lt < 0.62 && b.lt >= 0.62) { SFX.play('hit', { lvl: 2 }); this.shake = 9; R.flashWhite = 0.35; this.lines = 0.2; }   // the strike lands
-    if (b.kind === 'abyss' && a.lt < 2.75 && b.lt >= 2.75) { SFX.play('ko'); this.shake = 10; R.flashWhite = 0.3; }
+    if (b.kind === 'abyss' && a.lt < 1.95 && b.lt >= 1.95) { SFX.play('hit', { lvl: 2 }); SFX.play('whoosh'); this.shake = 12; R.flashWhite = 0.2; }   // 狂 burns up on his back
+    if (b.kind === 'abyss' && a.lt < 2.6 && b.lt >= 2.6) { SFX.play('ko'); this.shake = 10; R.flashWhite = 0.3; }                                     // and he looks straight at you
+    if (t > 1 && this.posterQ.length) { const d = this.posterQ.shift(); this.posters.push({ def: d, img: getPortrait('ip_' + d.id, fighterLook(d, 0, 0), 64, 'neutral', 0, d.color), rot: (Math.random() - 0.5) * 0.14 }); }
     for (const [k, col] of [[0.15, '#c8c0b0'], [0.65, '#9ab8ff']]) if (was < INTRO_LOGO + k && t >= INTRO_LOGO + k) {   // each half of the logo smashes into the wall
       SFX.play('hit', { lvl: 2 }); if (k > 0.5) SFX.play('ko'); this.shake = k > 0.5 ? 16 : 12; R.flashWhite = k > 0.5 ? 0.9 : 0.8;
       const cx = k > 0.5 ? UI_W / 2 + 90 : UI_W / 2 - 40, cy = k > 0.5 ? 192 : 132;
@@ -226,7 +232,7 @@ class IntroScene {
     for (const [, s] of this.stages) s.group.visible = false;
     for (const [, m] of this.models) m.h.visible = false;
     for (const s of this.aura) s.visible = false; for (const s of this.eyes) s.visible = false; this.hole.visible = false;
-    let stId = 'tower', def = null, card = null, fov = 34;
+    let stId = 'tower', def = null, card = null, fov = 34; this.kyoK = -1;
     if (sg.kind === 'open') {
       // 1. Magna Tower at night: from high over the skyline, down past the crane, onto the slab where the fights happen
       const k = easeInOut(clamp(sg.lt / INTRO_A, 0, 1));
@@ -247,6 +253,11 @@ class IntroScene {
       else { const a = lerp(-0.5, 0.25, push); this.cam.position.set(side * (Math.sin(a + 0.9) * 3.0), 1.9 - push * 0.5, Math.cos(a + 0.9) * 3.0 + 0.4); this.cam.lookAt(side * -0.55, 1.2, 0); }   // a swing round them
       fov = 34 - kick * 6;
       PSXU.uDarken.value = 0;
+      if (lt >= 0.62 && (!this.imp || this.imp.i !== sg.i)) { // where the strike lands on screen: the hand or foot reaching furthest from the chest
+        this.cam.updateMatrixWorld(true); const c = new THREE.Vector3(), v = new THREE.Vector3(); m.fm.J.chest.getWorldPosition(c);
+        let best = null, bd = -1; for (const j of ['lHand', 'rHand', 'lFoot', 'rFoot']) { m.fm.J[j].getWorldPosition(v); const d = v.distanceTo(c); if (d > bd) { bd = d; best = v.clone(); } }
+        best.project(this.cam); this.imp = { i: sg.i, x: clamp((best.x + 1) / 2 * UI_W, 60, UI_W - 60), y: clamp((1 - best.y) / 2 * UI_H, 70, 172), word: INTRO_SFX[sg.i % INTRO_SFX.length], col: def.color || '#ffd23a' };
+      }
     } else if (sg.kind === 'boss') {
       // 3. the bosses, darker, slower: the Black Sun on his throne, then the woman who owns the building it sits in
       def = this.bosses[sg.i]; stId = def.stage; card = { def, lt: sg.lt / IBAR, ci: sg.i + 1, boss: true };
@@ -261,8 +272,8 @@ class IntroScene {
       // 4. under the city: the floor opens, and he climbs out of it with the blue fire already on him
       def = this.bosses[2]; stId = 'abyss';
       const m = this.model(def), lt = sg.lt;
-      const ho = easeOut(clamp(lt / 0.5, 0, 1)), up = easeOut(clamp((lt - 0.45) / 1.6, 0, 1)), lift = easeInOut(clamp((lt - 2.55) / 0.35, 0, 1));
-      this.hole.visible = true; this.hole.position.set(0, 0.02, 0.15); this.hole.scale.setScalar(Math.max(0.001, ho * 1.1 * (1 - clamp((lt - 2.2) / 0.6, 0, 1))));
+      const ho = easeOut(clamp(lt / 0.45, 0, 1)), up = easeOut(clamp((lt - 0.4) / 1.25, 0, 1)), lift = easeInOut(clamp((lt - 2.6) / 0.3, 0, 1));
+      this.hole.visible = true; this.hole.position.set(0, 0.02, 0.15); this.hole.scale.setScalar(Math.max(0.001, ho * 1.1 * (1 - clamp((lt - 1.6) / 0.5, 0, 1))));
       m.h.visible = up > 0; m.h.position.set(0, -2.6 * (1 - up), 0); m.h.scale.x = -1;
       poseIdle(this.P, 'abyss', t * 60); Pose.lerp(this.P, Pose.from(INTRO_POSES.abyss[0], stanceBase('abyss')), this.P, lift);
       this.pose(m, this.P);
@@ -273,14 +284,27 @@ class IntroScene {
         s.visible = up > 0.05; s.position.set(ch.x + Math.cos(ang) * 0.36 * S, m.h.position.y + (0.05 + p * 2.05) * S, ch.z + Math.sin(ang) * 0.25 * S);
         const sc = (0.26 + life * 0.3) * S * hot; s.scale.set(sc * 0.65, sc * 1.5, 1); s.material.opacity = 0.62 * life * hot; s.setFrame((t * 13 + i) % 4);
       });
-      const ry = m.fm.root.rotation.y, fx = Math.sin(ry) * -1, fz = Math.cos(ry);
-      this.eyes.forEach((s, i) => { const sd = i ? 1 : -1; s.visible = up > 0.6; s.position.set(hd.x + fx * 0.11 * S + fz * sd * 0.035 * S, hd.y + 0.035 * S, hd.z + fz * 0.11 * S - fx * sd * 0.035 * S + 0.02); s.scale.setScalar(0.12 * S * (1 + lift * 1.6)); s.material.opacity = 0.95; s.setFrame((t * 20 + i) % 4); });
-      // low over the floor watching the hole, tilting up as he rises, then right into his face when the head comes up
-      const k = easeInOut(clamp((lt - 0.3) / 2.0, 0, 1)), z = easeInOut(clamp((lt - 2.6) / 0.8, 0, 1));
-      this.cam.position.set(lerp(1.6, 0.9, k) - z * 0.5, lerp(0.5, 1.3, k) + z * 0.5, lerp(3.4, 3.0, k) - z * 1.6);
-      this.cam.lookAt(lerp(0, -0.2, k), lerp(0.1, 1.5, k) + z * 0.4, 0);
-      PSXU.uDarken.value = 0.12;
-      if (lt > 2.3) card = { def, lt: (lt - 2.3) / 1.1, ci: 3, boss: true, abyss: true };
+      const ry = m.fm.root.rotation.y, fx = Math.sin(ry) * -1, fz = Math.cos(ry), back = lt >= 1.75 && lt < 2.55;
+      this.eyes.forEach((s, i) => { const sd = i ? 1 : -1; s.visible = up > 0.6 && !back; s.position.set(hd.x + fx * 0.11 * S + fz * sd * 0.035 * S, hd.y + 0.035 * S, hd.z + fz * 0.11 * S - fx * sd * 0.035 * S + 0.02); s.scale.setScalar(0.1 * S * (1 - lift * 0.6)); s.material.opacity = 0.9 - lift * 0.5; s.setFrame((t * 20 + i) % 4); });
+      // the 狂 on his back burns up while the camera is behind him
+      const kg = m.fm.root.getObjectByName('kyoGlow'), burn = clamp((lt - 1.85) / 0.15, 0, 1) * (1 - clamp((lt - 2.5) / 0.4, 0, 1));
+      if (kg) kg.material.uniforms.uOpacity.value = 0.85 + burn * (1.1 + 0.25 * Math.sin(t * 40));
+      // low over the floor watching the hole and tilting up as he rises, a swing round behind him to his back, then a cut right into his face
+      const af = Math.atan2(fx, fz);
+      if (lt < 1.75) {
+        const k = easeInOut(clamp((lt - 0.3) / 1.4, 0, 1));
+        this.cam.position.set(lerp(1.6, 0.9, k), lerp(0.5, 1.3, k), lerp(3.4, 3.0, k)); this.cam.lookAt(lerp(0, -0.2, k), lerp(0.1, 1.5, k), 0);
+      } else if (lt < 2.55) {
+        const o = easeInOut(clamp((lt - 1.75) / 0.45, 0, 1)), a2 = Math.atan2(0.9, 3.0) + o * (Math.PI - 0.5), r2 = lerp(3.15, 2.5, o);
+        this.cam.position.set(ch.x + Math.sin(a2) * r2, lerp(1.3, 1.2, o), ch.z + Math.cos(a2) * r2); this.cam.lookAt(ch.x, lerp(1.5, ch.y + 0.05, o), ch.z);
+        this.kyoK = (lt - 1.95) / 0.6;
+      } else {
+        const z = easeOut(clamp((lt - 2.55) / 0.6, 0, 1)), d = lerp(1.35, 1.08, z), sd = Math.atan2(fx, fz) + 0.32;
+        const ey = this.eyes[0].position.y;   // eye level
+        this.cam.position.set(hd.x + Math.sin(sd) * d, ey - 0.17, hd.z + Math.cos(sd) * d); this.cam.lookAt(hd.x, ey - 0.12 - z * 0.01, hd.z);   // his face in the top of the frame, the name under it
+      }
+      PSXU.uDarken.value = lt >= 2.55 ? 0 : 0.12;
+      if (lt > 2.55) card = { def, lt: (lt - 2.55) / 0.88, ci: 3, boss: true, abyss: true };
     } else {
       // 5. the logo, over the city from above
       const k = clamp(sg.lt / 5, 0, 1);
@@ -294,6 +318,8 @@ class IntroScene {
     ctx.save(); ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
     if (this.lines > 0) this.drawLines(ctx, card && card.def.color);
     if (card && sg.kind === 'cut' && sg.lt < 0.14) this.drawWipe(ctx, card.def.color, sg.lt / 0.14, sg.i % 2 ? 1 : -1);
+    if (sg.kind === 'cut' && this.imp && this.imp.i === sg.i && sg.lt >= 0.62) this.drawImpact(ctx, sg.lt - 0.62);
+    if (this.kyoK >= 0 && this.kyoK < 1) this.drawKyoSlam(ctx, this.kyoK);
     if (card && card.abyss) this.drawAbyssCard(ctx, card.lt);
     else if (card) this.drawCard(ctx, card.def, card.lt, card.ci, card.boss);
     if (sg.kind === 'logo') this.drawLogo(ctx, sg.lt);
@@ -319,6 +345,31 @@ class IntroScene {
     const a = this.lines / 0.2; ctx.save(); ctx.globalAlpha = 0.7 * a; ctx.strokeStyle = col || '#ffffff';
     for (let i = 0; i < 28; i++) { const ang = i / 28 * TAU + i * 0.37, r0 = 90 + (i * 37) % 60, r1 = r0 + 60 + (i * 53) % 120; ctx.lineWidth = 1 + (i % 3);
       ctx.beginPath(); ctx.moveTo(UI_W / 2 + Math.cos(ang) * r0, UI_H / 2 + Math.sin(ang) * r0 * 0.6); ctx.lineTo(UI_W / 2 + Math.cos(ang) * r1, UI_H / 2 + Math.sin(ang) * r1 * 0.6); ctx.stroke(); }
+    ctx.restore();
+  }
+  /** the strike lands: two frames of an ink impact frame, then a comic sound word bursting off the fist */
+  drawImpact(ctx, dt) {
+    const I = this.imp, col = I.col;
+    if (dt < 0.07) { // impact frame: the screen goes to the fighter's colour, black rays slam out from the hit, a white star in the middle
+      ctx.save(); ctx.fillStyle = rgba(col, 0.55); ctx.fillRect(0, 0, UI_W, UI_H); ctx.fillStyle = '#0b0710';
+      for (let i = 0; i < 22; i++) { const a = i / 22 * TAU + (i * 0.61) % 0.3, w = 0.05 + (i % 3) * 0.03, r0 = 26 + (i * 13) % 30;
+        ctx.beginPath(); ctx.moveTo(I.x + Math.cos(a) * r0, I.y + Math.sin(a) * r0); ctx.lineTo(I.x + Math.cos(a - w) * 700, I.y + Math.sin(a - w) * 700); ctx.lineTo(I.x + Math.cos(a + w) * 700, I.y + Math.sin(a + w) * 700); ctx.fill(); }
+      ctx.restore();
+    }
+    const k = clamp(dt / 0.08, 0, 1), out = clamp((dt - 0.5) / 0.2, 0, 1);
+    if (out < 1) { // the starburst and the word
+      ctx.save(); ctx.globalAlpha = 1 - out; ctx.translate(I.x, I.y); ctx.rotate(-0.12 + (I.i % 2) * 0.24); const r = 34 * (0.4 + 0.6 * easeOut(k));
+      ctx.beginPath(); for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, rr = i % 2 ? r * 0.5 : r * (1 + (i % 4 === 0 ? 0.35 : 0)); ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr * 0.8); }
+      ctx.closePath(); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#0b0710'; ctx.stroke(); ctx.restore();
+      drawGraffiti(ctx, I.word, I.x, I.y - 2 - dt * 18, 30, { fill: ['#ffffff', col, shade(col, -0.4)], glow: col, rot: (I.i % 2 ? 0.12 : -0.12) }, dt < 0.08 ? 1.9 - k * 0.9 : 1, 1 - out);
+    }
+  }
+  /** 狂, huge, slammed across the screen in burning blue while the camera is on his back */
+  drawKyoSlam(ctx, k) {
+    const pop = k < 0.12 ? 1.7 - easeOut(k / 0.12) * 0.7 : 1 + (k - 0.12) * 0.06, al = clamp(k / 0.06, 0, 1) * (1 - clamp((k - 0.8) / 0.2, 0, 1));
+    const W = 210 * pop, H = 210 * pop, cx = UI_W / 2, cy = UI_H / 2 - 8;
+    ctx.save(); ctx.globalAlpha = al * 0.9; ctx.globalCompositeOperation = 'lighter';
+    drawKyo(ctx, (x, y) => [cx + (x - 0.5) * W, cy + (y - 0.5) * H], 13 * pop, [{ col: rgba('#1a4aff', 0.45), w: 2.4, blur: 28 }, { col: '#3a8aff', w: 1.25, blur: 12 }, { col: '#d8ecff', w: 0.45 }]);
     ctx.restore();
   }
   /** a slash of the next fighter's colour wiping across the cut */
@@ -357,6 +408,16 @@ class IntroScene {
   /** CONCRETE / KINGS smashed into a wall: cracks spread from each impact, chunks of concrete fly, paint drips */
   drawLogo(ctx, lt) {
     for (const d of this.drops) { ctx.fillStyle = rgba(d.c, 0.55 * clamp(lt - 0.6, 0, 1)); ctx.fillRect(d.x, d.y, d.r, d.r * 3); }
+    this.posters.forEach((p, i) => { // fight posters slapped up along the top and bottom of the wall, one every few frames, framing the logo
+      const t0 = 1.0 + i * 0.07, k = clamp((lt - t0) / 0.08, 0, 1); if (k <= 0) return;
+      const row = i % 2, col2 = (i >> 1), x = 36 + col2 * 63 + (row ? 31 : 0), y = row ? UI_H - 40 : 40, sc = 1.25 - easeOut(k) * 0.25;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot); ctx.scale(sc, sc); ctx.globalAlpha = k * 0.92;
+      ctx.fillStyle = '#ece6d8'; ctx.fillRect(-31, -31, 62, 62); ctx.drawImage(p.img, -28, -28, 56, 48);
+      ctx.fillStyle = '#0b0710'; ctx.fillRect(-28, 20, 56, 9); inkText(ctx, p.def.name, 0, 28, 7, p.def.color || '#ffffff', 'center', { lw: 0, italic: false, weight: 800 });
+      ctx.fillStyle = rgba('#000000', 0.25); ctx.fillRect(-31, -31, 62, 62);
+      ctx.fillStyle = rgba('#f4f0e0', 0.8); ctx.fillRect(-36, -34, 14, 5); ctx.fillRect(22, 28, 14, 5);   // tape on the corners
+      ctx.restore();
+    });
     const crack = (cx, cy, k, seed, col) => { // jagged cracks radiating out of the impact, growing over a few frames
       if (k <= 0) return; const r = RNG(seed); ctx.save(); ctx.strokeStyle = col; ctx.lineCap = 'round';
       for (let i = 0; i < 11; i++) { let x = cx, y = cy, a = i / 11 * TAU + r() * 0.4; const len = (40 + r() * 90) * k; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(x, y);

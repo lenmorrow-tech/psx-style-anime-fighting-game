@@ -73,7 +73,7 @@ const GARMENT_COLORS = {
     windbreaker: { outer: '#1a2a6a' }, puffer: { outer: '#c02030' }, varsity: { outer: '#7a1020' }, coat: { outer: '#3a3a44' }, jacket: { outer: '#8a5a2a' }, track: { outer: '#1a3a9a' } },
 };
 /** labels for part ids that mean different things in different slots */
-const PART_NAMES_BY_KEY = { belt: { leather: 'Leather belt' }, feet: { tape: 'Taped feet' }, hands: { tape: 'Taped fists' }, face: { long: 'Long', round: 'Round', soft: 'Soft', pear: 'Pear', boxy: 'Boxy', gaunt: 'Gaunt' }, eyes: { round: 'Round', cat: 'Cat eyes', sparkle: 'Sparkle', beady: 'Beady', tired: 'Tired' }, brows: { straight: 'Straight', worried: 'Worried' }, mouth: { smile: 'Smile', snarl: 'Snarl', tongue: 'Tongue out' } };
+const PART_NAMES_BY_KEY = { belt: { leather: 'Leather belt' }, feet: { tape: 'Taped feet' }, hands: { tape: 'Taped fists' }, face: { long: 'Long', round: 'Round', soft: 'Soft', pear: 'Pear', boxy: 'Boxy', gaunt: 'Gaunt' }, eyes: { round: 'Round', cat: 'Cat eyes', sparkle: 'Sparkle', beady: 'Beady', tired: 'Tired', demon: 'Demon' }, brows: { straight: 'Straight', worried: 'Worried' }, mouth: { smile: 'Smile', snarl: 'Snarl', tongue: 'Tongue out', ragefangs: 'Angry fangs' }, acc1: { kanji: 'Back kanji' }, acc2: { kanji: 'Back kanji' } };
 const nice = v => typeof v === 'string' ? (PART_NAMES[v] || v.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())) : String(v);
 const RANDOM_NAMES = ['NOVA', 'RAZOR', 'KITE', 'BRICK', 'MONA', 'JINX', 'TORA', 'DRIFT', 'OBI', 'SABLE', 'ROOK', 'ZEKE', 'MAKO', 'VEX', 'ONYX', 'KAI', 'LUMA', 'BLAZE', 'SKETCH', 'TANK'];
 

@@ -736,87 +736,98 @@ function buildHair(spec, C, D, HD, J, add, chain, seed) {
       }
       break;
     }
-    case 'demonmane': { // Zoraku's mane: one big mass of hair around the head, parted down the middle. Long feathers flow from the part
-      // out and down over it and flare into points: up and out at the top corners, straight out over the ears, hooking down at the jaw.
-      // Pointed bangs to the brows with the forehead showing in a peak at the part, two locks framing the face, and a knot tied at the back.
+    case 'demonmane': { // Zoraku's mane, after the sprite: a huge, wide, flat-topped mass of feathers parted down the middle. From the part they
+      // sweep down and out in nested V's, then stack out sideways in rows past the ears; the top corners kick up and out, a hook curls down past
+      // each cheek to the mouth, pointed bangs fan out from the part with a peak of forehead between them, and a knot is tied at the back.
       cap({ k: 1.06, jag: 0.008 });
       if (lucha) break;
-      const MC = _HV(0, HD.cy + 0.1 * HD.ry, HD.z - 0.12 * HD.rzB);                     // the mane's own centre: a little above and behind the skull's
-      const MX = 1.55 * HD.rx, MYT = 1.5 * HD.ry, MYB = 1.05 * HD.ry, MZF = 0.86 * HD.rzF, MZB = 1.5 * HD.rzB;
-      const MD = (az, el) => _HV(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-      const MS = (d, k = 1) => _HV(MC.x + d.x * MX * k, MC.y + d.y * (d.y > 0 ? MYT : MYB) * k, MC.z + d.z * (d.z > 0 ? MZF : MZB) * k);
-      const MN = d => _HV(d.x / MX, d.y / (d.y > 0 ? MYT : MYB), d.z / (d.z > 0 ? MZF : MZB)).normalize();
-      const faceWin = (az, el) => Math.abs(az) < 1.0 && el < 0.52;                          // the opening the face looks out of
-      { // the mass itself: an open-fronted shell, lumpy, ragged along the bottom
-        const rowsEl = [-0.46, -0.3, -0.12, 0.08, 0.3, 0.52, 0.76, 1.0, 1.24, 1.45], segs = 28, rows = [];
-        for (let i = 0; i < rowsEl.length; i++) {
+      // the mass: a rounded box (a superellipsoid) centred above and behind the skull, so it towers over the head and spreads wide
+      const MC = HP2(0, 0.62, -0.2), NX = 2.8;
+      const AX = 1.62 * HD.rx, AYT = 1.12 * HD.ry, AYB = 1.05 * HD.ry, AZF = 0.92 * HD.rzF + 0.2 * HD.rzB, AZB = 1.45 * HD.rzB;
+      const ax3 = d => [AX, d.y > 0 ? AYT : AYB, d.z > 0 ? AZF * (1 - 0.3 * Math.max(0, d.y)) : AZB];   // the front slopes back as it rises
+      const surfK = d => { const [a, b, c] = ax3(d); return 1 / Math.pow(Math.pow(Math.abs(d.x) / a, NX) + Math.pow(Math.abs(d.y) / b, NX) + Math.pow(Math.abs(d.z) / c, NX), 1 / NX); };
+      const MS = (d, k = 1) => MC.clone().addScaledVector(d, surfK(d) * k);
+      const MN = d => { const p = d.clone().multiplyScalar(surfK(d)), [a, b, c] = ax3(d); return _HV(Math.sign(p.x) * Math.pow(Math.abs(p.x), NX - 1) / Math.pow(a, NX), Math.sign(p.y) * Math.pow(Math.abs(p.y), NX - 1) / Math.pow(b, NX), Math.sign(p.z) * Math.pow(Math.abs(p.z), NX - 1) / Math.pow(c, NX)).normalize(); };
+      const DIR = (x, y, z) => HP2(x, y, z).sub(MC).normalize();                     // direction from the mass's centre through a point given in head units
+      const inFace = p => { const hx = Math.abs(p.x) / HD.rx, hy = (p.y - HD.cy) / HD.ry, hz = (p.z - HD.z) / HD.rzF; return hz > 0.12 && hy < 0.66 && hx < 1.12; };
+      {
+        const ELS = [-1.25, -1.0, -0.78, -0.56, -0.36, -0.16, 0.04, 0.26, 0.5, 0.76, 1.02, 1.26, 1.45], segs = 32, rows = [];
+        for (let i = 0; i < ELS.length; i++) {
           const row = [];
           for (let j = 0; j <= segs; j++) {
-            const az = -Math.PI + j / segs * TAU, el = rowsEl[i] - (i === 0 && j % 2 ? 0.1 : 0);
-            const p = MS(MD(az, el), 1 + 0.035 * Math.sin(az * 7 + el * 5 + seed) * Math.cos(el));
-            row.push(g.v(p.x, p.y, p.z, uvOf(REG.hairS, j / segs, lerp(0.04, 0.96, i / (rowsEl.length - 1)))));
+            const az = -Math.PI + j / segs * TAU, el = ELS[i] - (i === 0 && j % 2 ? 0.12 : 0);
+            const d = _HV(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+            const p = MS(d, 1 + 0.03 * Math.sin(az * 9 + el * 6 + seed) * Math.cos(el));
+            row.push({ i: g.v(p.x, p.y, p.z, uvOf(REG.hairS, j / segs, lerp(0.04, 0.96, i / (ELS.length - 1)))), p });
           }
           rows.push(row);
         }
         const top = MS(_HV(0, 1, 0)), tv = g.v(top.x, top.y, top.z, uvOf(REG.hairS, 0.5, 1));
         for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < segs; j++) {
-          const az = -Math.PI + (j + 0.5) / segs * TAU;
-          if (faceWin(az, rowsEl[i])) continue;
-          g.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]);
+          const q = [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]];
+          if (inFace(q[0].p.clone().add(q[1].p).add(q[2].p).add(q[3].p).multiplyScalar(0.25))) continue;
+          g.quad(q[0].i, q[1].i, q[2].i, q[3].i);
         }
-        for (let j = 0; j < segs; j++) g.tri(rows[rows.length - 1][j], rows[rows.length - 1][j + 1], tv);
+        for (let j = 0; j < segs; j++) g.tri(rows[rows.length - 1][j].i, rows[rows.length - 1][j + 1].i, tv);
       }
-      /** a feather laid over the mass along a path of directions, lifting off it in the middle and flaring out into a point at the end */
-      const mlock = (dirs, o) => {
-        const pd = pathDirs(dirs), n = o.n || 9, f0 = o.from != null ? o.from : 0.6, pts = [], ups = [], ws = [];
+      /** a feather laid over the mass through points given in head units; it lifts off the mass in the middle and flares out past it into a point */
+      const mlock = (P, o) => {
+        const pd = pathDirs(P.map(q => DIR(q[0], q[1], q[2]))), n = o.n || 10, f0 = o.from != null ? o.from : 0.55, pts = [], ups = [], ws = [];
         for (let i = 0; i <= n; i++) {
-          const u = i / n, d = pd(u), k = 1.03 + (o.lift || 0.04) * Math.sin(Math.PI * u) + (o.flare || 0) * Math.pow(Math.max(0, (u - f0) / (1 - f0)), 1.5);
-          const p = MS(d, k); if (o.drop) p.y -= o.drop * Math.pow(u, 3);
-          pts.push(p); ups.push(MN(d)); ws.push(i === n ? 0 : o.w * prof(u, o));
+          const u = i / n, d = pd(u), k = 1.025 + (o.lift || 0.04) * Math.sin(Math.PI * u) + (o.flare || 0) * Math.pow(Math.max(0, (u - f0) / (1 - f0)), 1.4);
+          const pt = MS(d, k); if (o.drop) pt.y -= o.drop * Math.pow(u, 2.5);
+          if (o.out) { const e = Math.pow(Math.max(0, (u - f0) / (1 - f0)), 1.3); pt.x += o.out[0] * e; pt.y += o.out[1] * e; pt.z += (o.out[2] || 0) * e; }   // tips pushed out (sideways, up) past the mass
+          pts.push(pt); ups.push(MN(d)); ws.push(i === n ? 0 : o.w * prof(u, o));
         }
-        sweepLock(g, pts, ups, ws, { sides: 4, flat: o.flat || 0.3, reg: o.reg });
+        sweepLock(g, pts, ups, ws, { sides: 4, flat: o.flat || 0.28 });
       };
-      const PART = (s, th) => _HV(s * 0.03, Math.sin(th), Math.cos(th)).normalize();
+      const jit = () => rng.range(-0.03, 0.03);
       for (const s of [-1, 1]) {
-        // the main feathers: from the part, out over the mass and down the side, the front ones finishing low beside the jaw,
-        // the top ones straight out over the ears, the ones from the back of the part out behind the head
-        // the front of the mass: feathers running diagonally down and out from the part (the V's over the forehead), flaring out at the side
-        for (const [th, az1, el1, fl, w] of [[0.6, 1.22, 0.02, 0.55, 0.062], [0.78, 1.3, 0.2, 0.58, 0.066], [0.96, 1.38, 0.38, 0.58, 0.068], [1.14, 1.44, 0.58, 0.55, 0.068], [1.32, 1.5, 0.78, 0.5, 0.066]]) {
-          const r = PART(s, th), el0 = Math.asin(r.y);
-          mlock([r, MD(s * 0.5, lerp(el0, el1, 0.45) + 0.04), MD(s * (az1 + rng.range(-0.04, 0.04)), el1 + rng.range(-0.04, 0.04))], { w, flare: fl, from: 0.62, lift: 0.04, bulge: 0.22, taper: 0.8, n: 10 });
+        // nested V's: from the part, down and out across the front of the mass, finishing as points past the sides
+        for (const [py, my, ty, tz, w] of [[0.8, 0.62, 0.34, 0.2, 0.028], [0.98, 0.8, 0.56, 0.12, 0.034], [1.17, 0.98, 0.8, 0.04, 0.038], [1.35, 1.16, 1.02, -0.04, 0.04],
+          [1.51, 1.34, 1.22, -0.12, 0.04], [1.65, 1.52, 1.42, -0.2, 0.04], [1.77, 1.68, 1.58, -0.28, 0.038]])
+          mlock([[s * 0.025, py, 1.2], [s * 0.6, my + jit() * 0.5, 1.0], [s * 1.6, ty + jit(), tz]], { w, flare: 0.3, from: 0.6, lift: 0.035, bulge: 0.25, taper: 0.7, n: 11, out: [s * 0.035, -0.006] });
+        // the top: feathers from the part out over the crown, kicking up and out at the corner
+        mlock([[s * 0.03, 1.74, 0.3], [s * 0.7, 1.8, 0], [s * 1.5, 1.72, -0.3]], { w: 0.042, flare: 0.42, from: 0.55, lift: 0.05, bulge: 0.25, taper: 0.7, n: 11 });
+        mlock([[s * 0.03, 1.72, -0.2], [s * 0.6, 1.8, -0.5], [s * 1.4, 1.84, -0.7]], { w: 0.04, flare: 0.36, from: 0.55, lift: 0.05, bulge: 0.25, taper: 0.7, n: 11 });
+        mlock([[s * 0.03, 1.72, -0.5], [s * 0.6, 1.76, -0.8], [s * 1.35, 1.6, -1.1]], { w: 0.04, flare: 0.32, lift: 0.05, bulge: 0.25, taper: 0.7 });
+        // the sides: rows of feathers stacked from the top corner down to below the ear, pointing out and swept a little back
+        for (const [y, z0, z1, fl] of [[1.4, 0.1, -0.3, 0.42], [1.16, 0.02, -0.4, 0.46], [0.92, -0.06, -0.5, 0.46], [0.68, -0.12, -0.55, 0.44], [0.44, -0.14, -0.5, 0.4], [0.2, -0.1, -0.42, 0.34]]) {
+          mlock([[s * 1.05, y + 0.06, z0], [s * 1.6, y + jit(), z1]], { w: 0.036, flare: fl * 0.7, from: 0.25, lift: 0.03, bulge: 0.25, taper: 0.7, n: 8, out: [s * 0.05, -0.008, 0.01] });
+          mlock([[s * 1.0, y + 0.14, z0 - 0.7], [s * 1.55, y + 0.06 + jit(), z1 - 0.6]], { w: 0.036, flare: fl * 0.6, from: 0.3, lift: 0.03, bulge: 0.25, taper: 0.7, n: 8, out: [s * 0.045, -0.008, 0.012] });
+          mlock([[s * 0.9, y + 0.2, z0 - 1.4], [s * 1.4, y + 0.1 + jit(), z1 - 1.2]], { w: 0.036, flare: fl * 0.5, from: 0.35, lift: 0.03, bulge: 0.25, taper: 0.7, n: 8, out: [s * 0.03, -0.008] });
         }
-        // from the rim round the face down the side to the jaw
-        for (const [az0, el0, az1, el1, fl] of [[1.02, 0.5, 1.18, -0.42, 0.4], [1.1, 0.62, 1.32, -0.2, 0.5]])
-          mlock([MD(s * az0, el0), MD(s * (az0 + 0.1), lerp(el0, el1, 0.5)), MD(s * az1, el1)], { w: 0.064, flare: fl, from: 0.6, lift: 0.04, bulge: 0.25, taper: 0.8, n: 9 });
-        // over the top and the back: out over the ears and out behind
-        for (const [th, az1, el1, fl, w] of [[1.55, 1.6, 0.66, 0.5, 0.07], [1.8, 1.8, 0.5, 0.5, 0.07], [2.05, 2.1, 0.28, 0.5, 0.07], [2.3, 2.4, 0.05, 0.48, 0.068], [2.55, 2.7, -0.18, 0.45, 0.066]]) {
-          const r = PART(s, th), el0 = Math.asin(r.y), mid = MD(s * az1 * 0.55, lerp(el0, el1, 0.25) + 0.12);
-          mlock([r, mid, MD(s * (az1 + rng.range(-0.04, 0.04)), el1 + rng.range(-0.04, 0.04))], { w, flare: fl, lift: 0.05, bulge: 0.25, taper: 0.8, n: 10 });
+        // out from beside the face, under the V's, the lowest feathers point straight out
+        mlock([[s * 1.0, 0.5, 0.5], [s * 1.6, 0.36 + jit(), 0.15]], { w: 0.036, flare: 0.3, from: 0.3, lift: 0.03, bulge: 0.25, taper: 0.7, n: 8, out: [s * 0.05, -0.01] });
+        mlock([[s * 1.0, 0.24, 0.45], [s * 1.58, 0.1 + jit(), 0.1]], { w: 0.034, flare: 0.25, from: 0.3, lift: 0.03, bulge: 0.25, taper: 0.7, n: 8, out: [s * 0.045, -0.012] });
+        // the top corner kicks up and out
+        mlock([[s * 1.0, 1.66, 0.1], [s * 1.55, 1.62, -0.15]], { w: 0.04, flare: 0.3, from: 0.3, lift: 0.03, bulge: 0.25, taper: 0.7, n: 8, out: [s * 0.04, 0.03] });
+        mlock([[s * 1.1, 1.5, -0.3], [s * 1.6, 1.46, -0.5]], { w: 0.038, flare: 0.3, from: 0.3, lift: 0.03, bulge: 0.25, taper: 0.7, n: 8, out: [s * 0.045, 0.02] });
+        // the hooks: out past the cheek and curling down into a point at mouth level, a second one behind it
+        qlockS(HP2(s * 1.0, 0.12, 0.45), HP2(s * 1.8, -0.08, 0.32), HP2(s * 1.46, -0.84, 0.2), 0.068);
+        qlockS(HP2(s * 1.12, 0.05, -0.2), HP2(s * 1.9, -0.16, -0.3), HP2(s * 1.68, -0.72, -0.45), 0.058);
+        qlockS(HP2(s * 0.98, 0.3, 0.5), HP2(s * 1.12, -0.05, 0.62), HP2(s * 1.02, -0.42, 0.5), 0.026);          // a lock down the side of the face
+        // pointed bangs fanning out from the part, the forehead showing in a peak between the middle two
+        const fz = (x, y, k) => k * Math.sqrt(Math.max(0.05, 1 - x * x - y * y));
+        for (const [rx0, ry0, tx, ty, w] of [[0.06, 0.74, 0.2, 0.0, 0.02], [0.24, 0.78, 0.7, 0.3, 0.022], [0.46, 0.76, 0.95, 0.32, 0.022], [0.7, 0.72, 1.04, 0.1, 0.02]]) {
+          const R0 = MS(DIR(s * rx0, ry0, 1.3), 1.03), T = HP2(s * (tx + jit() * 0.5), ty, fz(tx, ty, 1.12)), Cc = HP2(s * (rx0 + tx) * 0.52, (ry0 + ty) * 0.5 + 0.08, fz((rx0 + tx) * 0.5, (ry0 + ty) * 0.5, 1.22));
+          qlockS(R0, Cc, T, w);
         }
-        // a second, shorter layer between them so the edge reads as stacked feathers
-        for (const [az0, el0, az1, el1, fl] of [[1.15, 0.9, 1.5, 0.75, 0.45], [1.2, 0.6, 1.55, 0.36, 0.5], [1.15, 0.3, 1.48, 0.0, 0.5], [1.1, 0.0, 1.32, -0.3, 0.45], [2.0, 0.85, 2.3, 0.62, 0.4], [2.2, 0.4, 2.6, 0.15, 0.4]])
-          mlock([MD(s * az0, el0), MD(s * az1, el1)], { w: 0.06, flare: fl, from: 0.35, lift: 0.03, bulge: 0.25, taper: 0.8, n: 7 });
-        // the hooks: out past the jaw, curling down
-        for (const [az, fl] of [[1.25, 0.32], [1.6, 0.36]]) mlock([MD(s * (az - 0.1), 0.0), MD(s * az, -0.32), MD(s * (az + 0.05), -0.5)], { w: 0.064, flare: fl, from: 0.45, lift: 0.04, drop: 0.035, bulge: 0.3, taper: 0.8, n: 9 });
-        // two locks framing the face, hanging beside the cheeks to the jaw
-        qlockS(S(dAT(s * 0.92, 0.76), 1.06), HP2(s * 1.2, 0.3, 0.62), HP2(s * 1.02, -0.36, 0.48), 0.046);
-        qlockS(S(dAT(s * 1.1, 0.72), 1.06), HP2(s * 1.4, 0.2, 0.45), HP2(s * 1.22, -0.48, 0.32), 0.05);
-        // bangs: pointed locks from the part to the brows, leaving a peak of forehead at the part
-        for (const [a0, t0, a1, t1, w] of [[0.05, 0.97, 0.26, 0.6, 0.044], [0.3, 0.94, 0.6, 0.6, 0.048], [0.6, 0.88, 0.9, 0.64, 0.044]])
-          fringe(s * a0, t0, s * a1 + rng.range(-0.02, 0.02), t1 + rng.range(-0.008, 0.008), { w, drop: 0.016, dx: s * 0.006, k0: 1.08, k1: 1.13, taper: 0.9, bulge: 0.3, n: 6 });
       }
-      // back: feathers from the back of the part falling down the back of the mass, flaring out at the bottom
-      for (let j = 0; j < 5; j++) { const x = (j - 2) / 2; mlock([PART(x >= 0 ? 1 : -1, 2.35 + Math.abs(x) * 0.2), MD(x * 0.5 + Math.PI, 0.45), MD(Math.PI + x * 0.75, -0.35)], { w: 0.075, flare: 0.4, lift: 0.05, bulge: 0.25, taper: 0.8, n: 9 }); }
-      napeLocks(6, 0.075, 0.042);   // short pointed locks over the nape under the mass
-      // the knot: the hair at the back gathered and tied in a thick knot with a metal ring, a spiky tuft bursting out of it
-      const kd = MD(Math.PI, 0.5), kc = MS(kd, 1.06), kn = MN(kd);
-      blobGeo(g, kc, 0.05, 0.045, 0.048, REG.hair, { segs: 9, rings: 6, amp: 0.14, f1: 3, f2: 3, ph: seed });
-      { const rs = ringStack([{ y: -0.016, rx: 0.04, rz: 0.04 }, { y: 0.016, rx: 0.04, rz: 0.04 }], 8, REG.metal), q = new THREE.Quaternion().setFromUnitVectors(_HV(0, 1, 0), kn);
-        g.merge(rs, new THREE.Matrix4().compose(kc.clone().addScaledVector(kn, 0.034), q, _HV(1, 1, 1))); }
-      const kt = kc.clone().addScaledVector(kn, 0.06);
-      for (const [dx, dy, len] of [[0, 0.7, 0.11], [0.7, 0.25, 0.1], [-0.7, 0.25, 0.1], [0.45, -0.6, 0.12], [-0.45, -0.6, 0.12], [0, -0.95, 0.13]]) {
+      // tufts standing up along the top edge
+      for (const x of [-1.2, -0.8, -0.4, 0, 0.4, 0.8, 1.2]) mlock([[x, 1.62, 0.2], [x * 1.08, 1.76, -0.35]], { w: 0.034, flare: 0.08, from: 0.3, lift: 0.02, bulge: 0.25, taper: 0.7, n: 6, out: [x * 0.01, 0.02] });
+      // the back: feathers from the crown falling down the back of the mass and flaring out below it
+      for (let j = 0; j < 9; j++) { const x = (j - 4) / 4; mlock([[x * 0.3, 1.6, -1.2], [x * 1.0, 0.7, -2.0], [x * 1.25, -0.5, -1.6]], { w: 0.04, flare: 0.3, from: 0.6, lift: 0.04, drop: 0.03, bulge: 0.25, taper: 0.7 }); }
+      napeLocks(6, 0.075, 0.042);
+      // the knot: the hair at the back gathered and tied off in a thick knot with a metal ring, a spiky tuft bursting out of it
+      const kd = DIR(0, 0.8, -2), kc = MS(kd, 1.05), kn = MN(kd);
+      blobGeo(g, kc, 0.06, 0.054, 0.058, REG.hair, { segs: 9, rings: 6, amp: 0.14, f1: 3, f2: 3, ph: seed });
+      { const rs = ringStack([{ y: -0.018, rx: 0.046, rz: 0.046 }, { y: 0.018, rx: 0.046, rz: 0.046 }], 8, REG.metal), q = new THREE.Quaternion().setFromUnitVectors(_HV(0, 1, 0), kn);
+        g.merge(rs, new THREE.Matrix4().compose(kc.clone().addScaledVector(kn, 0.044), q, _HV(1, 1, 1))); }
+      const kt = kc.clone().addScaledVector(kn, 0.072);
+      for (const [dx, dy, len] of [[0, 0.75, 0.13], [0.75, 0.3, 0.12], [-0.75, 0.3, 0.12], [0.5, -0.55, 0.14], [-0.5, -0.55, 0.14], [0, -0.95, 0.16], [0.3, 0.2, 0.15], [-0.3, 0.2, 0.15]]) {
         const d = kn.clone().multiplyScalar(0.9).add(_HV(dx, dy, 0)).normalize(), T = kt.clone().addScaledVector(d, len);
-        qlockS(kt, kt.clone().addScaledVector(d, len * 0.5).add(_HV(0, -0.012, 0)), T, 0.042, true);
+        qlockS(kt, kt.clone().addScaledVector(d, len * 0.5).add(_HV(0, -0.014, 0)), T, 0.048, true);
       }
       break;
     }
@@ -978,7 +989,11 @@ function paintHairTextures(ctx, spec, C, seed, H) {
     if (gl === 'abyss') { // like the sprite: blue feathers with brighter streaks running down them over a mass of near-black navy
       const mass = R === REG.hairS;   // the mane's body underneath the feathers
       ctx.fillStyle = shade(hc, mass ? -0.78 : -0.45); ctx.fillRect(R[0], R[1], R[2], R[3]);
-      for (let i = 0; i < (mass ? 14 : 30); i++) { const u = hr(), v = 0.08 + hr() * 0.55; line(R, [[u, v], [u + hr.range(-0.03, 0.03), Math.min(0.97, v + 0.22 + hr() * 0.4)]], mass ? shade(hc, -0.6) : i % 3 ? shade(hc, -0.2) : hc, i % 2 ? 2 : 1); }
+      if (!mass) for (let k = 0; k < 2; k++) { // each face of a feather: near-black at its edges, mid blue, a bright ridge down the middle
+        const u0 = k * 0.5; rect(R, u0 + 0.06, 0, u0 + 0.44, 1, shade(hc, -0.5)); rect(R, u0 + 0.16, 0, u0 + 0.34, 1, shade(hc, -0.15)); rect(R, u0 + 0.22, 0.06, u0 + 0.28, 0.62, shade(hc, 0.25));
+        rect(R, u0, 0, u0 + 0.03, 1, shade(hc, -0.85)); rect(R, u0 + 0.47, 0, u0 + 0.5, 1, shade(hc, -0.85));
+      }
+      for (let i = 0; i < (mass ? 14 : 18); i++) { const u = hr(), v = 0.08 + hr() * 0.55; line(R, [[u, v], [u + hr.range(-0.03, 0.03), Math.min(0.97, v + 0.22 + hr() * 0.4)]], mass ? shade(hc, -0.6) : i % 3 ? shade(hc, -0.6) : shade(hc, -0.1), 1); }
       if (!mass) for (let i = 0; i < 10; i++) { const u = hr(), v = 0.14 + hr() * 0.4; line(R, [[u, v], [u + hr.range(-0.02, 0.02), v + 0.08 + hr() * 0.12]], shade(hc, 0.35), 1); }
       rect(R, 0, 0.94, 1, 1, shade(hc, -0.8));
       return;
