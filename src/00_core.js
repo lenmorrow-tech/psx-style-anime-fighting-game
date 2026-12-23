@@ -118,6 +118,7 @@ const Options = Object.assign({
   control: ['classic', 'classic'],
   keys: JSON.parse(JSON.stringify(DEFAULT_KEYS)),
   showInputs: false,
+  touch: 'auto',          // on-screen controls: 'auto' (touch screens), 'on', 'off'
 }, Store.get('options', {}));
 if (!Options.keys || !Options.keys.p1) Options.keys = JSON.parse(JSON.stringify(DEFAULT_KEYS));
 // bindings added in later versions (e.g. TAUNT) fill in for players with older saved keys

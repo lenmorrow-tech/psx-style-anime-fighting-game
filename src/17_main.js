@@ -12,7 +12,7 @@ const Main = {
     try { R.init(); }
     catch (e) { if (boot) boot.textContent = 'This game needs WebGL - please enable hardware acceleration.'; throw e; }
     buildFxTextures();
-    Keys.init(); refreshGameKeys();
+    Keys.init(); refreshGameKeys(); Touch.init();
     if (boot) boot.remove();
     R.canvas.focus();
     Game.go(new IntroGate());
@@ -26,7 +26,7 @@ const Main = {
     });
   },
   step() {
-    Pads.poll();
+    Pads.poll(); Touch.update();
     const ev = MenuInput.poll();
     Game.scene.update(ev);
     Game.t += STEP;

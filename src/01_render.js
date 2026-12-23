@@ -20,6 +20,7 @@ const PSXU = {
   uFogFar: { value: 70 },
   uDarken: { value: 0 },
   uTime: { value: 0 },
+  uSil: { value: new THREE.Vector4(0, 0, 0, 0) },   // rgb + amount: every PSX surface drawn flat in one colour (the intro's silhouette frames)
 };
 
 const PSX_VERT = /* glsl */`
@@ -61,7 +62,7 @@ const PSX_VERT = /* glsl */`
   }`;
 
 const PSX_FRAG = /* glsl */`
-  uniform sampler2D map; uniform vec3 uTint, uFlash, uFogColor; uniform float uDarken, uDarkenMul, uAlphaTest, uOpacity, uFogAmt;
+  uniform sampler2D map; uniform vec3 uTint, uFlash, uFogColor; uniform float uDarken, uDarkenMul, uAlphaTest, uOpacity, uFogAmt; uniform vec4 uSil;
   uniform vec2 uScroll, uRep; uniform float uTime;
   varying vec3 vUvw; varying vec3 vShade; varying float vFog;
   void main() {
@@ -72,12 +73,13 @@ const PSX_FRAG = /* glsl */`
     c = mix(c, uFogColor, vFog * uFogAmt);
     c *= (1.0 - uDarken * uDarkenMul);
     c += uFlash;
+    c = mix(c, uSil.rgb, uSil.w);
     gl_FragColor = vec4(c, t.a * uOpacity);
   }`;
 
 const OUTLINE_FRAG = /* glsl */`
-  uniform vec3 uTint, uFlash; uniform float uOpacity;
-  void main() { gl_FragColor = vec4(uTint + uFlash * 0.6, uOpacity); }`;
+  uniform vec3 uTint, uFlash; uniform float uOpacity; uniform vec4 uSil;
+  void main() { gl_FragColor = vec4(mix(uTint + uFlash * 0.6, uSil.rgb, uSil.w), uOpacity); }`;
 
 let WHITE_TEX = null;
 /** Create a PSX material. opts: map, tint, unlit, toon, alphaTest, transparent, vcol, darken, side, scroll */
@@ -115,6 +117,10 @@ function outlineMat(thick = 0.02, color = '#0b0710') {
   m.defines = { OUTLINE: 1 };
   return m;
 }
+
+/** a shared thin outline, for fine pieces (pointed bangs over a face) that the normal thick one would swallow */
+let _fineOutline = null;
+function fineOutlineMat() { return _fineOutline || (_fineOutline = outlineMat(0.0045)); }
 
 /* -------------------------------------------------------- composite pass */
 const POST_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -212,7 +218,7 @@ const R = {
       MenuInput.mouse.y = (e.clientY - r.top) / r.height * UI_H;
     };
     canvas.addEventListener('pointermove', e => { toLogical(e); MenuInput.mouse.moved = true; });
-    canvas.addEventListener('pointerdown', e => { toLogical(e); MenuInput.mouse.down = true; MenuInput.mouse.click = true; AudioSys.unlock(); canvas.focus(); });
+    canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && typeof Touch !== 'undefined' && Touch.covers(e.clientX, e.clientY)) return; toLogical(e); MenuInput.mouse.down = true; MenuInput.mouse.click = true; AudioSys.unlock(); canvas.focus(); });
     addEventListener('pointerup', () => { MenuInput.mouse.down = false; });
     canvas.addEventListener('wheel', e => { MenuInput.mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
   },
@@ -239,7 +245,8 @@ const R = {
     if (h > wh) { h = wh; w = Math.round(wh * 16 / 9); }
     const dpr = Math.min(devicePixelRatio || 1, 2);
     this.canvas.style.width = w + 'px'; this.canvas.style.height = h + 'px';
-    this.canvas.style.left = ((ww - w) / 2) + 'px'; this.canvas.style.top = ((wh - h) / 2) + 'px';
+    const high = typeof Touch !== 'undefined' && Touch.on && wh > ww * 1.1;   // phone held upright: game at the top, the pad underneath
+    this.canvas.style.left = ((ww - w) / 2) + 'px'; this.canvas.style.top = (high ? Math.min((wh - h) / 2, Math.max(0, wh * 0.1)) : (wh - h) / 2) + 'px';
     this.renderer.setSize(Math.round(w * dpr), Math.round(h * dpr), false);
     this.postMat.uniforms.uOut.value.set(w * dpr, h * dpr);
   },

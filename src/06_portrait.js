@@ -550,6 +550,22 @@ function drawFaceDamage(ctx, dmg, rng, skin) {
 }
 
 /* ---------------------------------------------------------------- hair */
+/** the demon mane's sprite grid in portrait units: x in face half-widths from the middle, y in face half-widths up from the eye line */
+const DM_P = (x, y) => [51 + x * 23, 47 - y * 22];
+/** a pointed feather from a root to a tip, widest a third of the way, bent sideways by bend; an optional bright streak down its middle */
+function dmLeaf(ctx, r, t, w, fill, o = {}) {
+  const [x0, y0] = r, [x1, y1] = t, dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, b = o.bend || 0;
+  const mx = x0 + dx * 0.38 + nx * b, my = y0 + dy * 0.38 + ny * b, rw = o.root != null ? o.root : 0.45;
+  ctx.beginPath(); ctx.moveTo(x0 + nx * w * rw, y0 + ny * w * rw);
+  ctx.quadraticCurveTo(mx + nx * w * 1.3, my + ny * w * 1.3, x1, y1);
+  ctx.quadraticCurveTo(mx - nx * w * 1.3, my - ny * w * 1.3, x0 - nx * w * rw, y0 - ny * w * rw);
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+  if (o.lw !== 0) { ctx.strokeStyle = INK; ctx.lineWidth = o.lw || 1.1; ctx.stroke(); }
+  if (o.hi) { ctx.strokeStyle = o.hi; ctx.lineWidth = o.hw || 0.9; ctx.beginPath(); ctx.moveTo(x0 + dx * 0.18 + nx * w * 0.2, y0 + dy * 0.18 + ny * w * 0.2); ctx.quadraticCurveTo(mx + nx * w * 0.35, my + ny * w * 0.35, x0 + dx * 0.78, y0 + dy * 0.78); ctx.stroke(); }
+}
+/** the demon mane's colours, like the sprite: near-black navy under mid-blue feathers with saturated bright-blue streaks */
+const dmCols = hair => ({ dark: shade(hair, -0.5), mid: hueTone(hair, -3, 0, 1.05, 0), alt: shade(hair, -0.22), hi: hueTone(hair, -8, 12, 1.2, 26) });
+
 function drawHairBack(ctx, style, hair, sh, hi, curve, fillStroke, rng) {
   const stubble = (x0, y0, x1, y1, n = 220, a = 0.6) => { ctx.fillStyle = rgba(hair, a); for (let i = 0; i < n; i++) ctx.fillRect(x0 + rng() * (x1 - x0), y0 + rng() * (y1 - y0), 0.9, 0.9); };
   switch (style) {
@@ -574,21 +590,19 @@ function drawHairBack(ctx, style, hair, sh, hi, curve, fillStroke, rng) {
       fillStroke(pts.map(([x, y], i) => sc(i % 2 ? [x + rng.range(-1.2, 1.2), y + rng.range(-1.2, 1.2)] : [x, y])), hair);
       for (const q of [[[16, 63], [11, 73], [9, 57], [17, 56]], [[7, 45], [-5, 35], [9, 30], [13, 40]], [[-1, 16], [15, 17], [13, 25]], [[8, 1], [24, 8], [20, 14]]]) fillStroke(q.map(sc), sh, 0); break;
     }
-    case 'demonmane': { // Zoraku's mane: a wide mass of feathers flaring out on both sides, hooks curling down past the jaw, a knot tied at the back
-      const sc = ([x, y]) => [50 + (x - 50) * 0.9, 36 + (y - 36) * 0.94];
-      const pts = [[32, 64], [24, 74], [27, 88], [16, 80], [8, 92], [8, 74], [-4, 68], [6, 60], [-8, 52], [5, 46], [-7, 36], [7, 32], [-3, 18], [13, 18], [6, 2], [22, 7], [24, -8], [36, 1], [44, -9],
-        [51, 0], [58, -9], [65, 1], [77, -6], [78, 8], [93, 3], [89, 18], [104, 20], [92, 30], [107, 38], [93, 42], [105, 52], [91, 55], [99, 68], [87, 66], [93, 84], [80, 75], [75, 88], [70, 68]];
-      fillStroke(pts.map(([x, y], i) => sc(i % 2 ? [x, y] : [x + rng.range(-0.8, 0.8), y + rng.range(-0.8, 0.8)])), hair);
-      // the feathers: dark gaps between them and a bright streak down each, all running out from the head
-      for (const [x0, y0, x1, y1] of [[24, 20, 0, 18], [22, 32, -5, 36], [22, 44, -6, 52], [24, 56, -2, 66], [26, 64, 10, 86], [78, 18, 100, 20], [80, 30, 104, 38], [80, 42, 102, 52], [78, 54, 96, 66], [74, 64, 90, 82], [40, 10, 26, -4], [62, 10, 76, -4]]) {
-        const [a, b] = [sc([x0, y0]), sc([x1, y1])], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 3];
-        ctx.strokeStyle = sh; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(a[0], a[1] + 3); ctx.quadraticCurveTo(m[0], m[1] + 4, b[0], b[1] + 3); ctx.stroke();
-        ctx.strokeStyle = rgba(hi, 0.75); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a[0], a[1] - 1.5); ctx.quadraticCurveTo(m[0], m[1] - 1, (a[0] + 2 * b[0]) / 3, (a[1] + 2 * b[1]) / 3 - 1.5); ctx.stroke();
+    case 'demonmane': { // Zoraku's mane, off the sprite: a wide flat-topped mass, rows of feathers pointing straight out at the sides, a wing out
+      // level with the brow, and a hook curling down past each cheek to a point at mouth level. (The front of it, the V's and the bangs, is drawn over the face.)
+      let n = 0; const P = DM_P, { dark, mid, alt, hi: hc } = dmCols(hair), L = (r, t, w, o = {}) => { n++; dmLeaf(ctx, P(...r), P(...t), w * 0.72, o.fill || (n % 2 ? mid : alt), Object.assign({ hi: n % 2 ? hc : rgba(hc, 0.45), hw: 0.7 }, o)); };
+      curve([P(-1.72, 2.1), P(0, 2.2), P(1.72, 2.1), P(1.86, 1.2), P(1.8, 0.3), P(1.5, -0.25), P(1.05, -0.5), P(-1.05, -0.5), P(-1.5, -0.25), P(-1.8, 0.3), P(-1.86, 1.2)], dark, 2);
+      for (const x of [-1.5, -1.1, -0.7, -0.3, 0.1, 0.5, 0.9, 1.3]) L([x, 1.85], [x * 1.04 + 0.08, 2.3 + rng.range(-0.04, 0.04)], 3.2, { root: 0.6 });   // tufts along the top
+      for (const s2 of [-1, 1]) {
+        L([s2 * 1.2, 1.75], [s2 * 1.96, 2.02], 3.6);                                          // the top corner kicks up and out
+        for (const y of [1.78, 1.5, 1.22, 0.94]) L([s2 * 1.05, y - 0.12], [s2 * 1.97, y + rng.range(-0.04, 0.04)], 3.8, { bend: -s2 * 0.8 });   // the rows out the side
+        L([s2 * 1.0, 0.36], [s2 * 2.08, 0.5], 4.6, { bend: -s2 * 0.9 });                       // the wing
+        L([s2 * 1.0, 0.02], [s2 * 1.76, -0.06], 3.8, { bend: s2 * 0.5 });                      // and the edge tucked back in under it
+        L([s2 * 1.28, -0.16], [s2 * 1.64, -0.95], 4.4, { bend: s2 * 1.2, fill: dark });         // a hook behind,
+        L([s2 * 1.08, -0.22], [s2 * 1.46, -1.16], 6.4, { bend: s2 * 1.8 });                     // and the hook, down to mouth level
       }
-      // the knot: a thick tuft of hair tied at the back of the head with a metal ring, spiking out behind
-      fillStroke([[10, 28], [-2, 20], [2, 28], [-6, 34], [4, 36], [0, 44], [12, 38]].map(sc), hair, 1.6);
-      curve([[8, 24], [16, 21], [20, 28], [17, 36], [9, 37], [6, 30]].map(sc), hair, 1.8);
-      fillStroke([[14, 23], [18, 22], [21, 35], [17, 37]].map(sc), '#7a7e8a', 1.2);
       break;
     }
     case 'risingmane': { // a towering flame of spikes: straight up off the head and off the top of the frame, fanning out at the sides past the ears,
@@ -699,14 +713,17 @@ function drawHairFront(ctx, style, hair, sh, hi, curve, fillStroke, rng, spec) {
       }
       strands([[42, 30, 43, 38, 41, 45], [50, 29, 51, 40, 49, 50], [58, 29, 59, 37, 57, 44], [66, 30, 68, 39, 69, 47]]); break;
     }
-    case 'demonmane': { // parted down the middle: feathers sweeping out from the part in V's, pointed bangs to the brows, a peak of forehead at the part
-      const tips = [[78, 46], [75, 35], [72, 48], [68, 33], [64, 46], [60, 31], [57, 41], [53.5, 25], [50, 41], [46, 31], [42, 47], [38, 33], [34, 47], [31, 37], [29, 53]];
-      fillStroke([[27, 50], [24, 30], [31, 13], [50, 5], [70, 11], [79, 25], [80, 38]].concat(tips.map(([x, y], i) => [x + (i % 2 || i === 7 ? 0 : rng.range(-0.6, 0.6)), y + (i % 2 || i === 7 ? 0 : rng.range(-0.8, 0.8))])), hair);
-      for (const q of [[[30, 22], [50, 9], [36, 28]], [[70, 17], [54, 9], [66, 24]], [[33, 36], [51, 17], [40, 38]], [[68, 32], [55, 17], [61, 34]]]) fillStroke(q, sh, 0);   // shadow between the feathers
-      ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(53.5, 25); ctx.lineTo(52, 5); ctx.stroke();               // the part
-      strands([[52, 9, 40, 12, 28, 24], [52, 15, 40, 20, 31, 36], [53, 21, 44, 28, 36, 44], [52, 9, 63, 11, 74, 22], [53, 15, 63, 19, 74, 32], [54, 21, 61, 28, 68, 42]], INK, 1);
-      strands([[50, 11, 40, 14, 31, 21], [51, 17, 41, 22, 33, 32], [54, 11, 63, 14, 71, 20], [54, 17, 63, 21, 71, 30]], hi, 1.4);
-      strands([[48, 24, 44, 30, 42, 42], [58, 24, 61, 32, 63, 42]], rgba(hi, 0.6), 1);
+    case 'demonmane': { // the front of the demon mane: every feather fans up and out from the part, so they read as nested V's pointing down at it,
+      // and pointed bangs fan down from the bottom of the part over the brows, a peak of forehead between the middle two and a gap over each eye
+      let n = 0; const P = DM_P, { mid, alt, hi: hc } = dmCols(hair), L = (r, t, w, o = {}) => { n++; dmLeaf(ctx, P(...r), P(...t), w * 0.68, o.fill || (n % 3 ? mid : alt), Object.assign({ hi: n % 3 === 1 ? hc : n % 3 ? rgba(hc, 0.4) : null, hw: 0.7, lw: 0.9 }, o)); };
+      const rays = [[0.6, 1.98, 1.1], [0.7, 1.94, 1.56], [0.88, 1.7, 1.96], [1.14, 1.28, 2.16], [1.48, 0.78, 2.22], [1.86, 0.26, 2.24]];
+      const B = (r, t, s2) => { const [ry0, tx, ty] = r, A = [0.04, ry0], T = [tx, ty], M = [tx * 0.42, ry0 + (ty - ry0) * 0.58], C2 = [2 * M[0] - (A[0] + T[0]) / 2, 2 * M[1] - (A[1] + T[1]) / 2];
+        return [s2 * ((1 - t) * (1 - t) * A[0] + 2 * t * (1 - t) * C2[0] + t * t * T[0]), (1 - t) * (1 - t) * A[1] + 2 * t * (1 - t) * C2[1] + t * t * T[1]]; };
+      for (const s2 of [-1, 1]) for (const r of rays) L(B(r, 0.42, s2), B(r, 1, s2), 3.6, { root: 0.7 });                 // the outer leaves out to the edge
+      for (const s2 of [-1, 1]) for (const r of rays.slice().reverse()) L(B(r, 0, s2), B(r, 0.62, s2), 4.0, { root: 0.3 });   // then the inner ones from the part over their roots
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(...P(0, 0.6)); ctx.lineTo(...P(0, 2.3)); ctx.stroke();   // the part
+      for (const s2 of [-1, 1]) for (const [r, t, w] of [[[0.84, 0.46], [1.12, 0.36], 3.0], [[0.66, 0.52], [1.06, 0.2], 3.4], [[0.48, 0.56], [0.92, 0.04], 3.8],
+        [[0.3, 0.6], [0.47, 0.13], 3.2], [[0.08, 0.64], [0.24, -0.38], 3.9]]) L([s2 * r[0], r[1]], [s2 * t[0], t[1]], w, { bend: s2 * 0.6, root: 0.5 });   // the bangs, inner ones on top
       break;
     }
     case 'risingmane': { // the hair rises straight up off a hairline that sweeps down into a peak in the middle of the forehead

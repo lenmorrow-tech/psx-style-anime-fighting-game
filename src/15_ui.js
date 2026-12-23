@@ -118,29 +118,68 @@ class IntroGate {
     R.frame(null, null, time);
   }
 }
-/* The intro, cut to the 'opening' track (140 bpm, one bar = 1.714 s):
-   cold open over Magna Tower (4 bars) -> eight fighters, one per bar, each on their own stage, each throwing their signature strike ->
-   the bosses: the Black Sun, the Architect, and what woke up under the city (4 bars) -> the logo slammed into concrete */
-const IBAR = 60 / 140 * 4;
-const INTRO_A = 4 * IBAR, INTRO_CUTS = 8, INTRO_C = INTRO_A + INTRO_CUTS * IBAR, INTRO_Z = INTRO_C + 2 * IBAR, INTRO_LOGO = INTRO_C + 4 * IBAR, INTRO_END = INTRO_LOGO + 6;
+/* The intro, cut to the 'opening' track (96 bpm boom-bap, one bar = 2.5 s, one beat = 0.625 s):
+   a cold open of words slammed on the beat over the city in black silhouette against flat colour (2 bars) ->
+   eight fighters, half a bar each, every strike freezing into a silhouette on the hit (4 bars) ->
+   eight more as slanted portrait panels, one a beat (2 bars) -> the bosses, shapes first then the reveal (2 bars) ->
+   what woke up under the city (2 bars) -> the logo slammed into concrete */
+const IBAR = 60 / 96 * 4, IBEAT = IBAR / 4, ICUT = IBAR / 2;
+const INTRO_A = 2 * IBAR, INTRO_CUTS = 8, INTRO_P = INTRO_A + INTRO_CUTS * ICUT, INTRO_C = INTRO_P + 2 * IBAR, INTRO_Z = INTRO_C + 2 * IBAR, INTRO_LOGO = INTRO_Z + 2 * IBAR, INTRO_END = INTRO_LOGO + 6;
+const INTRO_AK = (2 * 60 / 140 * 4) / (2 * IBAR);   // the abyss rise was choreographed to two bars at 140: play it at this pace over two of these
+const INTRO_HIT = IBEAT, INTRO_FREEZE = 0.24;        // each fighter's strike lands on the second beat of their cut and holds there, in silhouette
 const INTRO_SFX = ['WHAM!', 'CRACK!', 'BOOM!', 'SMASH!', 'KRAK!', 'THWACK!', 'BAM!', 'POW!'];
-const INTRO_CAPTIONS = [[0.4, 3.2, 'THE CITY HAS KINGS.'], [3.5, 6.7, 'AND EVERY KING HAS AN OWNER.'],
-  [INTRO_C + 0.15, INTRO_C + IBAR - 0.08, 'THE BLACK SUN RULES THE UNDERGROUND.'], [INTRO_C + IBAR + 0.1, INTRO_Z - 0.08, 'THE ARCHITECT OWNS THE GROUND IT STANDS ON.'],
-  [INTRO_Z + 0.25, INTRO_LOGO - 0.15, 'BUT SOMETHING WOKE UP UNDER THE CITY.']];
+// the cold open, a word a beat: [word, x, y, size, rot, background, ink, echo, echo]
+const INTRO_WORDS = [['THIS', 210, 118, 120, -0.07, '#ffd23a', '#0b0710', '#ff3a2a', '#ffffff'], ['CITY', 420, 196, 150, 0.05, '#ff3a2a', '#ffffff', '#0b0710', '#ffd23a'],
+  ['NEVER', 300, 124, 124, -0.04, '#f4f0e8', '#0b0710', '#2a6aff', '#ff3a2a'], ['SLEEPS.', 352, 206, 128, 0.03, '#2a6aff', '#ffffff', '#0b0710', '#5affff'],
+  ['NEITHER', 300, 118, 112, -0.05, '#ff3fa4', '#ffffff', '#0b0710', '#ffd23a'], ['DO', 400, 196, 196, 0.06, '#ffd23a', '#0b0710', '#ff3fa4', '#ffffff'],
+  ['ITS', 220, 132, 150, -0.06, '#5affff', '#0b0710', '#ff3a2a', '#ffffff'], ['KINGS.', 322, 188, 176, 0, '#ff3a2a', '#ffffff', '#0b0710', '#ffd23a']];
+const INTRO_CAPTIONS = [[INTRO_C + ICUT + 0.05, INTRO_C + IBAR - 0.04, 'THE BLACK SUN RULES THE UNDERGROUND.'], [INTRO_C + IBAR + ICUT + 0.05, INTRO_Z - 0.04, 'THE ARCHITECT OWNS THE GROUND IT STANDS ON.'],
+  [INTRO_Z + 0.3, INTRO_LOGO - 0.2, 'BUT SOMETHING WOKE UP UNDER THE CITY.']];
+let _introHT = null;
+/** a sheet of halftone dots growing toward its edges, twice the screen so its clear middle can sit anywhere */
+function introHalftone() {
+  if (_introHT) return _introHT;
+  const c = makeCanvas(UI_W * 2, UI_H * 2), g = c.getContext('2d'), S = 7; g.fillStyle = '#000';
+  for (let y = 0; y < c.height; y += S) for (let x = (y / S) % 2 ? S / 2 : 0; x < c.width; x += S) {
+    const r = clamp((Math.hypot((x - UI_W) / UI_W, (y - UI_H) / UI_H * 1.2) - 0.12) * 3.8, 0, S * 0.62);
+    if (r > 0.3) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+  }
+  return _introHT = c;
+}
+/** kinetic type: a word slammed on from big, overshooting into place and creeping on, with echoes trailing it in other colours */
+function introSlam(ctx, word, x, y, size, age, o = {}) {
+  if (age < 0) return;
+  const k = clamp(age / 0.08, 0, 1), from = o.from || 2.2, sc = from - (from - 1) * easeOut(k) + age * (o.drift != null ? o.drift : 0.06);
+  ctx.save(); ctx.globalAlpha = o.alpha != null ? o.alpha : 1; ctx.translate(x, y); ctx.rotate(o.rot || 0); ctx.transform(1, 0, o.skew != null ? o.skew : -0.2, 1, 0, 0); ctx.scale(sc * (o.sx || 0.82), sc);
+  ctx.font = `900 ${size}px Impact, "Arial Black", sans-serif`; ctx.textAlign = o.align || 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const ech = o.echo || [], tr = 1 + (1 - k) * 3, dx = (o.dx != null ? o.dx : size * 0.05) * tr, dy = (o.dy != null ? o.dy : size * 0.035) * tr;
+  for (let i = ech.length; i >= 1; i--) { ctx.fillStyle = ech[i - 1]; ctx.fillText(word, dx * i, dy * i); }
+  if (o.lw !== 0) { ctx.strokeStyle = o.stroke || '#0b0710'; ctx.lineWidth = o.lw || size * 0.08; ctx.strokeText(word, 0, 0); }
+  ctx.fillStyle = o.col || '#ffffff'; ctx.fillText(word, 0, 0);
+  ctx.restore();
+}
+/** a fighter's name huge and on its side down one edge of the screen, an outline creeping up it */
+function introVName(ctx, name, x, col, al, t, size = 92) {
+  ctx.save(); ctx.globalAlpha = al; ctx.translate(x, UI_H / 2 + 40 - t * 40); ctx.rotate(-Math.PI / 2);
+  ctx.font = `900 ${size}px Impact, "Arial Black", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.fillStyle = rgba(col, 0.2); ctx.fillText(name, 0, 0); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeText(name, 0, 0);
+  ctx.restore();
+}
 class IntroScene {
   constructor(attract = false) {
-    this.attract = attract; this.t = 0; this.shake = 0; this.t0 = null;
+    this.attract = attract; this.t = 0; this.shake = 0; this.t0 = null; this.inv = 0; this.silHidden = [];
     this.scene = new THREE.Scene(); this.stages = new Map();
     this.cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 150);
-    // the two newest fighters always get a cut; six more are drawn from the rest of the roster
+    // the two newest fighters always get a cut; six more are drawn from the rest of the roster, and eight after them get a panel
     const rest = ROSTER.filter(d => !d.boss && d.id !== 'kirana' && d.id !== 'tejas');
     for (let i = rest.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [rest[i], rest[j]] = [rest[j], rest[i]]; }
     this.cards = [ROSTER_BY_ID.kirana, rest[0], rest[1], ROSTER_BY_ID.tejas, rest[2], rest[3], rest[4], rest[5]].filter(Boolean);
+    this.panels = rest.slice(6, 14); this.panelQ = this.panels.slice(); this.panelImg = new Map();
     this.bosses = ['vanta', 'magna', 'zoraku'].map(id => ROSTER_BY_ID[id]);
     this.models = new Map(); this.P = Pose.make(); this.A = Pose.make();
     this.drops = Array.from({ length: 70 }, (_, i) => ({ x: Math.random() * UI_W, y: Math.random() * UI_H, v: 0.6 + Math.random() * 2, c: PAINT_COLS[i % PAINT_COLS.length], r: 1 + Math.random() * 2.5 }));
-    this.shards = []; this.lines = 0; this.imp = null;
-    // the fight posters slapped up round the logo, drawn a few frames at a time during the cold open so the logo never stalls
+    this.shards = []; this.lines = 0; this.imp = null; this.ht = introHalftone();
+    // the fight posters slapped up round the logo, drawn a few frames at a time so the logo never stalls
     const pd = ROSTER.filter(d => !d.hiddenBoss); for (let i = pd.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pd[i], pd[j]] = [pd[j], pd[i]]; }
     this.posterQ = pd.slice(0, 20); this.posters = [];
     this.stage('tower'); this.prep(0);
@@ -155,9 +194,21 @@ class IntroScene {
   }
   enter() { Music.play('opening', { fade: 0.2 }); if (AudioSys.ctx) this.t0 = AudioSys.now() + 0.08; }
   exit() {
+    this.sil(false);
     this.scene.traverse(o => { if (o.geometry && !o.isSprite) o.geometry.dispose(); if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } });
     for (const [, m] of this.models) m.fm.tex.dispose();
-    this.models.clear(); PSXU.uDarken.value = 0; R.flashWhite = 0;
+    this.models.clear(); PSXU.uDarken.value = 0; R.flashWhite = 0; R.invert = 0;
+  }
+  /** silhouette frames: every PSX surface flat in one colour, and what would spoil the shape (the sky, glows, sprites, see-through bits) hidden */
+  sil(on, col = '#07050c') {
+    for (const o of this.silHidden) o.visible = true;
+    this.silHidden.length = 0;
+    if (!on) { PSXU.uSil.value.w = 0; return; }
+    const c = new THREE.Color(col); PSXU.uSil.value.set(c.r, c.g, c.b, 1);
+    this.scene.traverseVisible(o => {
+      const m = o.material;
+      if (o.isSprite || o.isPoints || o.isLine || o.name === 'sky' || (m && !Array.isArray(m) && (m.transparent || m.blending === THREE.AdditiveBlending))) { o.visible = false; this.silHidden.push(o); }
+    });
   }
   stage(id) {
     let s = this.stages.get(id);
@@ -174,7 +225,7 @@ class IntroScene {
     }
     return m;
   }
-  /** build what cut i will need a bar ahead of time, so the cut itself never stalls */
+  /** build what cut i will need ahead of time, so the cut itself never stalls */
   prep(i) {
     if (i < this.cards.length) { this.model(this.cards[i]); this.stage(this.stageOf(this.cards[i])); }
     else { const b = this.bosses[i - this.cards.length]; if (b) { this.model(b); this.stage(b.stage); } }
@@ -188,28 +239,45 @@ class IntroScene {
   skip() { SFX.play('confirm'); Game.go(new TitleScene(true)); }
   /** which part of the intro a time falls in */
   seg(t) {
-    if (t < INTRO_A) return { kind: 'open', lt: t };
-    if (t < INTRO_C) { const i = Math.floor((t - INTRO_A) / IBAR); return { kind: 'cut', i, lt: t - INTRO_A - i * IBAR }; }
+    if (t < INTRO_A) return { kind: 'open', i: Math.floor(t / IBEAT), lt: t };
+    if (t < INTRO_P) { const i = Math.floor((t - INTRO_A) / ICUT); return { kind: 'cut', i, lt: t - INTRO_A - i * ICUT }; }
+    if (t < INTRO_C) { const i = Math.floor((t - INTRO_P) / IBEAT); return { kind: 'panels', i, lt: t - INTRO_P - i * IBEAT, pt: t - INTRO_P }; }
     if (t < INTRO_Z) { const i = Math.floor((t - INTRO_C) / IBAR); return { kind: 'boss', i, lt: t - INTRO_C - i * IBAR }; }
-    if (t < INTRO_LOGO) return { kind: 'abyss', lt: t - INTRO_Z };
+    if (t < INTRO_LOGO) return { kind: 'abyss', lt: (t - INTRO_Z) * INTRO_AK };
     return { kind: 'logo', lt: t - INTRO_LOGO };
+  }
+  /** a panel fighter's portrait and its solid black shape, drawn ahead of time */
+  panelArt(def) {
+    let p = this.panelImg.get(def.id);
+    if (!p) {
+      const img = getPortrait('ipan_' + def.id, fighterLook(def, 0, 0), 200, 'shout', 0, null), sil = makeCanvas(img.width, img.height), g = sil.getContext('2d');
+      g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#07050c'; g.fillRect(0, 0, sil.width, sil.height);
+      p = { img, sil }; this.panelImg.set(def.id, p);
+    }
+    return p;
   }
   update(ev) {
     const was = this.t;
     const running = AudioSys.ctx && AudioSys.ctx.state === 'running' && this.t0 != null;
-    this.t = running ? Math.max(0, AudioSys.now() - this.t0) : this.t + 1 / 60;   // follow the music clock so every cut lands on its bar
+    this.t = running ? Math.max(0, AudioSys.now() - this.t0) : this.t + 1 / 60;   // follow the music clock so every cut lands on its beat
     if (this.t - was > 0.25) this.t = was + 1 / 60;   // tab was hidden: don't skip whole cuts
     if (this.t > 0.4 && (Keys.hit.size || ev.mouse.click || ev.any.confirm || ev.any.start || ev.any.cancel)) { this.skip(); return; }
     if (this.t >= INTRO_END) { Game.go(new TitleScene(true)); return; }
     const t = this.t, a = this.seg(was), b = this.seg(t);
-    if (b.kind !== a.kind || b.i !== a.i) { // every cut: flash, spray hiss, shake, and build the next one
-      R.flashWhite = b.kind === 'abyss' ? 0.2 : 0.5; this.shake = 4; SFX.play(b.kind === 'cut' ? 'spray' : 'whoosh');
+    if (b.kind !== a.kind || b.i !== a.i) {
+      if (b.kind === 'open') { this.shake = b.i === 7 ? 9 : 4; if (b.i === 7) this.inv = 3; }   // a word on every beat; the last one flips the screen
+      else if (b.kind === 'panels') { this.shake = 4; SFX.play('spray'); }
+      else { R.flashWhite = b.kind === 'abyss' ? 0.2 : b.kind === 'boss' ? 0.15 : 0.45; this.shake = 4; SFX.play(b.kind === 'cut' ? 'spray' : 'whoosh'); }
       if (b.kind === 'cut') this.prep(b.i + 1); else if (b.kind === 'boss') this.prep(this.cards.length + b.i + 1);
     }
-    if (b.kind === 'cut' && a.lt < 0.62 && b.lt >= 0.62) { SFX.play('hit', { lvl: 2 }); this.shake = 9; R.flashWhite = 0.35; this.lines = 0.2; }   // the strike lands
+    if (b.kind === 'cut' && a.lt < INTRO_HIT && b.lt >= INTRO_HIT) { SFX.play('hit', { lvl: 2 }); this.shake = 10; this.inv = 2; }   // the strike lands: a negative flash, then the freeze
+    if (b.kind === 'cut' && a.lt < INTRO_HIT + INTRO_FREEZE && b.lt >= INTRO_HIT + INTRO_FREEZE) { R.flashWhite = 0.3; this.lines = 0.2; this.shake = 6; }   // and the colour slams back
+    if (b.kind === 'panels' && b.i % 4 === 3 && a.lt < IBEAT * 0.5 && b.lt >= IBEAT * 0.5) { SFX.play('hit', { lvl: 2 }); this.shake = 9; this.inv = 2; }   // NO ROPES. / NO REFS.
+    if (b.kind === 'boss' && a.lt < ICUT && b.lt >= ICUT) { SFX.play('hit', { lvl: 2 }); SFX.play('whoosh'); this.shake = 10; this.inv = 2; R.flashWhite = 0.4; }   // shape, then the reveal
     if (b.kind === 'abyss' && a.lt < 1.95 && b.lt >= 1.95) { SFX.play('hit', { lvl: 2 }); SFX.play('whoosh'); this.shake = 12; R.flashWhite = 0.2; }   // 狂 burns up on his back
     if (b.kind === 'abyss' && a.lt < 2.6 && b.lt >= 2.6) { SFX.play('ko'); this.shake = 10; R.flashWhite = 0.3; }                                     // and he looks straight at you
-    if (t > 1 && this.posterQ.length) { const d = this.posterQ.shift(); this.posters.push({ def: d, img: getPortrait('ip_' + d.id, fighterLook(d, 0, 0), 64, 'neutral', 0, d.color), rot: (Math.random() - 0.5) * 0.14 }); }
+    if (t > 1 && this.posterQ.length && ((t * 60) | 0) % 2 === 0) { const d = this.posterQ.shift(); this.posters.push({ def: d, img: getPortrait('ip_' + d.id, fighterLook(d, 0, 0), 64, 'neutral', 0, d.color), rot: (Math.random() - 0.5) * 0.14 }); }
+    else if (t > INTRO_A && this.panelQ.length && ((t * 60) | 0) % 2 === 1) this.panelArt(this.panelQ.shift());
     for (const [k, col] of [[0.15, '#c8c0b0'], [0.65, '#9ab8ff']]) if (was < INTRO_LOGO + k && t >= INTRO_LOGO + k) {   // each half of the logo smashes into the wall
       SFX.play('hit', { lvl: 2 }); if (k > 0.5) SFX.play('ko'); this.shake = k > 0.5 ? 16 : 12; R.flashWhite = k > 0.5 ? 0.9 : 0.8;
       const cx = k > 0.5 ? UI_W / 2 + 90 : UI_W / 2 - 40, cy = k > 0.5 ? 192 : 132;
@@ -221,55 +289,76 @@ class IntroScene {
     for (const s of this.shards) { s.x += s.vx; s.y += s.vy; s.vy += 0.32; s.vx *= 0.98; s.rot += s.vr; s.life -= 0.012; }
     this.shards = this.shards.filter(s => s.life > 0 && s.y < UI_H + 20);
     if (R.flashWhite > 0) R.flashWhite = Math.max(0, R.flashWhite - 0.05);
+    R.invert = this.inv > 0 ? 1 : 0; if (this.inv > 0) this.inv--;
     this.shake *= 0.86; this.lines = Math.max(0, this.lines - 1 / 60);
     for (const d of this.drops) { d.y += d.v; if (d.y > UI_H + 4) { d.y = -4; d.x = Math.random() * UI_W; } }
   }
   /** pose a fighter model: idle, optionally blended into an attack or another pose, then IK and dangles */
   pose(m, P) { solveLegIK(P, m.fm.dims); m.fm.applyPose(P); m.h.updateMatrixWorld(true); updateDangles(m.fm, null); }
+  /** the flat-colour backdrop behind a silhouette: the colour, halftone dots thickening away from (cx, cy), and dark rays bursting out from it */
+  flatBg(col, cx, cy, rays = 0) {
+    const g = R.bgCtx; g.fillStyle = col; g.fillRect(0, 0, UI_W, UI_H);
+    g.save(); g.globalAlpha = 0.26; g.drawImage(this.ht, cx - UI_W, cy - UI_H); g.restore();
+    if (rays) { g.save(); g.fillStyle = rgba(shade(col, -0.45), rays);
+      for (let i = 0; i < 20; i++) { const a = i / 20 * TAU + (i * 0.61) % 0.3, w = 0.04 + (i % 3) * 0.025, r0 = 40 + (i * 13) % 40;
+        g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a - w) * 800, cy + Math.sin(a - w) * 800); g.lineTo(cx + Math.cos(a + w) * 800, cy + Math.sin(a + w) * 800); g.fill(); }
+      g.restore(); }
+  }
   render(time) {
     const t = this.t, ctx = R.fgCtx, sg = this.seg(t);
+    this.sil(false);
     R.bgCtx.clearRect(0, 0, UI_W, UI_H); ctx.clearRect(0, 0, UI_W, UI_H);
     for (const [, s] of this.stages) s.group.visible = false;
     for (const [, m] of this.models) m.h.visible = false;
     for (const s of this.aura) s.visible = false; for (const s of this.eyes) s.visible = false; this.hole.visible = false;
-    let stId = 'tower', def = null, card = null, fov = 34; this.kyoK = -1;
+    let stId = 'tower', def = null, card = null, fov = 34, silCol = null, showStage = true, vname = null; this.kyoK = -1;
     if (sg.kind === 'open') {
-      // 1. Magna Tower at night: from high over the skyline, down past the crane, onto the slab where the fights happen
-      const k = easeInOut(clamp(sg.lt / INTRO_A, 0, 1));
+      // 1. the city at night as a black cut-out against a flat colour that changes every beat: from high over the skyline, down onto the slab where the fights happen
+      const k = easeInOut(clamp(sg.lt / INTRO_A, 0, 1)), W = INTRO_WORDS[Math.min(sg.i, 7)];
       this.cam.position.set(-12 + k * 15, 19 - k * 16.8, 15 - k * 9); this.cam.lookAt(-2 + k * 2, 13 - k * 11.6, -24 + k * 18);
-      PSXU.uDarken.value = 0.35 * (1 - k);
+      PSXU.uDarken.value = 0; silCol = '#07050c';
+      this.flatBg(W[5], sg.i % 2 ? UI_W * 0.7 : UI_W * 0.3, 150);
     } else if (sg.kind === 'cut') {
-      // 2. one fighter per bar, each on their own home turf, each throwing their signature strike on the beat
-      def = this.cards[Math.min(sg.i, this.cards.length - 1)]; card = { def, lt: sg.lt / IBAR * 1.0, ci: sg.i }; stId = this.stageOf(def);
-      const m = this.model(def), lt = sg.lt, side = sg.i % 2 ? 1 : -1, style = m.fake.style;
+      // 2. one fighter every half bar, each on their own home turf, each throwing their signature strike on the beat; the hit freezes into a silhouette
+      def = this.cards[Math.min(sg.i, this.cards.length - 1)]; card = { def, lt: sg.lt / ICUT, ci: sg.i }; stId = this.stageOf(def);
+      const m = this.model(def), lt0 = sg.lt, frozen = lt0 >= INTRO_HIT && lt0 < INTRO_HIT + INTRO_FREEZE, lt = frozen ? INTRO_HIT : lt0 >= INTRO_HIT ? lt0 - INTRO_FREEZE : lt0;
+      const tp = t - (lt0 - lt), side = sg.i % 2 ? 1 : -1, style = m.fake.style, a0 = INTRO_HIT - 0.14;
       m.h.visible = true; m.h.position.set(0, 0, 0); m.h.scale.x = side;
-      poseIdle(this.P, style, t * 60);
-      if (lt < 0.4) Pose.lerp(this.P, Pose.from((INTRO_POSES[style] || INTRO_POSES.shoto)[0], stanceBase(style)), this.P, easeInOut(clamp(lt / 0.4, 0, 1)));
-      if (lt > 0.48) { atkPose(m.fake, this.sig(def), clamp((lt - 0.48) / 0.16, 0, 1), this.A); Pose.lerp(this.P, this.P, this.A, clamp((lt - 0.48) / 0.08, 0, 1)); }
+      poseIdle(this.P, style, tp * 60);
+      if (lt < 0.3) Pose.lerp(this.P, Pose.from((INTRO_POSES[style] || INTRO_POSES.shoto)[0], stanceBase(style)), this.P, easeInOut(clamp(lt / 0.3, 0, 1)));
+      if (lt > a0) { atkPose(m.fake, this.sig(def), clamp((lt - a0) / 0.16, 0, 1), this.A); Pose.lerp(this.P, this.P, this.A, clamp((lt - a0) / 0.06, 0, 1)); }
       this.pose(m, this.P);
-      const push = easeOut(clamp(lt / IBAR, 0, 1)), kick = lt > 0.62 ? Math.max(0, 1 - (lt - 0.62) * 5) : 0, type = sg.i % 3;
+      const push = easeOut(clamp(lt / (ICUT - INTRO_FREEZE), 0, 1)), kick = lt >= INTRO_HIT ? Math.max(0, 1 - (lt - INTRO_HIT) * 5) : 0, type = sg.i % 3;
       if (type === 0) { this.cam.position.set(side * (2.5 - push * 0.6), 1.3, 3.2 - push * 0.8); this.cam.lookAt(side * -0.6, 1.15, 0); }   // push in from the side
       else if (type === 1) { this.cam.position.set(side * 1.5, 0.42, 2.9 - push * 0.5); this.cam.lookAt(side * -0.45, 1.4, 0); }   // low hero angle
       else { const a = lerp(-0.5, 0.25, push); this.cam.position.set(side * (Math.sin(a + 0.9) * 3.0), 1.9 - push * 0.5, Math.cos(a + 0.9) * 3.0 + 0.4); this.cam.lookAt(side * -0.55, 1.2, 0); }   // a swing round them
-      fov = 34 - kick * 6;
+      fov = 34 - kick * 7;
       PSXU.uDarken.value = 0;
-      if (lt >= 0.62 && (!this.imp || this.imp.i !== sg.i)) { // where the strike lands on screen: the hand or foot reaching furthest from the chest
-        this.cam.updateMatrixWorld(true); const c = new THREE.Vector3(), v = new THREE.Vector3(); m.fm.J.chest.getWorldPosition(c);
+      if (lt0 >= INTRO_HIT && (!this.imp || this.imp.i !== sg.i)) { // where the strike lands on screen: the hand or foot reaching furthest from the chest
+        this.cam.fov = fov; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(true); const c = new THREE.Vector3(), v = new THREE.Vector3(); m.fm.J.chest.getWorldPosition(c);
         let best = null, bd = -1; for (const j of ['lHand', 'rHand', 'lFoot', 'rFoot']) { m.fm.J[j].getWorldPosition(v); const d = v.distanceTo(c); if (d > bd) { bd = d; best = v.clone(); } }
         best.project(this.cam); this.imp = { i: sg.i, x: clamp((best.x + 1) / 2 * UI_W, 60, UI_W - 60), y: clamp((1 - best.y) / 2 * UI_H, 70, 172), word: INTRO_SFX[sg.i % INTRO_SFX.length], col: def.color || '#ffd23a' };
       }
+      if (frozen && this.imp) { showStage = false; silCol = '#07050c'; this.flatBg(def.color || '#ffd23a', this.imp.x, this.imp.y, 0.55); }
+      vname = { name: def.name, x: side > 0 ? 58 : UI_W - 58, col: frozen ? '#ffffff' : def.color || '#ffffff', k: lt0 / ICUT };
+    } else if (sg.kind === 'panels') {
+      // 3. eight more, a beat each: slanted strips slammed down across the screen, each a black shape for a moment before it fills in
+      showStage = false; stId = null; this.drawPanels(sg);
     } else if (sg.kind === 'boss') {
-      // 3. the bosses, darker, slower: the Black Sun on his throne, then the woman who owns the building it sits in
-      def = this.bosses[sg.i]; stId = def.stage; card = { def, lt: sg.lt / IBAR, ci: sg.i + 1, boss: true };
-      const m = this.model(def), style = def.style, lt = sg.lt, k = easeInOut(clamp(lt / IBAR, 0, 1));
+      // 4. the bosses, darker, slower: a shape against their colour for half a bar, then the reveal
+      def = this.bosses[sg.i]; stId = def.stage;
+      const m = this.model(def), style = def.style, lt = sg.lt, k = easeInOut(clamp(lt / IBAR, 0, 1)), shape = lt < ICUT;
       m.h.visible = true; m.h.position.set(0, 0, 0); m.h.scale.x = sg.i ? 1 : -1;
       poseIdle(this.P, style, t * 60); Pose.lerp(this.P, Pose.from(INTRO_POSES[style][0], stanceBase(style)), this.P, easeInOut(clamp((lt - 0.5) / 0.8, 0, 1)));
       this.pose(m, this.P);
       const sd = sg.i ? 1 : -1;
       this.cam.position.set(sd * (1.6 - k * 0.3), 0.35 + k * 0.4, 3.4 - k * 0.9); this.cam.lookAt(sd * -0.4, 1.55, 0);
       PSXU.uDarken.value = 0.42;
+      if (shape) { showStage = false; silCol = '#07050c'; this.flatBg(shade(def.color || '#ff3a2a', -0.25), sd > 0 ? UI_W * 0.4 : UI_W * 0.6, 150, 0.35); }
+      else card = { def, lt: (lt - ICUT) / ICUT, ci: sg.i + 1, boss: true };
+      vname = { name: def.name, x: sd > 0 ? 58 : UI_W - 58, col: shape ? '#0b0710' : def.color || '#ffffff', k: lt / IBAR };
     } else if (sg.kind === 'abyss') {
-      // 4. under the city: the floor opens, and he climbs out of it with the blue fire already on him
+      // 5. under the city: the floor opens, and he climbs out of it with the blue fire already on him
       def = this.bosses[2]; stId = 'abyss';
       const m = this.model(def), lt = sg.lt;
       const ho = easeOut(clamp(lt / 0.45, 0, 1)), up = easeOut(clamp((lt - 0.4) / 1.25, 0, 1)), lift = easeInOut(clamp((lt - 2.6) / 0.3, 0, 1));
@@ -299,26 +388,33 @@ class IntroScene {
         this.cam.position.set(ch.x + Math.sin(a2) * r2, lerp(1.3, 1.2, o), ch.z + Math.cos(a2) * r2); this.cam.lookAt(ch.x, lerp(1.5, ch.y + 0.05, o), ch.z);
         this.kyoK = (lt - 1.95) / 0.6;
       } else {
-        const z = easeOut(clamp((lt - 2.55) / 0.6, 0, 1)), d = lerp(1.35, 1.08, z), sd = Math.atan2(fx, fz) + 0.32;
+        const z = easeOut(clamp((lt - 2.55) / 0.6, 0, 1)), d = lerp(1.9, 1.6, z), sd = Math.atan2(fx, fz) + 0.32;
         const ey = this.eyes[0].position.y;   // eye level
-        this.cam.position.set(hd.x + Math.sin(sd) * d, ey - 0.17, hd.z + Math.cos(sd) * d); this.cam.lookAt(hd.x, ey - 0.12 - z * 0.01, hd.z);   // his face in the top of the frame, the name under it
+        this.cam.position.set(hd.x + Math.sin(sd) * d, ey - 0.02, hd.z + Math.cos(sd) * d); this.cam.lookAt(hd.x, ey - 0.09 - z * 0.01, hd.z);   // his face and the whole mane in the top of the frame, the name under it
       }
       PSXU.uDarken.value = lt >= 2.55 ? 0 : 0.12;
       if (lt > 2.55) card = { def, lt: (lt - 2.55) / 0.88, ci: 3, boss: true, abyss: true };
     } else {
-      // 5. the logo, over the city from above
+      // 6. the logo, over the city from above
       const k = clamp(sg.lt / 5, 0, 1);
       this.cam.position.set(Math.sin(k * 0.8) * 9 - 4, 16 - k * 3, 16 - k * 2); this.cam.lookAt(0, 9, -30);
       PSXU.uDarken.value = Math.min(0.55, sg.lt * 0.8);
     }
-    const st = this.stage(stId); st.group.visible = true; applyStageLight(STAGES[stId]); st.update(t);
+    if (stId) { const st = this.stage(stId); st.group.visible = showStage; applyStageLight(STAGES[stId]); st.update(t); }
     if (this.cam.fov !== fov) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
     const sx = (Math.random() - 0.5) * this.shake * 0.02, sy = (Math.random() - 0.5) * this.shake * 0.02;
     this.cam.position.x += sx; this.cam.position.y += sy;
     ctx.save(); ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+    if (vname) introVName(ctx, vname.name, vname.x, vname.col, 0.85, vname.k);
     if (this.lines > 0) this.drawLines(ctx, card && card.def.color);
-    if (card && sg.kind === 'cut' && sg.lt < 0.14) this.drawWipe(ctx, card.def.color, sg.lt / 0.14, sg.i % 2 ? 1 : -1);
-    if (sg.kind === 'cut' && this.imp && this.imp.i === sg.i && sg.lt >= 0.62) this.drawImpact(ctx, sg.lt - 0.62);
+    if (card && sg.kind === 'cut' && sg.lt < 0.12) this.drawWipe(ctx, card.def.color, sg.lt / 0.12, sg.i % 2 ? 1 : -1);
+    if (sg.kind === 'cut' && this.imp && this.imp.i === sg.i && sg.lt >= INTRO_HIT) this.drawImpact(ctx, sg.lt - INTRO_HIT);
+    if (sg.kind === 'open') { // the words: this beat's slammed on big, the last one left behind as a ghost
+      const W = INTRO_WORDS[Math.min(sg.i, 7)], P = sg.i > 0 && INTRO_WORDS[sg.i - 1], age = sg.lt - sg.i * IBEAT;
+      if (P) introSlam(ctx, P[0], P[1] + (P[1] < UI_W / 2 ? -60 : 60), P[2] + (P[2] < 160 ? -40 : 50), P[3] * 0.45, 1, { col: rgba(W[6], 0.0), stroke: rgba(W[6], 0.35), lw: 2, rot: P[4], drift: 0, from: 1 });
+      introSlam(ctx, W[0], W[1], W[2], W[3], age, { col: W[6], echo: [W[7], W[8]], stroke: W[6] === '#ffffff' ? '#0b0710' : '#ffffff', rot: W[4] });
+    }
+    if (sg.kind === 'boss' && sg.lt < ICUT) introSlam(ctx, sg.i ? 'HAS AN OWNER.' : 'EVERY KING', UI_W / 2 + (sg.i ? 60 : -60), 150, 84, sg.lt - 0.15, { col: '#ffffff', echo: [def.color || '#ff3a2a', '#0b0710'], rot: sg.i ? 0.04 : -0.04 });
     if (this.kyoK >= 0 && this.kyoK < 1) this.drawKyoSlam(ctx, this.kyoK);
     if (card && card.abyss) this.drawAbyssCard(ctx, card.lt);
     else if (card) this.drawCard(ctx, card.def, card.lt, card.ci, card.boss);
@@ -327,18 +423,42 @@ class IntroScene {
     // letterbox, location tag and captions
     const bar = t < INTRO_LOGO ? 34 : Math.max(0, 34 - (t - INTRO_LOGO) * 60);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, UI_W, bar); ctx.fillRect(0, UI_H - bar, UI_W, bar);
-    if (sg.kind !== 'logo') {
+    if (sg.kind !== 'logo' && stId) {
       const S2 = STAGES[stId], tagCol = sg.kind === 'open' ? '#ffc400' : sg.kind === 'abyss' ? '#5a9aff' : (def && def.color) || '#ffffff';
       const tag = sg.kind === 'open' ? 'MAGNA TOWER  •  FLOOR 88  •  03:12 AM' : sg.kind === 'abyss' ? '???  •  40 METRES UNDER MAGNA TOWER' : `${S2.name}  •  ${S2.sub.toUpperCase()}`;
       const al = sg.kind === 'open' ? clamp(t - 0.3, 0, 1) * clamp((INTRO_A - t) / 0.3, 0, 1) : clamp(((sg.kind === 'abyss' ? sg.lt : sg.lt) - 0.1) / 0.15, 0, 1);
       ctx.save(); ctx.globalAlpha = al; inkText(ctx, tag, UI_W - 14, 22, 9, tagCol, 'right', { lw: 3 }); ctx.restore();
     }
     for (const [a, b, txt] of INTRO_CAPTIONS) if (t >= a && t < b) {
-      const n = Math.min(txt.length, Math.floor((t - a) * 30)), al = clamp((b - t) / 0.25, 0, 1);
+      const n = Math.min(txt.length, Math.floor((t - a) * 48)), al = clamp((b - t) / 0.25, 0, 1);
       ctx.save(); ctx.globalAlpha = al; inkText(ctx, txt.slice(0, n), UI_W / 2, UI_H - 17, 14, sg.kind === 'abyss' ? '#9ae0ff' : '#ffffff', 'center', { lw: 3 }); ctx.restore();
     }
     if (t > 0.8) inkText(ctx, this.attract ? 'PRESS START' : 'ANY KEY TO SKIP', UI_W - 10, UI_H - 10, 8, '#a0a0b8', 'right', { lw: 2, italic: false, weight: 700 });
+    if (silCol) this.sil(true, silCol);
     R.frame(this.scene, this.cam, time);
+  }
+  /** the panels: four slanted strips a bar, one slammed down (or up) every beat, each a black shape in its colour for a moment, then the fighter */
+  drawPanels(sg) {
+    const g = R.bgCtx, bar = sg.i >> 2, SL = 34, Wd = UI_W / 4;
+    g.fillStyle = '#0b0710'; g.fillRect(0, 0, UI_W, UI_H);
+    for (let slot = 0; slot <= (sg.i & 3); slot++) {
+      const n = bar * 4 + slot, d = this.panels[n % this.panels.length]; if (!d) continue;
+      const age = sg.pt - n * IBEAT, col = d.color || '#ffd23a', dy = (slot % 2 ? 1 : -1) * UI_H * (1 - easeOut(clamp(age / 0.12, 0, 1)));
+      const x0 = slot * Wd - (slot === 0 ? SL + 4 : 0), x1 = (slot + 1) * Wd + (slot === 3 ? SL + 4 : 0), cx = (slot + 0.5) * Wd;
+      const poly = [[x0 + SL, -4 + dy], [x1 + SL, -4 + dy], [x1 - SL, UI_H + 4 + dy], [x0 - SL, UI_H + 4 + dy]];
+      g.save(); g.beginPath(); poly.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.clip();
+      g.fillStyle = col; g.fillRect(-60, -60, UI_W + 120, UI_H + 120);
+      g.globalAlpha = 0.3; g.drawImage(this.ht, cx - UI_W, UI_H * 0.42 - UI_H + dy); g.globalAlpha = 1;
+      const art = this.panelArt(d), S = 250, shape = age < 0.17;
+      g.drawImage(shape ? art.sil : art.img, cx - S / 2 + (slot % 2 ? 6 : -6), 70 + dy, S, S);
+      if (age >= 0.17 && age < 0.24) { g.fillStyle = rgba('#ffffff', 0.7 * (1 - (age - 0.17) / 0.07)); g.fillRect(-60, -60, UI_W + 120, UI_H + 120); }   // the colour slams in
+      g.restore();
+      g.save(); g.strokeStyle = '#0b0710'; g.lineWidth = 5; g.beginPath(); g.moveTo(x1 + SL, -4 + dy); g.lineTo(x1 - SL, UI_H + 4 + dy); g.stroke(); g.restore();
+      // the name up the strip, on its slant
+      g.save(); g.translate(cx + Wd * 0.3, UI_H * 0.52 + dy); g.rotate(-Math.PI / 2 + Math.atan2(2 * SL, UI_H)); inkText(g, d.name, 0, 0, 26, shape ? '#0b0710' : '#ffffff', 'center', { lw: shape ? 0 : 5 }); g.restore();
+    }
+    const half = sg.i % 4 === 3 ? sg.lt - IBEAT * 0.5 : -1;
+    if (half >= 0) introSlam(R.fgCtx, bar ? 'NO REFS.' : 'NO ROPES.', UI_W / 2, UI_H / 2 - 4, 110, half, { col: '#ffffff', echo: ['#ff3a2a', '#0b0710'], rot: bar ? 0.05 : -0.05 });
   }
   /** speed lines bursting out from the strike */
   drawLines(ctx, col) {
@@ -350,7 +470,7 @@ class IntroScene {
   /** the strike lands: two frames of an ink impact frame, then a comic sound word bursting off the fist */
   drawImpact(ctx, dt) {
     const I = this.imp, col = I.col;
-    if (dt < 0.07) { // impact frame: the screen goes to the fighter's colour, black rays slam out from the hit, a white star in the middle
+    if (dt < 0) { // (the old one-frame impact flash: the silhouette freeze does this now)
       ctx.save(); ctx.fillStyle = rgba(col, 0.55); ctx.fillRect(0, 0, UI_W, UI_H); ctx.fillStyle = '#0b0710';
       for (let i = 0; i < 22; i++) { const a = i / 22 * TAU + (i * 0.61) % 0.3, w = 0.05 + (i % 3) * 0.03, r0 = 26 + (i * 13) % 30;
         ctx.beginPath(); ctx.moveTo(I.x + Math.cos(a) * r0, I.y + Math.sin(a) * r0); ctx.lineTo(I.x + Math.cos(a - w) * 700, I.y + Math.sin(a - w) * 700); ctx.lineTo(I.x + Math.cos(a + w) * 700, I.y + Math.sin(a + w) * 700); ctx.fill(); }
@@ -1840,6 +1960,7 @@ const OPTION_ROWS = [
   { key: 'jitter', label: 'VERTEX JITTER', vals: [0, 1, 2], fmt: v => ['OFF', 'PSX', 'HEAVY'][v] },
   { key: 'affine', label: 'AFFINE TEXTURES', vals: [true, false], fmt: v => v ? 'ON' : 'OFF' },
   { key: 'res', label: 'INTERNAL RES', vals: [0, 1, 2], fmt: v => RES_TABLE[v].join('x') },
+  { key: 'touch', label: 'TOUCH CONTROLS', vals: ['auto', 'on', 'off'], fmt: v => v.toUpperCase() },
 ];
 class OptionsScene {
   constructor() { this.sel = 0; this.t = 0; }
@@ -1847,7 +1968,7 @@ class OptionsScene {
   update(ev) {
     this.t += 1 / 60;
     const n = OPTION_ROWS.length + 1;
-    const r = UI.list(ev, n, this.sel, i => [120, 58 + i * 23, 400, 20]);
+    const r = UI.list(ev, n, this.sel, i => [120, 50 + i * 22, 400, 19]);
     this.sel = r.sel;
     if (r.back || UI.backButton(R.fgCtx, ev) || (r.act && this.sel === n - 1)) { SFX.play('cancel'); saveOptions(); Game.go(new MainMenuScene(5)); return; }
     const row = OPTION_ROWS[this.sel];
@@ -1865,8 +1986,8 @@ class OptionsScene {
     ctx.fillStyle = 'rgba(8,4,12,0.72)'; ctx.fillRect(0, 0, UI_W, UI_H);
     drawGraffiti(ctx, 'OPTIONS', UI_W / 2, 28, 30, { fill: ['#ffffff', '#5affff'], drips: false });
     OPTION_ROWS.concat([{ label: 'BACK' }]).forEach((o, i) => {
-      const y = 58 + i * 23, sel = i === this.sel;
-      UI.plate(ctx, 120, y, 400, 20, sel ? '#2a5aff' : 'rgba(30,24,44,0.85)', { slant: 6 });
+      const y = 50 + i * 22, sel = i === this.sel;
+      UI.plate(ctx, 120, y, 400, 19, sel ? '#2a5aff' : 'rgba(30,24,44,0.85)', { slant: 6 });
       inkText(ctx, o.label, 136, y + 10, 11, '#ffffff', 'left', { lw: 2 });
       if (o.key) { const v = Options[o.key]; inkText(ctx, '◀ ' + (o.fmt ? o.fmt(v) : String(v)) + ' ▶', 506, y + 10, 11, sel ? '#ffd23a' : '#c8c8d8', 'right', { lw: 2 }); }
     });
@@ -1884,6 +2005,7 @@ const HOWTO_PAGES = [
     'P2 keyboard:  ARROWS move  •  Numpad 7 8 9 punches  •  Numpad 4 5 6 kicks  •  Numpad 0 = SP  •  Numpad . = TAUNT',
     '              (no numpad? Insert/Home/PageUp punches, Delete/End/PageDown kicks, \\ = taunt)',
     'Gamepad:  X Y RB = punches  •  A B RT = kicks  •  LB = SP  •  SELECT / VIEW = TAUNT  •  START = pause',
+    'Phone / tablet: on-screen STICK + LP MP HP / LK MK HK + SP, TAUNT and ❚❚ pause. In menus LP = confirm, MP = back, or just tap.',
     'Menus: arrows/WASD + U/Enter to confirm, I/Esc to go back, or use the mouse.',
     'Press HP in this screen to REMAP keys for P1, HK for P2.' ] },
   { title: 'FUNDAMENTALS', lines: [

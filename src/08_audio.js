@@ -335,12 +335,12 @@ const THEMES = {
     bass: 'c.......c..c....', bassKind: 'upright', comp: 'x---------------', compInst: 'pad', pad: true,
     lead: ['o.n.o.p.s.p.o...', 'n.k.j.h.g.d.c...', 'c.d.g.h.j.k.n.o.', 'p.o.n.k.j.h.g.d.'], leadKind: 'pluck',
     arr: ['dpl', 'dbpl', 'dbcpl', 'dbcl'] },
-  opening: { bpm: 140, swing: 0, root: 42, prog: [[0, 'm'], [-4, 'M'], [-2, 'M'], [-5, 'sus']],   // the intro: a cold open of pad and bells, drums slam in on the first cut, the abyss phrase drops them again, then everything for the logo
-    drums: { k: 'x...x...x...x.x.|x...x..xx...x...', s: '....x.......x...|....x.......x.xx', h: 'x.x.x.x.x.x.x.x.', gs: '..x.....x.....x.' },
-    bass: 'c.c.c..cc.c.c.7.', bassKind: 'dist', comp: 'x.......x.......', compInst: 'stab', stab: 'x..x..x...x.....', stabLow: true, pad: true, bells: 'x.......x.......',
+  opening: { bpm: 96, swing: 0.12, root: 45, prog: [[0, 'm9'], [-2, '9']],   // the intro: a dusty boom-bap break with a sax hook and a scratch on every other bar; the bosses drop the drums, the abyss brings them back heavy
+    drums: { k: 'x.....x...x.....|x.x...x...x..x..', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', gs: '.......x......x.' },
+    bass: 'c..c..c.7.a.c...', bassKind: 'funk', comp: '..x.......x.....', compInst: 'rhodes', stab: 'x.........x.....', stabLow: true, pad: true, bells: 'x...............', lofi: true, scratch: [14],
     eerie: 'c-------a-------',
-    lead: ['o...o.r.t...r.o.', 'm...k.j.h.......', 'j...k.m.o...r...', 't...r...o...m...'], leadKind: 'square',
-    arr: ['pEB', 'dbcl', 'dbcls', 'bpEB', 'dbclsB'] },
+    lead: ['o.....m.o.r.o...', 'm...j.....h.j...', 'o.....m.o.r.t.r.', 'o-..m...j.......'], leadKind: 'sax',
+    arr: ['dbp', 'dbcs', 'dbcls', 'dbclsB', 'bpEB', 'dbsE', 'dbclsB', 'dbcls'] },
   vs: { bpm: 120, swing: 0, root: 45, prog: [[0, 'm'], [1, 'M']],
     drums: { k: 'x...x...x...x...', s: '', h: '..x...x...x...x.', gs: '' }, bass: 'c...c...c...c...', bassKind: 'dist', comp: '', stab: 'x...............', arr: ['dbs'] },
 };

@@ -202,6 +202,7 @@ class StageBuilder {
   sky(o) {
     const t = cachedTex('sky' + this.def.id, 512, 256, (x, w, h, r) => Paint.skyline(x, w, h, r, o), { repeat: false });
     const m = this.plane(96, 40, t, 0, 15, -38, { unlit: true, fog: 0, segs: 1 });
+    m.name = 'sky';
     return m;
   }
   /** Building facade wall made of several textured boxes */
